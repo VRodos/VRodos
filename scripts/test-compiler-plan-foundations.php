@@ -944,6 +944,25 @@ foreach ( $single_player_plan->targets as $target ) {
 	vrodos_foundation_assert( ! in_array( 'networked-components', $target->chunk_ids, true ), 'single-player target excludes network chunk' );
 }
 $desktop_profiles = $single_player_plan->scenes[0]->desktop_profiles;
+$texture_scenes = [
+	(object) [ 'metadata' => (object) [ 'desktopPerformanceProfiles' => (object) [ 'schemaVersion' => 2, 'buildMode' => 'custom', 'preserveUploadedTextures' => false ] ] ],
+	(object) [ 'metadata' => (object) [ 'desktopPerformanceProfiles' => (object) [ 'schemaVersion' => 2, 'buildMode' => 'adaptive', 'preserveUploadedTextures' => true ] ] ],
+];
+foreach ( [
+	'preserve' => new VRodos_Compile_Request( 9, 102, [ 101, 102 ], 'single-player', 'automatic', false ),
+	'optimized' => new VRodos_Compile_Request( 9, 101, [ 101, 102 ], 'single-player', 'automatic', false, preserve_uploaded_textures: false ),
+] as $texture_mode => $texture_request ) {
+	$texture_plan = $plan_resolver->resolve( $texture_request, [
+		'valid_scene_ids' => [ 101, 102 ], 'scene_json' => $texture_scenes, 'scene_title' => [ 'Custom', 'Adaptive' ], 'project_type_slug' => 'vrexpo_games',
+	] );
+	foreach ( [ 101 => [ 'custom' ], 102 => [ 'low', 'medium', 'high' ] ] as $scene_id => $slots ) {
+		$profiles = $texture_plan->target( VRodos_Runtime_Target_Plan::MASTER, $scene_id, 'desktop' )->scene->desktop_profiles['profiles'];
+		foreach ( $slots as $slot ) {
+			$expected = 'preserve' === $texture_mode && in_array( $slot, [ 'custom', 'high' ], true );
+			vrodos_foundation_assert( $expected === $profiles[ $slot ]['assets']['preserveUploadedTextures'], "Project texture mode governs the $slot tier in scene #$scene_id" );
+		}
+	}
+}
 // Automatic expands each scene independently and keeps authoring settings untouched.
 $automatic_plan = $plan_resolver->resolve(
 	new VRodos_Compile_Request( 9, 102, [ 101, 102 ], 'single-player', 'automatic', true, '', 'medium' ),

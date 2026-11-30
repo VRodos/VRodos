@@ -53,12 +53,13 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				];
 			}
 		}
-		// Share requirements across slots consuming the same derivative recipe and cap.
+		// Share requirements across slots with the same geometry and texture recipe.
 		foreach ( $assets as &$asset ) {
 			$requirements = [];
 			$aliases = [];
 			foreach ( $asset['slots'] as $slot ) {
-				$key = $slot_profiles[ $slot ] . ':' . $slot_definitions[ $slot ]['textureMaxSize'];
+				$definition = $slot_definitions[ $slot ];
+				$key = $slot_profiles[ $slot ] . ':' . $definition['textureMaxSize'] . ':' . (int) ! empty( $definition['preserveUploadedTextures'] );
 				$representative = $requirements[ $key ] ??= $slot;
 				$aliases[ $representative ][] = $slot;
 			}
@@ -94,16 +95,19 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				}
 				continue;
 			}
-			$analysis = self::get_analysis_meta( (int) $asset_id );
-			if ( self::analysis_needs_refresh( $analysis, $source ) ) {
-				$analysis = self::refresh_asset_analysis( (int) $asset_id );
+			$family_result = false;
+			if ( array_filter( $asset['slots'], static fn ( string $slot ): bool => empty( $slot_definitions[ $slot ]['preserveUploadedTextures'] ) ) ) {
+				$analysis = self::get_analysis_meta( (int) $asset_id );
+				if ( self::analysis_needs_refresh( $analysis, $source ) ) {
+					$analysis = self::refresh_asset_analysis( (int) $asset_id );
+				}
+				$family_result = self::maybe_queue_web_high(
+					(int) $asset_id,
+					$source,
+					is_array( $analysis ) ? $analysis : [],
+					'build'
+				);
 			}
-			$family_result = self::maybe_queue_web_high(
-				(int) $asset_id,
-				$source,
-				is_array( $analysis ) ? $analysis : [],
-				'build'
-			);
 			$family_state = null;
 
 			foreach ( $asset['protections'] as $protection ) {
@@ -113,15 +117,12 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				}
 				$profile = $slot_profiles[ $slot ];
 				$definition = $slot_definitions[ $slot ];
-				$texture_max_size = absint( $definition['textureMaxSize'] ?? self::runtime_derivative_texture_cap( $profile ) );
-				$is_standard_profile = $texture_max_size === self::runtime_derivative_texture_cap( $profile );
-				$options = [
-					'protectGeometry' => $protection,
-					'textureMaxSize'  => $texture_max_size,
+				$options = VRodos_Compiler_Asset_Policy::desktop_derivative_options( $profile, $definition, $protection ) + [
 					'pipelineVersion' => self::DESKTOP_PROFILE_PIPELINE_VERSION,
-					'recipe'          => $profile,
 					'queuePriority'   => 'build',
 				];
+				$requires_derivative = $options['preserveUploadedTextures'] || (int) $source['sizeBytes'] > self::LARGE_SOURCE_PUBLISH_GATE_BYTES;
+				$is_standard_profile = self::desktop_profile_variant_is_default( $profile, $options );
 				if ( 'web-high' === $profile && $is_standard_profile ) {
 					$options['familySequence'] = true;
 					$options['writePreparedBaseline'] = (int) $source['sizeBytes'] >= self::LARGE_SOURCE_PUBLISH_GATE_BYTES;
@@ -142,7 +143,7 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 					if ( preg_match( '/toktx|ktx.software|ktx software/i', $message ) ) {
 						$message = 'KTX-Software 4.3+ is required for automatic web derivatives. ' . $message;
 					}
-					if ( (int) $source['sizeBytes'] > self::LARGE_SOURCE_PUBLISH_GATE_BYTES ) {
+					if ( $requires_derivative ) {
 						$errors[] = sprintf( 'Asset #%d %s: %s', $asset_id, ucfirst( $slot ), $message );
 						$profile_progress[] = self::desktop_profile_progress_item( (int) $asset_id, $slot, $profile, $record, $source, $options, 'failed', $message );
 					} else {
@@ -157,7 +158,7 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				$waits_for_standard_family = $is_standard_profile && in_array( $profile, [ 'web-medium', 'web-low' ], true );
 				if ( $waits_for_standard_family && is_wp_error( $family_result ) ) {
 					$message = 'The ordered Web derivative family could not start: ' . $family_result->get_error_message();
-					if ( (int) $source['sizeBytes'] > self::LARGE_SOURCE_PUBLISH_GATE_BYTES ) {
+					if ( $requires_derivative ) {
 						$errors[] = sprintf( 'Asset #%d %s: %s', $asset_id, ucfirst( $slot ), $message );
 						$status = 'failed';
 					} else {
@@ -184,14 +185,14 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				$queue_result = self::ensure_derivative( (int) $asset_id, $profile, $source, $options );
 				if ( is_wp_error( $queue_result ) ) {
 					$message = $queue_result->get_error_message();
-					if ( (int) $source['sizeBytes'] > self::LARGE_SOURCE_PUBLISH_GATE_BYTES ) {
+					if ( $requires_derivative ) {
 						$errors[] = sprintf( 'Asset #%d %s: %s', $asset_id, ucfirst( $slot ), $message );
 					} else {
 						++$ready;
 						$warnings[] = sprintf( 'Asset #%d %s derivative could not be queued; source GLB will be published: %s', $asset_id, ucfirst( $slot ), $message );
 					}
 					$record = self::desktop_profile_record( (int) $asset_id, $profile, $source, $options );
-					$profile_progress[] = self::desktop_profile_progress_item( (int) $asset_id, $slot, $profile, $record, $source, $options, (int) $source['sizeBytes'] > self::LARGE_SOURCE_PUBLISH_GATE_BYTES ? 'failed' : 'ready', $message );
+					$profile_progress[] = self::desktop_profile_progress_item( (int) $asset_id, $slot, $profile, $record, $source, $options, $requires_derivative ? 'failed' : 'ready', $message );
 					continue;
 				}
 				$record = self::desktop_profile_record( (int) $asset_id, $profile, $source, $options );
@@ -460,7 +461,9 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 				if ( 'web-high' === $profile ) {
 					self::continue_web_family( $asset_id, $profile, $source, $options );
 				}
-				self::delete_prepared_baseline( $asset_id, $source );
+				if ( empty( $options['preserveUploadedTextures'] ) ) {
+					self::delete_prepared_baseline( $asset_id, $source );
+				}
 				return;
 			}
 			$this->store_derivative_record( $asset_id, $result );
@@ -469,7 +472,9 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 			if ( self::source_identity_matches( $asset_id, (string) $source['sha256'], $source_generation ) ) {
 				self::store_desktop_profile_failure( $asset_id, $profile, $source, $error->getMessage(), $options );
 			}
-			self::delete_prepared_baseline( $asset_id, $source );
+			if ( empty( $options['preserveUploadedTextures'] ) ) {
+				self::delete_prepared_baseline( $asset_id, $source );
+			}
 		} finally {
 			self::delete_desktop_profile_progress_file( $asset_id, $profile, $source, $options );
 			if ( 'web-low' === $profile ) {
@@ -496,9 +501,15 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 			: '';
 	}
 
-	public static function desktop_profile_derivative_info( int $asset_id, string $slot ): array {
-		$profile = 'custom' === $slot ? 'web-high' : 'web-' . sanitize_key( $slot );
-		$record = self::desktop_profile_record( $asset_id, $profile );
+	public static function desktop_profile_derivative_info( int $asset_id, string $profile, array $options ): array {
+		$source = self::prepare_source_glb( $asset_id );
+		if ( is_wp_error( $source ) ) {
+			return [];
+		}
+		$record = self::desktop_profile_record( $asset_id, $profile, $source, $options );
+		if ( ! self::desktop_profile_record_is_ready( $record, $source, $profile, $options ) ) {
+			return [];
+		}
 		return [
 			'estimatedTextureMemoryBytes' => absint( $record['estimatedTextureMemoryBytes'] ?? 0 ),
 			'derivativeSizeBytes'         => absint( $record['derivativeSizeBytes'] ?? 0 ),
@@ -561,13 +572,22 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 			'textureMaxSize'  => max( self::DESKTOP_PROFILE_MIN_TEXTURE_SIZE, absint( $options['textureMaxSize'] ?? self::runtime_derivative_texture_cap( $profile ) ) ),
 			'pipelineVersion' => self::DESKTOP_PROFILE_PIPELINE_VERSION,
 			'recipe'          => sanitize_key( (string) ( $options['recipe'] ?? $profile ) ),
+			'preserveUploadedTextures' => ! empty( $options['preserveUploadedTextures'] ),
 		];
 	}
 
 	protected static function desktop_profile_job_key( array $source, string $profile, array $options ): string {
 		$identity = self::normalize_desktop_profile_options( $profile, $options );
+		if ( ! $identity['preserveUploadedTextures'] ) {
+			unset( $identity['preserveUploadedTextures'] );
+		}
 		$identity['sourceSha256'] = strtolower( (string) ( $source['sha256'] ?? '' ) );
 		return hash( 'sha256', wp_json_encode( $identity ) );
+	}
+
+	protected static function desktop_profile_variant_is_default( string $profile, array $options ): bool {
+		return empty( $options['preserveUploadedTextures'] )
+			&& absint( $options['textureMaxSize'] ?? 0 ) === self::runtime_derivative_texture_cap( $profile );
 	}
 
 	protected static function desktop_profile_record_is_ready( array $record, array $source, string $profile, array $options ): bool {
@@ -583,6 +603,9 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 		if ( ! in_array( 'KHR_draco_mesh_compression', $extensions, true ) ) {
 			return false;
 		}
+		if ( ! empty( $options['preserveUploadedTextures'] ) ) {
+			return true === ( $record['uploadedTexturesVerified'] ?? false );
+		}
 		return 0 === absint( $record['textureImageCount'] ?? 0 ) || in_array( 'KHR_texture_basisu', $extensions, true );
 	}
 
@@ -596,6 +619,7 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 			&& (int) ( $record_options['pipelineVersion'] ?? 0 ) === self::DESKTOP_PROFILE_PIPELINE_VERSION
 			&& sanitize_key( (string) ( $record_options['recipe'] ?? '' ) ) === $normalized['recipe']
 			&& (bool) ( $record_options['protectGeometry'] ?? false ) === $normalized['protectGeometry']
+			&& ( ! empty( $record_options['preserveUploadedTextures'] ) ) === $normalized['preserveUploadedTextures']
 			&& absint( $record_options['textureMaxSize'] ?? 0 ) === $normalized['textureMaxSize'];
 	}
 
@@ -888,7 +912,7 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 			unset( $stored['failedAt'] );
 		}
 		$meta['webVariants'][ $job_key ] = $stored;
-		if ( absint( $options['textureMaxSize'] ?? 0 ) === self::runtime_derivative_texture_cap( $profile ) ) {
+		if ( self::desktop_profile_variant_is_default( $profile, $options ) ) {
 			$meta['webProfileDefaults'][ $profile ] = $job_key;
 			$meta['derivatives'][ $profile ] = $stored;
 		}
@@ -932,7 +956,7 @@ trait VRodos_Asset_Optimization_Desktop_Profiles {
 		if (
 			! is_array( $record )
 			|| 'ready' !== (string) ( $record['status'] ?? '' )
-			|| absint( $record['profileOptions']['textureMaxSize'] ?? 0 ) !== self::runtime_derivative_texture_cap( $profile )
+			|| ! self::desktop_profile_variant_is_default( $profile, (array) ( $record['profileOptions'] ?? [] ) )
 		) {
 			return;
 		}

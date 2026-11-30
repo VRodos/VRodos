@@ -59,7 +59,7 @@ class VRodos_Asset_Optimization_Manager {
 		return VRodos_Asset_Optimization_Service::runtime_profile_derivative_path( $asset_id, $profile, $options );
 	}
 
-	public static function desktop_profile_derivative_info( int $asset_id, string $slot ): array {
-		return VRodos_Asset_Optimization_Service::desktop_profile_derivative_info( $asset_id, $slot );
+	public static function desktop_profile_derivative_info( int $asset_id, string $profile, array $options ): array {
+		return VRodos_Asset_Optimization_Service::desktop_profile_derivative_info( $asset_id, $profile, $options );
 	}
 }

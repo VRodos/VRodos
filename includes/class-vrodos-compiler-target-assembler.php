@@ -298,7 +298,7 @@ final class VRodos_Compiler_Target_Assembler {
 			$runtime_scripts = $this->runtime_script_planner->render_scripts_for_chunk_ids( $chunk_ids );
 			$runtime_scripts = $this->runtime_assets->redirect_runtime_template_urls( $runtime_scripts );
 			$runtime_scripts = str_replace( 'VRODOS_PLUGIN_URL_PLACEHOLDER', $this->plugin_path_url, $runtime_scripts );
-			$asset_summary = $this->desktop_profile_asset_summary( $target->scene->scene_json, $profile_id );
+			$asset_summary = $this->desktop_profile_asset_summary( $target->scene->scene_json, $profile['assets'] );
 			$manifest['profiles'][ $profile_id ] = [
 				'label'        => (string) ( $profile['label'] ?? ucfirst( $profile_id ) ),
 				'presetState'  => (string) ( $profile['presetState'] ?? 'default' ),
@@ -322,9 +322,11 @@ final class VRodos_Compiler_Target_Assembler {
 			. '<script>window.VRODOSHardwareCapabilities.bootstrap(' . $json . ');</script>';
 	}
 
-	private function desktop_profile_asset_summary( object $scene_json, string $slot ): array {
-		$asset_ids = [];
-		$collect = function ( $value ) use ( &$collect, &$asset_ids ): void {
+	private function desktop_profile_asset_summary( object $scene_json, array $definition ): array {
+		$assets = [];
+		$entity_policy = new VRodos_Compiler_Entity_Policy();
+		$profile = (string) $definition['profile'];
+		$collect = function ( $value ) use ( &$collect, &$assets, $entity_policy ): void {
 			if ( is_array( $value ) ) {
 				foreach ( $value as $child ) {
 					$collect( $child );
@@ -335,8 +337,9 @@ final class VRodos_Compiler_Target_Assembler {
 				return;
 			}
 			$asset_id = absint( $value->asset_id ?? 0 );
-			if ( $asset_id && ( is_object( $value->desktop_profile_glb_urls ?? null ) || ! empty( $value->glb_path ) ) ) {
-				$asset_ids[ $asset_id ] = true;
+			if ( $asset_id && is_object( $value->desktop_profile_glb_urls ?? null ) ) {
+				$protect_geometry = $entity_policy->requires_protected_geometry( $value );
+				$assets[ $asset_id . ':' . (int) $protect_geometry ] = [ $asset_id, $protect_geometry ];
 			}
 			foreach ( get_object_vars( $value ) as $child ) {
 				$collect( $child );
@@ -347,8 +350,14 @@ final class VRodos_Compiler_Target_Assembler {
 		$package_bytes = 0;
 		$texture_sizes = [];
 		$protected_count = 0;
-		foreach ( array_keys( $asset_ids ) as $asset_id ) {
-			$info = VRodos_Asset_Optimization_Manager::desktop_profile_derivative_info( (int) $asset_id, $slot );
+		$derivative_count = 0;
+		foreach ( $assets as [ $asset_id, $protect_geometry ] ) {
+			$options = VRodos_Compiler_Asset_Policy::desktop_derivative_options( $profile, $definition, $protect_geometry );
+			$info = VRodos_Asset_Optimization_Manager::desktop_profile_derivative_info( $asset_id, $profile, $options );
+			if ( ! $info ) {
+				continue;
+			}
+			++$derivative_count;
 			$texture_bytes += (int) ( $info['estimatedTextureMemoryBytes'] ?? 0 );
 			$package_bytes += (int) ( $info['derivativeSizeBytes'] ?? 0 );
 			if ( ! empty( $info['textureMaxSize'] ) ) {
@@ -359,7 +368,7 @@ final class VRodos_Compiler_Target_Assembler {
 			}
 		}
 		return [
-			'derivativeCount'             => count( $asset_ids ),
+			'derivativeCount'             => $derivative_count,
 			'estimatedTextureMemoryMiB'   => round( $texture_bytes / 1048576, 2 ),
 			'derivativePackageSizeBytes'  => $package_bytes,
 			'effectiveTextureMaxSize'     => $texture_sizes ? max( $texture_sizes ) : null,

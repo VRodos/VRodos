@@ -191,6 +191,7 @@ const cloudDefaults = editorHarness();
 cloudDefaults.scene.aframePmndrsCloudsEnabled = true;
 cloudDefaults.scene.aframePmndrsAtmosphereEnabled = true;
 const cloudDefaultProfiles = cloudDefaults.api.ensureProfiles();
+assertEqual(cloudDefaultProfiles.preserveUploadedTextures, true, 'new desktop builds preserve uploaded GLB textures by default');
 assertEqual(cloudDefaultProfiles.profiles.low.settings.pmndrsCloudsEnabled, false, 'Low defaults to no clouds');
 assertEqual(cloudDefaultProfiles.profiles.medium.settings.pmndrsCloudsEnabled, true, 'Medium retains authored clouds');
 assertEqual(cloudDefaultProfiles.profiles.medium.settings.pmndrsCloudsQuality, 'low', 'Medium defaults to Low clouds');
@@ -207,6 +208,10 @@ refreshed.scene.desktopPerformanceProfiles = {
     } }
 };
 const refreshedProfiles = refreshed.api.ensureProfiles();
+assertEqual(refreshedProfiles.preserveUploadedTextures, true, 'existing desktop builds without a texture choice default to preserve');
+refreshedProfiles.preserveUploadedTextures = false;
+refreshed.api.changeBuildMode(refreshedProfiles, 'custom');
+assertEqual(refreshed.api.ensureProfiles().preserveUploadedTextures, false, 'switching desktop build modes keeps the optimized texture choice');
 assertEqual(refreshedProfiles.profiles.high.settings.pmndrsCloudsQuality, 'high', 'saved default cloud quality follows the new preset');
 assertEqual(refreshedProfiles.profiles.high.settings.pmndrsAtmosphereQuality, 'cinematic', 'saved default atmosphere quality follows the new preset');
 assertEqual(refreshedProfiles.profiles.high.settings.shadowQuality, 'off', 'saved deliberate shadow override is preserved');

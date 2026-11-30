@@ -28,7 +28,7 @@ assert.match(optimizer, /COLOR_TEXTURE_SLOTS.*baseColorTexture.*emissiveTexture/
 assert.match(optimizer, /draco\(\{ method: 'edgebreaker' \}\)/, 'all compiled web recipes must finish with Draco');
 assert.match(optimizer, /configureDracoWithoutWeld/, 'protected geometry must configure Draco without a weld transform');
 assert.match(optimizer, /selectKtxJobs/, 'KTX concurrency must be memory-aware');
-assert.match(optimizer, /uastcZstdLevel: isWebProfile\(options\.profile\) \? options\.uastcZstdLevel/, 'the measured UASTC Zstd level must be recorded');
+assert.match(optimizer, /uastcZstdLevel: compressWebTextures \? options\.uastcZstdLevel/, 'the measured UASTC Zstd level must be recorded for compressed textures');
 assert.match(optimizer, /uastcZstdLevel: 9/, 'the fastest benchmark level satisfying the shipping-size gate must remain the production default');
 assert.match(pipeline, /20 \* 1024 \* 1024/);
 assert.match(pipeline, /8 \* 1024 \* 1024/);

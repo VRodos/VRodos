@@ -1,4 +1,5 @@
-import { prune } from '@gltf-transform/functions';
+import { PropertyType } from '@gltf-transform/core';
+import { prune, PRUNE_DEFAULTS } from '@gltf-transform/functions';
 
 const ANISOTROPY = 'KHR_materials_anisotropy';
 
@@ -43,7 +44,7 @@ function hasUsableTangentFrame(primitive, uvChannel) {
 }
 
 /** Preserve anisotropy's geometry inputs and remove it only where no tangent frame is possible. */
-export async function prepareAssetMaterials(document) {
+export async function prepareAssetMaterials(document, preserveUploadedTextures = false) {
     const repairedMaterials = new Map();
     const disabledAnisotropy = [];
     let keepAttributes = false;
@@ -74,6 +75,9 @@ export async function prepareAssetMaterials(document) {
 
     // glTF Transform's prune currently treats untextured anisotropy tangents/UVs
     // as unused (upstream prune.ts TODO #748). Preserve attributes for these assets.
-    await document.transform(prune({ keepLeaves: true, keepSolidTextures: true, keepAttributes }));
+    const propertyTypes = preserveUploadedTextures
+        ? PRUNE_DEFAULTS.propertyTypes.filter(type => type !== PropertyType.TEXTURE)
+        : PRUNE_DEFAULTS.propertyTypes;
+    await document.transform(prune({ propertyTypes, keepLeaves: true, keepSolidTextures: true, keepAttributes }));
     return disabledAnisotropy;
 }

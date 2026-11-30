@@ -23,6 +23,7 @@ VRODOS.utils = VRODOS.utils || {};
 		return Object.freeze({
 			runtimeMode: scene.aframeRuntimeMode === 'networked' ? 'networked' : 'single-player',
 			buildTarget: scene.aframeBuildTarget || 'automatic',
+			preserveUploadedTextures: scene.desktopPerformanceProfiles?.preserveUploadedTextures !== false,
 			vrHeadsetAssetQuality: scene.aframeVrHeadsetAssetQuality || 'low',
 			vrHeadsetBakedLightingEnabled: scene.aframeVrHeadsetBakedLightingEnabled === true
 		});
@@ -36,6 +37,7 @@ VRODOS.utils = VRODOS.utils || {};
 			vrodos_scene: build.sceneId,
 			runtimeMode: build.compileSettings.runtimeMode,
 			buildTarget: build.compileSettings.buildTarget,
+			preserveUploadedTextures: build.compileSettings.preserveUploadedTextures,
 			vrHeadsetAssetQuality: build.compileSettings.vrHeadsetAssetQuality,
 			vrHeadsetBakedLightingEnabled: build.compileSettings.vrHeadsetBakedLightingEnabled,
 			buildId: build.id,

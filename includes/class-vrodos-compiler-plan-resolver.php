@@ -106,7 +106,7 @@ final class VRodos_Compiler_Plan_Resolver {
 
 				$desktop_profiles = [];
 				if ( 'desktop' === $runtime_profile ) {
-					$desktop_profiles = VRodos_Desktop_Performance_Profiles::resolve( $metadata, $settings );
+					$desktop_profiles = VRodos_Desktop_Performance_Profiles::resolve( $metadata, $settings, $request->preserve_uploaded_textures );
 					$profile_errors = VRodos_Desktop_Performance_Profiles::validate_monotonic( $desktop_profiles );
 					if ( $profile_errors ) {
 						throw new RuntimeException( implode( ' ', $profile_errors ), 409 );

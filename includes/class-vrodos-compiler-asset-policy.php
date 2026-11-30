@@ -31,4 +31,13 @@ final class VRodos_Compiler_Asset_Policy {
 			default => 4096,
 		};
 	}
+
+	public static function desktop_derivative_options( string $profile, array $definition, bool $protect_geometry ): array {
+		return [
+			'protectGeometry'          => $protect_geometry,
+			'textureMaxSize'           => absint( $definition['textureMaxSize'] ?? self::texture_cap( $profile ) ),
+			'preserveUploadedTextures' => ! empty( $definition['preserveUploadedTextures'] ),
+			'recipe'                   => $profile,
+		];
+	}
 }

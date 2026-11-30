@@ -127,6 +127,7 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 
 	private function generate_derivative( int $asset_id, array $source, string $profile, array $options = [] ) {
 		$is_web_profile = str_starts_with( $profile, 'web-' );
+		$preserve_uploaded_textures = $is_web_profile && ! empty( $options['preserveUploadedTextures'] );
 		$is_editor_family_profile = $is_web_profile || 'editor-preview' === $profile;
 		if ( $is_web_profile ) {
 			$options = array_merge(
@@ -144,6 +145,9 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 			);
 		}
 		$paths = self::build_derivative_paths( $asset_id, $source, $profile, (string) ( $options['jobKey'] ?? '' ) );
+		if ( $preserve_uploaded_textures ) {
+			unset( $paths['preparedBaseline'], $paths['preparedAnalysis'] );
+		}
 
 		if ( ! wp_mkdir_p( $paths['dir'] ) ) {
 			return new WP_Error( 'vrodos_derivative_dir_failed', 'Could not create derivative output directory.' );
@@ -201,6 +205,9 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 			$args[] = '--texture-max-size';
 			$args[] = (string) absint( $options['textureMaxSize'] );
 		}
+		if ( $preserve_uploaded_textures ) {
+			$args[] = '--preserve-uploaded-textures';
+		}
 
 		$command = implode( ' ', array_map( 'escapeshellarg', $args ) ) . ' 2>&1';
 		if ( is_file( $paths['manifest'] ) ) {
@@ -244,6 +251,8 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 				$profile !== sanitize_key( (string) ( $record['profile'] ?? '' ) )
 				|| ! hash_equals( (string) ( $options['jobKey'] ?? '' ), (string) ( $record['jobKey'] ?? '' ) )
 				|| ! hash_equals( (string) ( $source['sha256'] ?? '' ), (string) ( $record['sourceSha256'] ?? '' ) )
+				|| (bool) ( $record['profileOptions']['preserveUploadedTextures'] ?? false ) !== $preserve_uploaded_textures
+				|| ( $preserve_uploaded_textures && true !== ( $record['uploadedTexturesVerified'] ?? false ) )
 				|| wp_normalize_path( (string) ( $record['derivativePath'] ?? '' ) ) !== wp_normalize_path( (string) $paths['file'] )
 			)
 		) {
@@ -463,6 +472,7 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 			'estimatedTextureMemoryBytes' => (int) ( $record['derivative']['textureMemory']['estimatedMipmappedBytes'] ?? 0 ),
 			'unaccountedTextureImages' => (int) ( $record['derivative']['textureMemory']['unaccountedImages'] ?? 0 ),
 			'textureImageCount'    => (int) ( $record['derivative']['counts']['images'] ?? 0 ),
+			'uploadedTexturesVerified' => true === ( $record['uploadedTexturesVerified'] ?? false ),
 			'runtimeSubstitutionReady' => ! empty( $record['runtimeSubstitutionReady'] ),
 			'geometrySimplification' => (array) ( $record['geometrySimplification'] ?? [] ),
 			'performance'         => is_array( $record['performance'] ?? null ) ? $record['performance'] : [],
@@ -471,7 +481,7 @@ trait VRodos_Asset_Optimization_Derivative_Service {
 		];
 		if ( $is_web_profile ) {
 			$meta['webVariants'][ $job_key ] = $stored_record;
-			if ( absint( $profile_options['textureMaxSize'] ?? 0 ) === self::runtime_derivative_texture_cap( $profile ) ) {
+			if ( empty( $profile_options['preserveUploadedTextures'] ) && absint( $profile_options['textureMaxSize'] ?? 0 ) === self::runtime_derivative_texture_cap( $profile ) ) {
 				$meta['webProfileDefaults'][ $profile ] = $job_key;
 				$meta['derivatives'][ $profile ] = $stored_record;
 			}

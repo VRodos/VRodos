@@ -47,9 +47,10 @@ final class VRodos_Desktop_Performance_Profiles {
 	}
 
 	/** @return array<string,array<string,mixed>> */
-	public static function resolve( $metadata, array $authored_settings ): array {
+	public static function resolve( $metadata, array $authored_settings, ?bool $preserve_uploaded_textures = null ): array {
 		$contract = self::contract();
 		$stored_state = self::migrate_stored_state( self::stored_state( $metadata ) );
+		$preserve_uploaded_textures ??= self::preserve_uploaded_textures( $stored_state );
 		$stored_validation_errors = self::validate_stored_state( $stored_state );
 		$stored = is_array( $stored_state['profiles'] ?? null ) ? $stored_state['profiles'] : [];
 		$custom_settings = $authored_settings;
@@ -64,7 +65,7 @@ final class VRodos_Desktop_Performance_Profiles {
 				'label'       => (string) ( $custom_definition['label'] ?? 'Custom' ),
 				'presetState' => 'default',
 				'settings'    => $custom_settings,
-				'assets'      => self::asset_definition( $custom_definition, 'web-high' ),
+				'assets'      => self::asset_definition( $custom_definition, 'web-high', $preserve_uploaded_textures ),
 				'renderBudget' => [ 'pixelBudget' => null, 'minPixelRatio' => 0.75, 'maxPixelRatio' => 1.5 ],
 			],
 		];
@@ -82,7 +83,7 @@ final class VRodos_Desktop_Performance_Profiles {
 				'label'       => (string) ( $definition['label'] ?? ucfirst( $profile_id ) ),
 				'presetState' => self::preset_state( $stored_profile, $preset ),
 				'settings'    => $settings,
-				'assets'      => self::asset_definition( $definition, 'web-' . $profile_id ),
+				'assets'      => self::asset_definition( $definition, 'web-' . $profile_id, 'high' === $profile_id && $preserve_uploaded_textures ),
 				'renderBudget' => [
 					'pixelBudget'  => $definition['renderPixelBudget'] ?? null,
 					'minPixelRatio' => (float) ( $definition['minPixelRatio'] ?? 0.75 ),
@@ -161,6 +162,7 @@ final class VRodos_Desktop_Performance_Profiles {
 			'schemaVersion' => 2,
 			'activeTab'     => $active_tab,
 			'buildMode'     => $build_mode,
+			'preserveUploadedTextures' => self::preserve_uploaded_textures( $state ),
 			'profiles'      => [],
 		];
 		foreach ( [ 'low', 'medium', 'high' ] as $profile_id ) {
@@ -214,11 +216,16 @@ final class VRodos_Desktop_Performance_Profiles {
 		return $migrated;
 	}
 
-	private static function asset_definition( array $definition, string $fallback ): array {
+	private static function preserve_uploaded_textures( array $state ): bool {
+		return VRodos_Runtime_Settings_Contract::normalize_bool( $state['preserveUploadedTextures'] ?? true, true );
+	}
+
+	private static function asset_definition( array $definition, string $fallback, bool $preserve_uploaded_textures ): array {
 		return [
 			'profile'          => (string) ( $definition['assetProfile'] ?? $fallback ),
 			'textureMaxSize'   => $definition['textureMaxSize'] ?? null,
 			'textureMemoryMiB' => $definition['textureMemoryBudgetMiB'] ?? null,
+			'preserveUploadedTextures' => $preserve_uploaded_textures,
 			'geometryRatio'    => (float) ( $definition['geometryRatio'] ?? 1 ),
 		];
 	}

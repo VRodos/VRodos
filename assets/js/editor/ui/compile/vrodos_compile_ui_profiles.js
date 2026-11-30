@@ -225,6 +225,7 @@ VRODOS.ui = VRODOS.ui || {};
         state.schemaVersion = 2;
         state.activeTab = PROFILE_IDS.includes(state.activeTab) ? state.activeTab : 'custom';
         state.buildMode = state.buildMode === 'adaptive' ? 'adaptive' : 'custom';
+        state.preserveUploadedTextures = state.preserveUploadedTextures !== false;
         state.profiles = state.profiles && typeof state.profiles === 'object' ? state.profiles : {};
         const currentHighPreset = derivePreset(captureManagedSettings(), 'high');
         TIER_IDS.forEach((profileId) => {
@@ -502,6 +503,8 @@ VRODOS.ui = VRODOS.ui || {};
         panel.querySelectorAll('input[name="compileDesktopBuildMode"]').forEach((input) => {
             input.checked = input.value === state.buildMode;
         });
+        const textures = document.getElementById('compileDesktopGlbTextures');
+        if (textures) textures.value = state.preserveUploadedTextures ? 'preserve' : 'optimized';
         const isTier = TIER_IDS.includes(state.activeTab);
         if (customPanel) {
             customPanel.hidden = isTier;
@@ -639,6 +642,13 @@ VRODOS.ui = VRODOS.ui || {};
         }
         const reset = document.getElementById('compileDesktopProfileReset');
         if (reset) reset.addEventListener('click', resetActive);
+        const textures = document.getElementById('compileDesktopGlbTextures');
+        if (textures) {
+            textures.addEventListener('change', () => {
+                const state = ensureProfiles();
+                if (state) state.preserveUploadedTextures = textures.value === 'preserve';
+            });
+        }
         panel.querySelectorAll('input[name="compileDesktopBuildMode"]').forEach((input) => {
             input.addEventListener('change', () => {
                 const state = ensureProfiles();

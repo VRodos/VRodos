@@ -43,7 +43,7 @@
     "textureMaxSize": 4096,
     "textureMemoryBudgetMiB": null,
     "geometryRatio": 1,
-    "summary": "Exact authored geometry and artistic intent, with textures capped at 4096px and web-compressed to KTX2."
+    "summary": "Up to 4096px textures with uploaded images preserved by default."
   },
   "profiles": {
     "low": {

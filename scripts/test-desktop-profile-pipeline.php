@@ -317,6 +317,12 @@ $options = [
 $GLOBALS['vrodos_desktop_test_source'] = $source;
 $GLOBALS['vrodos_desktop_test_progress_path'] = $progress_path;
 
+$existing_optimized_key = hash( 'sha256', wp_json_encode( $options + [ 'sourceSha256' => $source['sha256'] ] ) );
+vrodos_desktop_assert(
+	$existing_optimized_key === invoke_desktop_profile_method( 'desktop_profile_job_key', [ $source, $profile, $options + [ 'preserveUploadedTextures' => false ] ] ),
+	'Optimized requests reuse the existing Web High cache identity'
+);
+
 $obsolete_material_record = [
 	'sourceSha256' => $source['sha256'],
 	'jobKey' => invoke_desktop_profile_method( 'desktop_profile_job_key', [ $source, $profile, $options ] ),
@@ -416,7 +422,7 @@ vrodos_desktop_assert( 1 === count( $GLOBALS['vrodos_desktop_test_events'] ), 'a
 vrodos_desktop_assert( str_contains( (string) file_get_contents( $log_path ), 'Requeued stale desktop profile job' ), 'stale-job recovery should be logged' );
 
 $GLOBALS['vrodos_desktop_test_events'] = [];
-// Automatic shares Web High across PC/PCVR and deduplicates repeated scene assets.
+// Optimized Automatic builds share Web High across PC/VR and deduplicate repeated scene assets.
 foreach ( [ 'custom', 'adaptive' ] as $build_mode ) {
 	$automatic = new VRodos_Project_Compile_Plan();
 	$automatic->request = (object) [ 'build_target' => 'automatic', 'vr_headset_baked_lighting_enabled' => false, 'vr_headset_asset_quality' => 'high' ];
@@ -444,7 +450,29 @@ foreach ( [ 'custom', 'adaptive' ] as $build_mode ) {
 	$high_key = invoke_desktop_profile_method( 'desktop_profile_job_key', [ $source, 'web-high', $high_options ] );
 	$record = invoke_desktop_profile_method( 'desktop_profile_record_by_job_key', [ 620, $high_key ] );
 	vrodos_desktop_assert( false === $record['profileOptions']['protectGeometry'], 'enabled decoration box collision does not prevent automatic visual simplification' );
+
+	$preserved_slot = 'custom' === $build_mode ? 'custom' : 'high';
+	foreach ( $automatic->scenes as $scene ) {
+		if ( 'desktop' === $scene->settings['vrRuntimeProfile'] ) {
+			$scene->desktop_profiles['profiles'][ $preserved_slot ]['assets']['preserveUploadedTextures'] = true;
+		}
+	}
+	$preserved_state = VRodos_Desktop_Profile_Test_Harness::prepare_runtime_profile_derivatives( $automatic );
+	vrodos_desktop_assert( $automatic_state['total'] + 1 === $preserved_state['total'], "Preserving $preserved_slot textures requires one extra Web High variant across both scenes" );
+	$preserved_options = array_merge( $options, [ 'protectGeometry' => false, 'preserveUploadedTextures' => true ] );
+	$preserved_key = invoke_desktop_profile_method( 'desktop_profile_job_key', [ $source, 'web-high', $preserved_options ] );
+	$meta = $GLOBALS['vrodos_desktop_test_meta'][620][ VRodos_Desktop_Profile_Test_Harness::META_KEY ];
+	vrodos_desktop_assert( $preserved_key !== $high_key && 'queued' === $meta['webVariants'][ $preserved_key ]['status'], 'Preserved and optimized Web High requests queue independently' );
+	vrodos_desktop_assert( $high_key === $meta['webProfileDefaults']['web-high'], 'Headset and PCVR keep the optimized Web High family default' );
 }
+$preserved_key = seed_desktop_profile_record( 621, 'web-high', 'ready', $source, $preserved_options, gmdate( 'Y-m-d H:i:s' ) );
+$preserved_record = &$GLOBALS['vrodos_desktop_test_meta'][621][ VRodos_Desktop_Profile_Test_Harness::META_KEY ]['webVariants'][ $preserved_key ];
+$preserved_record['textureImageCount'] = 1;
+vrodos_desktop_assert( '' === VRodos_Desktop_Profile_Test_Harness::runtime_profile_derivative_path( 621, 'web-high', $preserved_options ), 'Publishing requires verification of the uploaded image payload' );
+$preserved_record['uploadedTexturesVerified'] = true;
+vrodos_desktop_assert( $source_path === VRodos_Desktop_Profile_Test_Harness::runtime_profile_derivative_path( 621, 'web-high', $preserved_options ), 'A verified Draco derivative with an original image is eligible for desktop publication' );
+vrodos_desktop_assert( '' === VRodos_Desktop_Profile_Test_Harness::runtime_profile_derivative_path( 621, 'web-high', $high_options ), 'The preserved image variant cannot satisfy an optimized VR request' );
+unset( $preserved_record );
 $GLOBALS['vrodos_desktop_test_schedule_failure'] = true;
 seed_desktop_profile_record( $asset_id, $profile, 'queued', $source, $options, gmdate( 'Y-m-d H:i:s' ) );
 $failed = VRodos_Desktop_Profile_Test_Harness::ensure_derivative( $asset_id, $profile, $source, $options );
@@ -702,6 +730,14 @@ $plan->scenes = [
 $compile_state = VRodos_Desktop_Profile_Test_Harness::prepare_runtime_profile_derivatives( $plan );
 vrodos_desktop_assert( 'failed' === $compile_state['status'], 'scheduler rejection must propagate as a failed compiler preflight' );
 vrodos_desktop_assert( str_contains( $compile_state['message'], 'test scheduler rejected' ), 'compiler failure should retain the scheduler error' );
+
+$GLOBALS['vrodos_desktop_test_source'] = $small_source;
+$plan->scenes[0]->scene_json->asset_id = 89;
+foreach ( [ false, true ] as $preserve ) {
+	$plan->scenes[0]->desktop_profiles['profiles']['custom']['assets']['preserveUploadedTextures'] = $preserve;
+	$small_state = VRodos_Desktop_Profile_Test_Harness::prepare_runtime_profile_derivatives( $plan );
+	vrodos_desktop_assert( ( $preserve ? 'failed' : 'ready' ) === $small_state['status'], 'Only optimized mode permits the small-source fallback when its derivative cannot be queued' );
+}
 
 $external_plan = clone $plan;
 $external_plan->scenes = [ (object) [ 'scene_id' => 51, 'scene_json' => (object) [ 'asset_id' => 3460, 'category_slug' => 'audio' ], 'settings' => [ 'vrRuntimeProfile' => 'desktop' ], 'desktop_profiles' => [] ] ];

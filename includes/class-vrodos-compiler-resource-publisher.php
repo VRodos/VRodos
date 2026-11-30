@@ -306,16 +306,16 @@ final class VRodos_Compiler_Resource_Publisher {
 					foreach ( $this->desktop_profile_slots as $slot ) {
 						$profile = $this->desktop_profile_recipes[ $slot ] ?? ( 'custom' === $slot ? 'web-high' : 'web-' . $slot );
 						$definition = (array) ( $this->desktop_profile_definitions[ $slot ] ?? [] );
+						$options = VRodos_Compiler_Asset_Policy::desktop_derivative_options( $profile, $definition, $protect_geometry );
 						$path = VRodos_Asset_Optimization_Manager::runtime_profile_derivative_path(
 							$asset_id,
 							$profile,
-							[
-								'protectGeometry' => $protect_geometry,
-								'textureMaxSize'  => absint( $definition['textureMaxSize'] ?? $this->runtime_profile_texture_cap( $profile ) ),
-								'recipe'          => $profile,
-							]
+							$options
 						);
 						if ( '' === $path ) {
+							if ( $options['preserveUploadedTextures'] ) {
+								throw new RuntimeException( sprintf( '[VRodos] Asset #%d has no verified desktop derivative with uploaded textures for %s.', $asset_id, ucfirst( $slot ) ) );
+							}
 							$this->ensure_source_fallback_allowed( $asset_id, $meta, $profile );
 							$path = get_attached_file( absint( $meta ), true );
 							if ( ! is_string( $path ) || ! is_file( $path ) ) {

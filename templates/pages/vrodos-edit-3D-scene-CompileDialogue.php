@@ -191,6 +191,14 @@
 					</div>
 				</fieldset>
 				<p id="compileDesktopProfileSelectionHint" class="tw-mt-2 tw-text-[10px] tw-text-slate-500"></p>
+				<div class="tw-form-control tw-mt-3">
+					<label for="compileDesktopGlbTextures" class="tw-label-text tw-text-xs tw-font-bold tw-uppercase tw-text-slate-600">GLB textures</label>
+					<select id="compileDesktopGlbTextures" aria-describedby="compileDesktopGlbTexturesHint" class="tw-select tw-select-bordered tw-select-sm tw-w-full tw-mt-1 tw-bg-white">
+						<option value="optimized">Optimized</option>
+						<option value="preserve" selected>Preserve uploaded textures</option>
+					</select>
+					<p id="compileDesktopGlbTexturesHint" class="tw-text-xs tw-leading-relaxed tw-text-slate-500 tw-mt-1">Applies to every scene in Desktop Custom or Adaptive High. Preserving the exact uploaded image bytes can use more GPU memory. If a texture exceeds the 4096px profile cap, choose Optimized or resize the source before building.</p>
+				</div>
 				<p id="compileDesktopProfileTabsLabel" class="tw-mt-3 tw-text-xs tw-font-semibold tw-text-slate-600">Edit settings for</p>
 				<div id="compileDesktopProfileTabList" class="tw-mt-1 tw-grid tw-grid-cols-4 tw-rounded-lg tw-bg-white tw-p-1" role="tablist" aria-label="Desktop quality settings">
 					<button id="compileDesktopProfileTabCustom" type="button" role="tab" class="tw-tab tw-tab-active tw-text-xs" data-vrodos-desktop-profile="custom" aria-controls="compileDesktopCustomPanel" aria-selected="true" tabindex="0">Shared / Custom</button>

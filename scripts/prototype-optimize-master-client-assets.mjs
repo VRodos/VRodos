@@ -55,6 +55,7 @@ function parseArgs(argv) {
         limit: 3,
         include: '',
         protectGeometry: false,
+        preserveUploadedTextures: false,
         textureMaxSize: 0,
         uastcZstdLevel: 9,
         dryRun: false,
@@ -131,6 +132,9 @@ function parseArgs(argv) {
             case '--protect-geometry':
                 options.protectGeometry = true;
                 break;
+            case '--preserve-uploaded-textures':
+                options.preserveUploadedTextures = true;
+                break;
             case '--texture-max-size':
                 options.textureMaxSize = Math.max(0, Math.floor(nextNumber(0)));
                 break;
@@ -166,6 +170,14 @@ function parseArgs(argv) {
     options.progressFile = options.progressFile ? path.resolve(options.progressFile) : '';
     options.preparedBaseline = options.preparedBaseline ? path.resolve(options.preparedBaseline) : '';
     options.preparedAnalysis = options.preparedAnalysis ? path.resolve(options.preparedAnalysis) : '';
+    if (options.preserveUploadedTextures) {
+        if (options.profile !== 'web-high') throw new Error('--preserve-uploaded-textures requires --profile web-high.');
+        options.textureMaxSize = Math.min(4096, options.textureMaxSize);
+        // Always verify the upload itself. The shared prepared GLB can have pruned images.
+        options.preparedBaseline = '';
+        options.preparedAnalysis = '';
+        options.writePreparedBaseline = false;
+    }
 
     return options;
 }
@@ -191,6 +203,7 @@ Options:
   --write-prepared-baseline  Persist the common stage for following family profiles.
   --profile NAME          safe-draco, safe-meshopt, editor-preview, web-high, web-medium, or web-low.
   --protect-geometry      Skip weld/simplify for collision or navigation geometry.
+  --preserve-uploaded-textures  Keep uploaded image bytes in a web-high derivative (maximum 4096px).
   --texture-max-size N    Override the web profile texture cap in pixels.
   --uastc-zstd-level N    Benchmark override for UASTC Zstd; production defaults to 9.
   --limit N               Number of top GLBs to process. Default: 3.
@@ -570,6 +583,45 @@ function sourceDigest(buffer) {
     return createHash('sha256').update(buffer).digest('hex');
 }
 
+function uploadedImageDigests(document, cap) {
+    const digests = new Set();
+    for (const [index, texture] of document.getRoot().listTextures().entries()) {
+        const label = texture.getName() || `image ${index + 1}`;
+        const image = texture.getImage();
+        let size;
+        try {
+            size = texture.getSize();
+        } catch {
+            // A malformed image header cannot establish that the texture fits the cap.
+        }
+        const remedy = `Upload a GLB with textures at or below ${cap}px or turn off Preserve uploaded textures.`;
+        if (!image?.length || size?.length !== 2 || !size.every(dimension => Number.isInteger(dimension) && dimension > 0)) {
+            throw new Error(`Cannot verify uploaded texture "${label}" (${texture.getMimeType()}) dimensions. ${remedy}`);
+        }
+        if (Math.max(...size) > cap) {
+            throw new Error(`Uploaded texture "${label}" is ${size.join('×')}px and exceeds the ${cap}px cap. ${remedy}`);
+        }
+        digests.add(`${texture.getMimeType()}:${sourceDigest(image)}`);
+    }
+    return digests;
+}
+
+function verifySerializedImages({ gltf, binary }, uploaded) {
+    const remaining = new Set(uploaded);
+    for (const image of gltf.images || []) {
+        const view = gltf.bufferViews?.[image.bufferView];
+        const offset = view?.byteOffset ?? 0;
+        if (!binary || view?.buffer !== 0 || !Number.isInteger(offset) || offset < 0 ||
+            !Number.isInteger(view.byteLength) || view.byteLength <= 0 || offset + view.byteLength > binary.length) {
+            throw new Error('Preserved derivative contains an image without a valid embedded payload.');
+        }
+        const digest = `${image.mimeType}:${sourceDigest(binary.subarray(offset, offset + view.byteLength))}`;
+        if (!uploaded.has(digest)) throw new Error('Preserved derivative contains image bytes that differ from the upload.');
+        remaining.delete(digest);
+    }
+    if (remaining.size) throw new Error('Preserved derivative is missing image bytes from the upload.');
+}
+
 function isWebProfile(profile) {
     return profile === 'web-low' || profile === 'web-medium' || profile === 'web-high';
 }
@@ -875,14 +927,16 @@ async function optimizeAsset(asset, index, options) {
     const sourceAnalysis = record.original;
     const protectedByContent = Boolean(sourceAnalysis?.protectedGeometry?.hasSkins || sourceAnalysis?.protectedGeometry?.hasMorphTargets);
     const protectGeometry = Boolean(options.protectGeometry || protectedByContent);
+    const compressWebTextures = isWebProfile(options.profile) && !options.preserveUploadedTextures;
     record.profileOptions = {
         protectGeometry,
         protectedByContent,
+        preserveUploadedTextures: options.preserveUploadedTextures,
         textureMaxSize: isWebProfile(options.profile) ? webProfileTextureCap(options.profile, options.textureMaxSize) : null,
-        ktxJobs: isWebProfile(options.profile) ? selectKtxJobs(original) : 0,
-        uastcLevel: isWebProfile(options.profile) ? 2 : null,
-        uastcZstdLevel: isWebProfile(options.profile) ? options.uastcZstdLevel : null,
-        etc1sQuality: options.profile === 'web-low' ? 96 : (isWebProfile(options.profile) ? 128 : null)
+        ktxJobs: compressWebTextures ? selectKtxJobs(original) : 0,
+        uastcLevel: compressWebTextures ? 2 : null,
+        uastcZstdLevel: compressWebTextures ? options.uastcZstdLevel : null,
+        etc1sQuality: compressWebTextures ? (options.profile === 'web-low' ? 96 : 128) : null
     };
 
     if (options.profile === 'safe-meshopt') {
@@ -920,12 +974,20 @@ async function optimizeAsset(asset, index, options) {
     sharp.concurrency(Math.max(1, Math.min(4, typeof os.availableParallelism === 'function' ? os.availableParallelism() : (os.cpus().length || 1))));
 
     const operations = [];
+    let uploadedImages;
+    if (options.preserveUploadedTextures) {
+        operations.push({
+            id: 'verify-uploaded-textures',
+            label: 'Checking uploaded texture dimensions and hashes',
+            run: () => { uploadedImages = uploadedImageDigests(document, record.profileOptions.textureMaxSize); }
+        });
+    }
     if (!reusedPreparedBaseline) {
         operations.push({
             id: 'prune',
             label: 'Removing unused data',
             run: async () => {
-                record.disabledAnisotropy = await prepareAssetMaterials(document);
+                record.disabledAnisotropy = await prepareAssetMaterials(document, options.preserveUploadedTextures);
                 if (record.disabledAnisotropy.length) {
                     record.runtimeNotes.push(`Disabled anisotropy on ${record.disabledAnisotropy.length} primitives without a usable tangent frame; base PBR materials are preserved.`);
                 }
@@ -985,7 +1047,7 @@ async function optimizeAsset(asset, index, options) {
         });
     }
 
-    if (isWebProfile(options.profile) && document.getRoot().listTextures().length > 0) {
+    if (compressWebTextures && document.getRoot().listTextures().length > 0) {
         const textureMaxSize = record.profileOptions.textureMaxSize;
         const jobs = record.profileOptions.ktxJobs;
         operations.push({ id: 'normalize-textures', label: 'Normalizing source textures', run: () => normalizeUnsupportedTextures(document) });
@@ -1055,11 +1117,17 @@ async function optimizeAsset(asset, index, options) {
     }
 
     let derivativeBuffer = null;
+    let parsedDerivative;
     operations.push({
         id: 'serialize',
         label: 'Writing optimized asset',
         run: async () => {
             derivativeBuffer = Buffer.from(await io.writeBinary(document));
+            parsedDerivative = parseGlb(derivativeBuffer, derivativePath);
+            if (options.preserveUploadedTextures) {
+                verifySerializedImages(parsedDerivative, uploadedImages);
+                record.uploadedTexturesVerified = true;
+            }
             await atomicWriteFile(derivativePath, derivativeBuffer);
         }
     });
@@ -1112,7 +1180,6 @@ async function optimizeAsset(asset, index, options) {
             message: 'Validating optimized asset'
         });
         if (!derivativeBuffer) throw new Error('Optimizer did not serialize a derivative GLB.');
-        const parsedDerivative = parseGlb(derivativeBuffer, derivativePath);
         record.derivativeSizeBytes = derivativeBuffer.byteLength;
         record.derivativeSizeLabel = formatBytes(record.derivativeSizeBytes);
         const delta = reduction(sourceSizeBytes, record.derivativeSizeBytes);
@@ -1125,7 +1192,7 @@ async function optimizeAsset(asset, index, options) {
             record.runtimeNotes.push(`Geometry simplification did not reach the placement budget (${record.geometrySimplification.placedAfter} / ${record.geometrySimplification.target} triangles); preserved borders, small parts, and the error limit may require source optimization or authored LODs.`);
         }
         record.derivative.textureMemory = await estimateTextureMemory(parsedDerivative.gltf, parsedDerivative.binary);
-        if (isWebProfile(options.profile) && document.getRoot().listTextures().some((texture) => {
+        if (compressWebTextures && document.getRoot().listTextures().some((texture) => {
             const size = texture.getSize();
             return !size || Math.max(...size) > record.profileOptions.textureMaxSize;
         })) {
@@ -1134,7 +1201,7 @@ async function optimizeAsset(asset, index, options) {
         const hasSourceTextures = Number(record.original?.counts?.images || 0) > 0;
         const uncompressedTextures = document.getRoot().listTextures().filter((texture) => texture.getMimeType() !== 'image/ktx2').length;
         record.runtimeSubstitutionReady = record.derivative.extensions.hasDraco &&
-            (!isWebProfile(options.profile) || !hasSourceTextures || (record.derivative.extensions.hasKtx2 && uncompressedTextures === 0));
+            (!isWebProfile(options.profile) || record.uploadedTexturesVerified || !hasSourceTextures || (record.derivative.extensions.hasKtx2 && uncompressedTextures === 0));
         record.performance = {
             totalDurationMs: record.stageTimings.reduce((total, stage) => total + stage.durationMs, 0),
             maxRssBytes: process.resourceUsage().maxRSS * 1024,
