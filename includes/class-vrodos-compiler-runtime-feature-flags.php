@@ -66,9 +66,8 @@ class VRodos_Compiler_Runtime_Feature_Flags {
 
 	private function scene_objects( $scene_json ): array {
 		$objects = [];
-		$source  = is_object( $scene_json ) ? ( $scene_json->objects ?? null ) : null;
 		$seen    = [];
-		$this->collect_scene_objects( $source, $objects, $seen );
+		$this->collect_scene_objects( VRodos_Compiler_Entity_Policy::scene_placements( $scene_json ), $objects, $seen );
 		return $objects;
 	}
 

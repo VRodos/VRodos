@@ -83,6 +83,11 @@ class VRodos_Compiler_Runtime_Page_Builder {
 
 		$a_asset        = $this->entity_renderer->get_or_create_assets_container( $dom, $ascene );
 		$authored_world = $this->entity_renderer->get_or_create_authored_world_container( $dom, $ascene );
+		$render_options = array_merge( (array) ( $options['render_options'] ?? [] ), [
+			'buildTarget'    => $scene_json->metadata->aframeBuildTarget ?? 'desktop',
+			'scene_settings' => $scene_settings,
+			'container'      => $authored_world,
+		] );
 		$this->entity_renderer->render_scene_objects(
 			$dom,
 			$ascene,
@@ -90,18 +95,14 @@ class VRodos_Compiler_Runtime_Page_Builder {
 			$scene_json->objects ?? [],
 			$project_id,
 			$scene_id,
-			array_merge( (array) ( $options['render_options'] ?? [] ), [
-				'buildTarget'    => $scene_json->metadata->aframeBuildTarget ?? 'desktop',
-				'scene_settings' => $scene_settings,
-				'container'      => $authored_world,
-			] )
+			$render_options
 		);
 
 		$this->entity_renderer->markDelayedRevealEntities( $dom );
 		$context = (array) ( $options['runtime_context'] ?? [] );
 		if ( ! empty( $scene_json->spatial_diary ) ) {
 			$diary = $scene_json->spatial_diary;
-			$this->entity_renderer->render_diary_templates( $dom, $ascene, $diary->models );
+			$this->entity_renderer->render_diary_templates( $dom, $ascene, $a_asset, $diary->models, $diary->timedPlacementIds, $render_options );
 			$context['spatialDiary'] = [ 'stages' => $diary->stages, 'finds' => $diary->finds, 'safePoint' => $diary->safePoint ];
 			$ascene->setAttribute( 'vrodos-spatial-diary', '' );
 		}

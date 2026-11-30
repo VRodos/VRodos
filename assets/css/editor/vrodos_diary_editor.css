@@ -450,6 +450,16 @@
     align-items: stretch;
 }
 
+#hierarchy-viewer .hierarchyItem[draggable="true"] {
+    cursor: grab;
+}
+
+#hierarchy-viewer [data-diary-placement-over],
+#vrodos-diary-point-tabs > [data-diary-placement-over] {
+    outline: 2px solid var(--color-primary, #60a5fa);
+    outline-offset: -2px;
+}
+
 #hierarchy-viewer :is(.diary-hierarchy-entry, [data-diary-stage-toggle]) {
     min-height: 1.875rem;
     border-radius: .25rem;

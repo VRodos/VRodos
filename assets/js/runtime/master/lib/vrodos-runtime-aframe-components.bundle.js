@@ -133,28 +133,36 @@
       }
       if (!geometry.boundsTree) {
         bvh.computeBoundsTree.call(geometry, { indirect: true });
-        this.geometries.set(geometry, geometry.boundsTree);
+        this.geometries.set(geometry, { tree: geometry.boundsTree, users: 0 });
       }
+      const owned = this.geometries.get(geometry);
+      if (owned) owned.users++;
       this.meshes.set(mesh, {
+        geometry,
         raycast: mesh.raycast,
         ownRaycast: Object.prototype.hasOwnProperty.call(mesh, "raycast"),
         acceleratedRaycast: bvh.acceleratedRaycast
       });
       mesh.raycast = bvh.acceleratedRaycast;
     },
+    releaseMesh: function(mesh) {
+      const record = this.meshes.get(mesh);
+      if (!record) return;
+      this.meshes.delete(mesh);
+      if (mesh.raycast === record.acceleratedRaycast) {
+        if (record.ownRaycast) mesh.raycast = record.raycast;
+        else delete mesh.raycast;
+      }
+      const owned = this.geometries.get(record.geometry);
+      if (owned && --owned.users === 0) {
+        if (record.geometry.boundsTree === owned.tree) record.geometry.boundsTree = null;
+        this.geometries.delete(record.geometry);
+      }
+    },
     remove: function() {
       this.el.removeEventListener("model-loaded", this.onModelLoaded, true);
       this.el.removeEventListener("loaded", this.onSceneLoaded);
-      this.meshes.forEach((record, mesh) => {
-        if (mesh.raycast !== record.acceleratedRaycast) return;
-        if (record.ownRaycast) mesh.raycast = record.raycast;
-        else delete mesh.raycast;
-      });
-      this.geometries.forEach((tree, geometry) => {
-        if (geometry.boundsTree === tree) geometry.boundsTree = null;
-      });
-      this.meshes.clear();
-      this.geometries.clear();
+      for (const mesh of this.meshes.keys()) this.releaseMesh(mesh);
     }
   });
   AFRAME.registerComponent("clear-frustum-culling", {

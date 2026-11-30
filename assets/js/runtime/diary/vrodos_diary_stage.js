@@ -3,14 +3,37 @@
 
     const pendingAttribute = 'data-vrodos-diary-pending';
     const colliderSelector = '.vrodos-navmesh,.vrodos-collider';
+    const modelSelector = '[data-vrodos-diary-src]';
+    const activationAttributes = ['audio-source-controls', 'video-controls', 'immerse-cefr-asset', 'chat-poi'];
+    const activationSelector = ['.raycastable', ...activationAttributes.map((name) => `[${name}]`)].join(',');
 
-    function disposeModel(root, movement) {
+    function matchingNodes(root, selector) {
+        return [...(root.matches(selector) ? [root] : []), ...root.querySelectorAll(selector)];
+    }
+
+    function deferAssetActivation(root) {
+        return matchingNodes(root, activationSelector).map((node) => {
+            const raycastable = node.classList.contains('raycastable');
+            const attributes = activationAttributes
+                .filter((name) => node.hasAttribute(name))
+                .map((name) => [name, node.getAttribute(name)]);
+            node.classList.remove('raycastable');
+            for (const [name] of attributes) node.removeAttribute(name);
+            return () => {
+                if (raycastable) node.classList.add('raycastable');
+                for (const [name, value] of attributes) node.setAttribute(name, value);
+            };
+        });
+    }
+
+    function disposeModel(root, movement, selection) {
         const materials = new Set();
         const geometries = new Set();
         const textures = new Set();
         root?.traverse((node) => {
             if (!node.isMesh) return;
             movement?.releaseDiaryCollision(node);
+            selection?.releaseMesh(node);
             geometries.add(node.geometry);
             for (const material of [node.material].flat().filter(Boolean)) {
                 materials.add(material);
@@ -75,7 +98,7 @@
             this.world = this.el.querySelector('#vrodos-authored-world');
             if (!this.dataSet || (!this.dataSet.stages.length && !this.dataSet.finds.length) || !this.world) return;
             this.templates = new Map([...document.querySelectorAll('template[data-vrodos-diary-model]')]
-                .map((template) => [template.dataset.vrodosDiaryModel, template.content.firstElementChild]));
+                .map((template) => [template.dataset.vrodosDiaryModel, template]));
             this.movement = this.el.querySelector('[custom-movement]')?.components['custom-movement'];
             this.safePoint = this.dataSet.safePoint ? new THREE.Vector3(...this.dataSet.safePoint) : null;
             this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -91,47 +114,72 @@
         },
 
         loadModel(id, parent, inspect = false) {
-            const source = this.templates.get(id);
-            if (!source) throw new Error('The diary model is missing from this build.');
-            const entity = source.cloneNode(true);
-            entity.removeAttribute('id');
-            entity.setAttribute(pendingAttribute, '');
-            entity.setAttribute('visible', 'false');
+            const template = this.templates.get(id);
+            if (!template?.content.firstElementChild) throw new Error('A diary asset is missing from this build.');
+            const timed = template.hasAttribute('data-vrodos-diary-timed');
+            const entity = template.content.firstElementChild.cloneNode(true);
+            // The wrapper keeps the asset's own visibility and original IDs available to its components.
+            const container = timed ? document.createElement('a-entity') : entity;
+            const activate = timed ? deferAssetActivation(entity) : [];
+            if (timed) container.append(entity);
+            else entity.removeAttribute('id');
+            container.setAttribute(pendingAttribute, '');
+            container.setAttribute('visible', 'false');
             if (inspect) {
                 ['position', 'rotation', 'scale', 'shadow', 'vrodos-glb-animation'].forEach((name) => entity.removeAttribute(name));
                 entity.replaceChildren();
                 entity.classList.remove('vrodos-navmesh', 'vrodos-collider');
             }
 
-            const record = { id, entity, mesh: null };
+            const models = matchingNodes(entity, modelSelector);
+            const selection = this.el.systems?.['vrodos-selection-bvh'];
+            const record = { id, entity, container, timed, models, activate, meshes: new Set() };
             this.loading.add(record);
             record.promise = new Promise((resolve, reject) => {
-                let timedOut = false;
-                const timeout = window.setTimeout(() => {
-                    timedOut = true;
-                    reject(new Error('The scan is taking too long to load. Try again.'));
+                let remaining = models.length + Number(timed);
+                const cancelTimeout = this.resources.timeout(() => {
+                    finish(new Error('A diary asset is taking too long to load. Try again.'));
                 }, 30000);
-                const loaded = (event) => {
+                const finish = (error) => {
+                    if (!this.loading.delete(record)) return;
+                    cancelTimeout();
+                    entity.removeEventListener('loaded', entityLoaded);
+                    record.cancel = null;
+                    if (error) reject(error);
+                    else resolve(record);
+                };
+                const ready = () => { if (--remaining === 0) finish(); };
+                const entityLoaded = (event) => {
                     if (event.target !== entity) return;
-                    cleanup();
-                    record.mesh = event.detail.model;
-                    if (record.disposed || timedOut || this.removed) {
-                        disposeModel(record.mesh, this.movement);
-                        return;
-                    }
-                    resolve(record);
+                    entity.removeEventListener('loaded', entityLoaded);
+                    ready();
                 };
-                const error = () => { cleanup(); reject(new Error('A diary model could not be loaded. Try again.')); };
-                const cleanup = () => {
-                    window.clearTimeout(timeout);
-                    entity.removeEventListener('model-loaded', loaded);
-                    entity.removeEventListener('model-error', error);
-                    this.loading.delete(record);
-                };
-                entity.addEventListener('model-loaded', loaded);
-                entity.addEventListener('model-error', error);
-                parent.append(entity);
-                entity.setAttribute('gltf-model', `url(${this.url(source)})`);
+                record.cancel = () => finish(new Error('Diary asset loading was cancelled.'));
+                if (timed) entity.addEventListener('loaded', entityLoaded);
+                for (const model of models) {
+                    const loaded = (event) => {
+                        if (event.target !== model) return;
+                        cleanup();
+                        const mesh = event.detail.model;
+                        if (record.disposed || this.removed) disposeModel(mesh, this.movement, selection);
+                        else record.meshes.add(mesh);
+                        ready();
+                    };
+                    const failed = (event) => {
+                        if (event.target !== model) return;
+                        cleanup();
+                        finish(new Error('A diary model could not be loaded. Try again.'));
+                    };
+                    const cleanup = () => {
+                        model.removeEventListener('model-loaded', loaded);
+                        model.removeEventListener('model-error', failed);
+                    };
+                    model.addEventListener('model-loaded', loaded);
+                    model.addEventListener('model-error', failed);
+                }
+                parent.append(container);
+                for (const model of models) model.setAttribute('gltf-model', `url(${this.url(model)})`);
+                if (!remaining) finish();
             });
             return record;
         },
@@ -139,10 +187,18 @@
         discard(record) {
             if (record.disposed) return;
             record.disposed = true;
+            record.cancel?.();
             const hiddenHelper = record.entity.components?.['vrodos-collider-helper'];
             if (hiddenHelper) record.entity.removeAttribute('vrodos-collider-helper');
-            record.entity.remove();
-            disposeModel(record.mesh, this.movement);
+            if (record.timed && this.movement) {
+                record.entity.object3D?.traverse((node) => {
+                    if (node.isMesh) this.movement.releaseDiaryCollision(node);
+                });
+            }
+            record.container.remove();
+            const selection = this.el.systems?.['vrodos-selection-bvh'];
+            for (const mesh of record.meshes) disposeModel(mesh, this.movement, selection);
+            record.meshes.clear();
         },
 
         select(index) {
@@ -244,6 +300,9 @@
         },
 
         sweep(incoming, outgoing, generation) {
+            // Timed assets include media and interactive objects that activate together at commit.
+            incoming = incoming.filter((record) => !record.timed);
+            outgoing = outgoing.filter((record) => !record.timed);
             const bounds = new THREE.Box3();
             for (const { entity } of [...incoming, ...outgoing]) {
                 if (!entity.hasAttribute('data-vrodos-collision-hidden')) bounds.expandByObject(entity.object3D);
@@ -288,8 +347,14 @@
                 this.discard(record);
             }
             for (const record of incoming) {
-                record.entity.removeAttribute(pendingAttribute);
-                record.entity.setAttribute('visible', 'true');
+                record.container.removeAttribute(pendingAttribute);
+                for (const activate of record.activate) activate();
+                record.activate.length = 0;
+                record.container.setAttribute('visible', 'true');
+                const selection = this.el.systems?.['vrodos-selection-bvh'];
+                if (record.timed && selection) {
+                    for (const model of record.models) selection.prepareEntity(model);
+                }
                 this.active.set(record.id, record);
             }
             if (ground) this.movement.commitDiaryGround(ground);
@@ -306,7 +371,13 @@
             if (!next) return;
             const controller = new AbortController();
             this.prefetch = controller;
-            const urls = new Set(next.layers.filter((id) => !this.active.has(id)).map((id) => this.url(this.templates.get(id))));
+            const urls = new Set();
+            for (const id of next.layers) {
+                const source = this.templates.get(id)?.content.firstElementChild;
+                if (source && !this.active.has(id)) {
+                    for (const model of matchingNodes(source, modelSelector)) urls.add(this.url(model));
+                }
+            }
             this.resources.timeout(async () => {
                 for (const url of urls) {
                     if (controller.signal.aborted || this.index !== this.target) return;

@@ -45,6 +45,12 @@ assert.equal(sample(0).length, 0, 'Empty space inside a model must remain unsele
 const sharedMesh = new THREE.Mesh(geometry, material);
 owner.prepareMesh(sharedMesh);
 assert.equal(owner.geometries.size, 1, 'Shared static geometry builds only one tree');
+const sharedTree = geometry.boundsTree;
+owner.releaseMesh(mesh);
+assert.equal(geometry.boundsTree, sharedTree, 'Disabling one placement keeps the tree for remaining meshes');
+assert.equal(mesh.raycast, THREE.Mesh.prototype.raycast);
+assert.ok(!owner.meshes.has(mesh), 'Removed diary geometry is no longer retained by the selection system');
+owner.prepareMesh(mesh);
 const existingGeometry = geometry.clone();
 bvh.computeBoundsTree.call(existingGeometry, { indirect: true });
 const existingTree = existingGeometry.boundsTree;

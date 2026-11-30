@@ -25,10 +25,7 @@ final class VRodos_Spatial_Diary {
 
 	public static function read( int $scene ): array {
 		$saved = get_post_meta( $scene, self::META, true );
-		return is_array( $saved ) ? $saved : [
-			'version' => 1, 'revision' => 0, 'safePoint' => null, 'safePointLocked' => false,
-			'models' => [], 'stages' => [], 'finds' => [],
-		];
+		return self::normalize( is_array( $saved ) ? $saved : [] );
 	}
 
 	public static function ajax(): void {
@@ -38,10 +35,10 @@ final class VRodos_Spatial_Diary {
 			wp_send_json_error( 'You cannot edit diaries in this scene.', 403 );
 		}
 		$mode = sanitize_key( $_POST['mode'] ?? '' );
-		if ( 'read' === $mode ) {
-			wp_send_json_success( self::read( $scene ) );
-		}
 		try {
+			if ( 'read' === $mode ) {
+				wp_send_json_success( self::read( $scene ) );
+			}
 			$draft = json_decode( wp_unslash( (string) ( $_POST['diary'] ?? '' ) ), true, 32, JSON_THROW_ON_ERROR );
 			if ( ! is_array( $draft ) ) {
 				throw new InvalidArgumentException( 'Invalid diary document.' );
@@ -54,7 +51,7 @@ final class VRodos_Spatial_Diary {
 				throw new InvalidArgumentException( 'Unknown diary operation.' );
 			}
 			$objects = json_decode( (string) get_post_field( 'post_content', $scene ) )->objects ?? null;
-			self::resolve_models( $draft, $objects, $project );
+			self::resolve_placements( $draft, $objects, $project );
 			wp_send_json_success( self::save( $scene, $draft ) );
 		} catch ( TypeError $error ) {
 			wp_send_json_error( 'The diary document contains invalid field types.', 400 );
@@ -90,7 +87,7 @@ final class VRodos_Spatial_Diary {
 	}
 
 	private static function identifier( $value ): string {
-		$value = trim( (string) $value );
+		$value = is_string( $value ) || is_int( $value ) ? trim( (string) $value ) : '';
 		if ( ! preg_match( '/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/D', $value ) ) {
 			throw new InvalidArgumentException( 'IDs use letters, numbers, underscores, periods or hyphens.' );
 		}
@@ -140,6 +137,34 @@ final class VRodos_Spatial_Diary {
 			throw new InvalidArgumentException( 'Choose an existing discovery entry or leave it blank for a standalone find.' );
 		}
 		return $id;
+	}
+
+	private static function timed_assets( $assets, array $stages, array $models ): array {
+		if ( ! is_array( $assets ) || ! array_is_list( $assets ) ) {
+			throw new InvalidArgumentException( 'Timed assets must be a list of scene placements.' );
+		}
+		$stage_order = array_column( $stages, 'sequence', 'stage_id' );
+		$timed = [];
+		foreach ( $assets as $asset ) {
+			$id = self::identifier( $asset['placementId'] ?? '' );
+			if ( isset( $timed[ $id ] ) || in_array( $id, $models, true ) ) {
+				throw new InvalidArgumentException( 'Placement ' . $id . ' must have only one diary assignment. Choose either timed visibility or an explicit model role.' );
+			}
+			if ( ! $stage_order || ! is_array( $asset['changes'] ?? null ) || ! array_is_list( $asset['changes'] ) ) {
+				throw new InvalidArgumentException( 'Timed asset ' . $id . ' needs an excavation timeline and a list of visibility changes.' );
+			}
+			$changes = [];
+			foreach ( $asset['changes'] as $change ) {
+				$stage = self::identifier( $change['stageId'] ?? '' );
+				if ( ! isset( $stage_order[ $stage ] ) || isset( $changes[ $stage ] ) || ! is_bool( $change['enabled'] ?? null ) ) {
+					throw new InvalidArgumentException( 'Timed asset ' . $id . ' needs one enabled or disabled change per selected excavation entry.' );
+				}
+				$changes[ $stage ] = [ 'stageId' => $stage, 'enabled' => $change['enabled'] ];
+			}
+			usort( $changes, static fn( $a, $b ) => $stage_order[ $a['stageId'] ] <=> $stage_order[ $b['stageId'] ] );
+			$timed[ $id ] = [ 'placementId' => $id, 'changes' => $changes ];
+		}
+		return array_values( $timed );
 	}
 
 	public static function normalize( array $document ): array {
@@ -209,6 +234,7 @@ final class VRodos_Spatial_Diary {
 		return [ 'version' => 1, 'revision' => absint( $document['revision'] ?? 0 ),
 			'safePoint' => self::point( $document['safePoint'] ?? null ),
 			'safePointLocked' => ! empty( $stages ) && true === ( $document['safePointLocked'] ?? false ),
+			'timedAssets' => self::timed_assets( $document['timedAssets'] ?? [], $stages, $models ),
 			'models' => array_values( array_unique( $models ) ), 'stages' => self::ordered( $stages ), 'finds' => array_values( $finds ) ];
 	}
 
@@ -315,22 +341,34 @@ final class VRodos_Spatial_Diary {
 		return [ 'diary' => $errors ? null : $draft, 'errors' => $errors, 'counts' => $counts, 'changes' => $changes ];
 	}
 
-	private static function resolve_models( array $draft, $objects, int $project ): array {
+	private static function resolve_placements( array $draft, $objects, int $project ): array {
+		$timed = array_fill_keys( array_column( $draft['timedAssets'], 'placementId' ), true );
+		$managed = array_fill_keys( $draft['models'], true ) + $timed;
 		$placements = [];
 		foreach ( (array) $objects as $object ) {
-			if ( is_object( $object ) && ! empty( $object->uuid ) ) {
+			if ( is_object( $object ) && isset( $managed[ $object->uuid ?? '' ] ) ) {
+				if ( isset( $placements[ $object->uuid ] ) ) {
+					throw new InvalidArgumentException( 'More than one scene placement has diary ID ' . $object->uuid . '.' );
+				}
 				$placements[ $object->uuid ] = $object;
 			}
 		}
 		$result = [];
 		$policy = new VRodos_Compiler_Entity_Policy();
-		foreach ( $draft['models'] as $id ) {
+		foreach ( array_keys( $managed ) as $id ) {
 			$object = $placements[ $id ] ?? null;
 			$asset = (int) ( $object->asset_id ?? 0 );
-			if ( ! $asset || 'vrodos_asset3d' !== get_post_type( $asset ) || ! get_post_meta( $asset, 'vrodos_asset3d_glb', true )
-				|| ! in_array( $policy->effective_category( $object ), [ 'decoration', 'walkable-surface', 'collision-proxy' ], true )
+			if ( ! $asset || 'vrodos_asset3d' !== get_post_type( $asset )
 				|| ( ! has_term( get_post_field( 'post_name', $project ), 'vrodos_asset3d_pgame', $asset ) && ! VRodos_Shared_Repository_Manager::is_shared_asset( $asset ) ) ) {
-				throw new InvalidArgumentException( 'Diary model ' . $id . ' needs a saved GLB placement from this project or the shared library.' );
+				throw new InvalidArgumentException( 'Diary placement ' . $id . ' needs a saved asset from this project or the shared library.' );
+			}
+			$category = $policy->effective_category( $object );
+			if ( isset( $timed[ $id ] ) ) {
+				if ( ! in_array( $policy->family_for( $category ), [ 'gltf', 'audio', 'media', 'text', 'poi-imagetext' ], true ) ) {
+					throw new InvalidArgumentException( 'Timed placement ' . $id . ' needs an Asset Library category supported by an Archaeological Site build.' );
+				}
+			} elseif ( ! in_array( $category, [ 'decoration', 'walkable-surface', 'collision-proxy' ], true ) || ! get_post_meta( $asset, 'vrodos_asset3d_glb', true ) ) {
+				throw new InvalidArgumentException( 'Diary model ' . $id . ' needs a saved GLB placement.' );
 			}
 			$result[ $id ] = $object;
 		}
@@ -345,7 +383,18 @@ final class VRodos_Spatial_Diary {
 		if ( 'single-player' !== $mode ) {
 			throw new RuntimeException( 'Build archaeological diaries with the Single-player static runtime.', 409 );
 		}
-		$models = self::resolve_models( $draft, $scene->objects ?? null, $project );
+		$models = self::resolve_placements( $draft, $scene->objects ?? null, $project );
+		foreach ( $draft['timedAssets'] as $asset ) {
+			$changes = array_column( $asset['changes'], 'enabled', 'stageId' );
+			$enabled = false;
+			foreach ( $draft['stages'] as &$stage ) {
+				$enabled = $changes[ $stage['stage_id'] ] ?? $enabled;
+				if ( $enabled ) {
+					$stage['layers'][] = $asset['placementId'];
+				}
+			}
+			unset( $stage );
+		}
 		$changes_walkable_layout = self::validate_publication( $draft, $models );
 		$used = array_merge( ...array_column( $draft['stages'], 'layers' ) );
 		foreach ( $draft['finds'] as $find ) {
@@ -356,10 +405,10 @@ final class VRodos_Spatial_Diary {
 			unset( $scene->spatial_diary->stages[ $index ]['site_model'] );
 		}
 		$scene->spatial_diary->changesWalkableLayout = $changes_walkable_layout;
+		$scene->spatial_diary->timedPlacementIds = array_column( $draft['timedAssets'], 'placementId' );
 		$scene->spatial_diary->models = (object) array_intersect_key( $models, array_fill_keys( $used, true ) );
-		$managed = array_fill_keys( $draft['models'], true );
 		foreach ( (array) ( $scene->objects ?? [] ) as $key => $object ) {
-			if ( isset( $managed[ $object->uuid ?? '' ] ) ) {
+			if ( isset( $models[ $object->uuid ?? '' ] ) ) {
 				unset( $scene->objects->{$key} );
 			}
 		}

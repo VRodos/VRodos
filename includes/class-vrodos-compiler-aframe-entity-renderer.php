@@ -437,8 +437,11 @@ class VRodos_Compiler_AFrame_Entity_Renderer {
 		}
 		if ( ! empty( $obj->vrodosDiaryDeferred ) ) {
 			$entity->setAttribute( 'data-vrodos-diary-src', $glb_url );
+			$this->track_runtime_asset( $asset_type, $glb_url, $context );
 			foreach ( $profile_urls as $slot => $url ) {
-				$entity->setAttribute( 'data-vrodos-diary-src-' . $slot, $this->normalize_url( (string) $url ) );
+				$url = $this->normalize_url( (string) $url );
+				$entity->setAttribute( 'data-vrodos-diary-src-' . $slot, $url );
+				$this->track_runtime_asset( $asset_type . '-' . $slot, $url, $context . ':' . $slot );
 			}
 			return [];
 		}
@@ -1073,14 +1076,21 @@ class VRodos_Compiler_AFrame_Entity_Renderer {
 		}
 	}
 
-	public function render_diary_templates( DOMDocument $dom, DOMElement $ascene, object $models ): void {
+	public function render_diary_templates( DOMDocument $dom, DOMElement $ascene, DOMElement $assets, object $models, array $timed_ids, array $config ): void {
+		$timed = array_fill_keys( $timed_ids, true );
+		$config['scene_id'] = $this->current_scene_id;
+		$config['project_id'] = $this->current_project_id;
 		foreach ( get_object_vars( $models ) as $id => $model ) {
 			$template = $dom->createElement( 'template' );
 			$template->setAttribute( 'data-vrodos-diary-model', (string) $id );
+			if ( isset( $timed[ $id ] ) ) {
+				$template->setAttribute( 'data-vrodos-diary-timed', 'true' );
+			}
+			$model = clone $model;
 			$model->vrodosDiaryDeferred = true;
-			$this->render_gltf_entity( $dom, $template, null, $model, $this->current_scene_id );
-			if ( ! $template->firstChild ) {
-				throw new RuntimeException( 'A diary placement has no publishable GLB: ' . $id, 409 );
+			$this->render_scene_object( $dom, $template, $assets, $model, $config );
+			if ( 1 !== $template->childNodes->length ) {
+				throw new RuntimeException( 'Diary placement ' . $id . ' could not be rendered. Check its asset and media in the scene editor.', 409 );
 			}
 			$ascene->parentNode->appendChild( $template );
 		}
@@ -1598,9 +1608,7 @@ class VRodos_Compiler_AFrame_Entity_Renderer {
 		$audio_ref_distance   = (float) ( $obj->audio_ref_distance ?? 2 );
 		$audio_max_distance   = (float) ( $obj->audio_max_distance ?? 20 );
 		$audio_rolloff_factor = (float) ( $obj->audio_rolloff_factor ?? 1 );
-		$audio_mode           = in_array( (string) ( $obj->audio_playback_mode ?? 'interact' ), [ 'autoplay', 'interact' ], true )
-			? (string) $obj->audio_playback_mode
-			: 'interact';
+		$audio_mode           = 'autoplay' === ( $obj->audio_playback_mode ?? '' ) ? 'autoplay' : 'interact';
 		$distance_model       = (string) ( $obj->audio_distance_model ?? 'inverse' );
 		$entity_class         = 'override-materials';
 

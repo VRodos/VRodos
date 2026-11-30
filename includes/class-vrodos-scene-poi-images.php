@@ -28,7 +28,11 @@ final class VRodos_Scene_POI_Images {
 	}
 
 	public static function hydrate( object $scene, int $scene_id, callable $url_for_attachment ): void {
-		foreach ( get_object_vars( $scene->objects ?? new stdClass() ) as $object ) {
+		self::hydrate_placements( (array) ( $scene->objects ?? [] ), $scene_id, $url_for_attachment );
+	}
+
+	public static function hydrate_placements( array $placements, int $scene_id, callable $url_for_attachment ): void {
+		foreach ( $placements as $object ) {
 			if ( ! is_object( $object ) || ! property_exists( $object, self::FIELD ) ) {
 				continue;
 			}

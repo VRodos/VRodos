@@ -10,6 +10,14 @@ require_once __DIR__ . '/class-vrodos-image-dialog.php';
 final class VRodos_Compiler_Entity_Policy {
 	public const INTERACTIVE_GLTF_CATEGORIES = [ 'door', 'poi-link', 'chat', 'poi-chat', 'audio', 'poi-imagetext', 'assessment' ];
 
+	/** All placements used by the build, including the ones instantiated by the diary. */
+	public static function scene_placements( $scene ): array {
+		return array_merge(
+			array_values( (array) ( $scene->objects ?? [] ) ),
+			array_values( (array) ( $scene->spatial_diary->models ?? [] ) )
+		);
+	}
+
 	public function collision_shape( object $source ): string {
 		$category = $this->physical_category( $source );
 		$enabled = VRodos_Runtime_Settings_Contract::normalize_bool( $source->compiledCollisionEnabled ?? in_array( $category, [ 'decoration', 'walkable-surface', 'primitive-plane' ], true ), false );

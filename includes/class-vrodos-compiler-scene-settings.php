@@ -316,8 +316,7 @@ class VRodos_Compiler_Scene_Settings {
 			}
 		}
 
-		$objects = is_object( $scene_json->objects ?? null ) ? (array) $scene_json->objects : [];
-		foreach ( $objects as $object ) {
+		foreach ( VRodos_Compiler_Entity_Policy::scene_placements( $scene_json ) as $object ) {
 			if ( ! is_object( $object ) ) {
 				continue;
 			}
@@ -528,10 +527,9 @@ class VRodos_Compiler_Scene_Settings {
 	}
 
 	private function scene_extent_suggests_logarithmic_depth_buffer( $scene_json ): bool {
-		$objects = is_object( $scene_json->objects ?? null ) ? (array) $scene_json->objects : [];
 		$max_abs = 0.0;
 
-		foreach ( $objects as $object ) {
+		foreach ( VRodos_Compiler_Entity_Policy::scene_placements( $scene_json ) as $object ) {
 			if ( ! is_object( $object ) ) {
 				continue;
 			}

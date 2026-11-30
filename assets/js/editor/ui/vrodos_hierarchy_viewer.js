@@ -378,8 +378,9 @@ function hierarchyClickSelect(item, uuid) {
 
     const stages = _diaryHierarchy?.stages;
     const current = stages?.find((stage) => stage.id === _activeDiaryPoint);
-    if (!current?.layers.includes(uuid)) {
-        const stage = stages?.find((entry) => entry.layers.includes(uuid));
+    const usesPlacement = (entry) => entry.layers.includes(uuid) || entry.timed.includes(uuid);
+    if (current && !usesPlacement(current)) {
+        const stage = stages.find(usesPlacement);
         if (stage) _dispatchDiaryHierarchySelection(item, { stageId: stage.id });
     }
 
@@ -620,6 +621,7 @@ VRODOS.ui.removeHierarchyEntriesForObject = function(uuid, objectName) {
         item.remove();
     });
     _layoutDiaryHierarchy();
+    _notifyTimedPlacementChange(uuid);
     VRODOS.ui.updateHierarchyViewerCount();
 };
 
@@ -676,6 +678,7 @@ function AppendObject(obj) {
     if (_diaryHierarchy) {
         viewer.appendChild(fragment);
         _layoutDiaryHierarchy();
+        _notifyTimedPlacementChange(obj.uuid);
         return;
     }
     let insertBefore = _findInsertionPoint(obj);
@@ -832,15 +835,52 @@ let _diaryHierarchy = null;
 let _diaryHierarchySignature = '';
 let _activeDiaryPoint = '';
 let _activeDiaryFind = '';
+const DIARY_PLACEMENT_MIME = 'application/vrodos-diary-placement';
+const DIARY_TIMED_CATEGORIES = new Set(['decoration', 'walkable-surface', 'collision-proxy', 'door', 'poi-link',
+    'chat', 'poi-chat', 'audio', 'image', 'video', '3d-text', 'poi-imagetext']);
 
-VRODOS.ui.setDiaryHierarchy = function(diary, activePoint, activeFind, safePointUuid = '') {
+function _notifyTimedPlacementChange(uuid) {
+    if (_diaryHierarchy?.timedIds.includes(uuid)) {
+        document.dispatchEvent(new CustomEvent('vrodos:diary-placement-changed'));
+    }
+}
+
+VRODOS.ui.isDiaryTimedPlacement = function(object) {
+    return Number(object?.asset_id) > 0 && !_hierarchyIsDirector(object) &&
+        VRODOS.utils.getSceneAssetSourceCategory(object) !== 'primitive-plane' &&
+        DIARY_TIMED_CATEGORIES.has(VRODOS.utils.resolveSceneAssetCategory(object));
+};
+
+VRODOS.ui.bindDiaryPlacementDrop = function(target, stageId) {
+    target.addEventListener('dragover', (event) => {
+        if (!event.dataTransfer.types.includes(DIARY_PLACEMENT_MIME)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        target.dataset.diaryPlacementOver = '';
+    });
+    target.addEventListener('dragleave', (event) => {
+        if (!target.contains(event.relatedTarget)) delete target.dataset.diaryPlacementOver;
+    });
+    target.addEventListener('drop', (event) => {
+        delete target.dataset.diaryPlacementOver;
+        const placementId = event.dataTransfer.getData(DIARY_PLACEMENT_MIME);
+        if (!placementId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        _openDiaryHierarchyAncestors(target);
+        target.dispatchEvent(new CustomEvent('vrodos:diary-time-placement', { bubbles: true, detail: { placementId, stageId } }));
+    });
+};
+
+VRODOS.ui.setDiaryHierarchy = function(diary, activePoint, activeFind, safePointUuid, timed) {
     const stages = (diary?.stages || []).map(({ stage_id, title, recorded_on, sequence, layers }) => ({
-        id: stage_id, title, date: recorded_on, order: sequence, layers
+        id: stage_id, title, date: recorded_on, order: sequence, layers, timed: [...(timed.get(stage_id) || [])]
     })).sort((a, b) => a.order - b.order);
     const finds = (diary?.finds || []).map(({ find_id, find_label, discovery_stage_id, entries }) => ({
         id: find_id, title: find_label, stageId: discovery_stage_id, models: entries.map((entry) => entry.model).filter(Boolean)
     }));
-    const state = stages.length || finds.length ? { stages, models: diary.models, finds, safePointUuid } : null;
+    const timedIds = (diary?.timedAssets || []).map((track) => track.placementId);
+    const state = stages.length || finds.length ? { stages, models: diary.models, timedIds, finds, safePointUuid } : null;
     const signature = JSON.stringify(state);
     const activeFindMoved = activeFind && finds.find((find) => find.id === activeFind)?.stageId !==
         _diaryHierarchy?.finds.find((find) => find.id === activeFind)?.stageId;
@@ -924,6 +964,7 @@ function _layoutDiaryHierarchy() {
     const rows = new Map([...viewer.querySelectorAll('.hierarchyItem')].map((row) => [row.id, row]));
     const sortedRows = _hierarchyGetRenderableObjects().map((object) => rows.get(object.uuid)).filter(Boolean);
     for (const row of sortedRows) {
+        row.removeAttribute('draggable');
         row.querySelector('[data-diary-hierarchy-membership]')?.remove();
         row.querySelector('[data-hierarchy-action="diary-release"]')?.remove();
     }
@@ -934,9 +975,13 @@ function _layoutDiaryHierarchy() {
         return;
     }
 
-    const { stages, models, finds, safePointUuid } = _diaryHierarchy;
+    const { stages, models, timedIds, finds, safePointUuid } = _diaryHierarchy;
     const memberships = new Map();
+    const timedHomes = new Map();
     const points = stages.map((stage, index) => {
+        for (const id of stage.timed) {
+            if (!timedHomes.has(id)) timedHomes.set(id, index);
+        }
         for (const id of stage.layers) {
             if (!memberships.has(id)) memberships.set(id, []);
             memberships.get(id).push(index);
@@ -947,7 +992,7 @@ function _layoutDiaryHierarchy() {
     const shared = { key: 'shared', title: 'Shared across entries', rows: [] };
     const findModels = { key: 'find-models', title: 'Find models', rows: [] };
     const unassigned = { key: 'unassigned', title: 'Unassigned diary assets', rows: [] };
-    const managed = new Set(models);
+    const managed = new Set([...models, ...timedIds]);
     const inspection = new Set(finds.flatMap((find) => find.models));
     const linkedFinds = new Map();
     const standalone = { key: 'finds', title: 'Find diaries', kind: 'find', rows: [] };
@@ -963,11 +1008,13 @@ function _layoutDiaryHierarchy() {
     for (const row of sortedRows) {
         const membershipsForAsset = memberships.get(row.id) || [];
         if (!managed.has(row.id)) {
+            if (stages.length && VRODOS.ui.isDiaryTimedPlacement(_hierarchyGetObjectByUuid(row.id))) row.draggable = true;
             always.rows.push(row);
             continue;
         }
         row.lastElementChild.prepend(_diaryReleaseButton(row.id));
-        if (membershipsForAsset.length > 1) {
+        if (timedHomes.has(row.id)) points[timedHomes.get(row.id)].rows.push(row);
+        else if (membershipsForAsset.length > 1) {
             shared.rows.push(row);
             const label = document.createElement('span');
             label.dataset.diaryHierarchyMembership = '';
@@ -1011,6 +1058,7 @@ function _layoutDiaryHierarchy() {
         point.dataset.diaryHierarchyStage = stage.id;
         const heading = document.createElement('div');
         heading.className = 'diary-hierarchy-stage-heading';
+        VRODOS.ui.bindDiaryPlacementDrop(heading, stage.id);
         const toggle = document.createElement('button');
         toggle.type = 'button';
         toggle.dataset.diaryStageToggle = '';
@@ -1021,7 +1069,7 @@ function _layoutDiaryHierarchy() {
         toggle.setAttribute('aria-controls', children.id);
         children.append(...(linkedFinds.get(stage.id) || []), ...stageRows);
         const sharedCount = stage.layers.filter((id) => (memberships.get(id)?.length || 0) > 1).length;
-        if (sharedCount || !stage.layers.length) {
+        if (sharedCount || (!stage.layers.length && !stage.timed.length)) {
             const note = document.createElement('li');
             note.className = 'diary-hierarchy-note diary-hierarchy-message';
             note.textContent = sharedCount ? `${sharedCount} in Shared across entries` : 'No models assigned';
@@ -1170,6 +1218,13 @@ VRODOS.ui.initHierarchyViewerEvents = function() {
         return;
     }
     viewer.dataset.vrodosHierarchyEventsBound = 'true';
+
+    viewer.addEventListener('dragstart', (event) => {
+        const row = event.target.closest('.hierarchyItem[draggable="true"]');
+        if (!row) return;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(DIARY_PLACEMENT_MIME, row.id);
+    });
 
     viewer.addEventListener('mouseenter', (e) => {
         const item = e.target.closest('.hierarchyItem');
