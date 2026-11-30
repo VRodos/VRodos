@@ -37,8 +37,14 @@ try {
     const worker = join(import.meta.dirname, 'prototype-optimize-master-client-assets.mjs');
     // The first two material slots use duplicate PNG payloads. A separate unused JPEG
     // would normally be removed by preparation. All distinct uploaded bytes must survive.
-    const unusedJpeg = await sharp(document.getRoot().listTextures()[2].getImage()).jpeg().toBuffer();
+    const inBudgetTexture = document.getRoot().listTextures()[2];
+    const inBudgetImage = inBudgetTexture.getImage();
+    const unusedJpeg = await sharp(inBudgetImage).jpeg().toBuffer();
     const unused = document.createTexture('unused').setImage(unusedJpeg).setMimeType('image/jpeg');
+    const eightKImage = await sharp({
+        create: { width: 8192, height: 8192, channels: 3, background: { r: 40, g: 130, b: 210 } }
+    }).jpeg().toBuffer();
+    inBudgetTexture.setName('eight-k').setImage(eightKImage).setMimeType('image/jpeg');
     const uploaded = join(directory, 'uploaded.glb');
     await io.write(uploaded, document);
     const uploadBytes = await readFile(uploaded);
@@ -52,6 +58,7 @@ try {
     const [preserveRecord] = JSON.parse(await readFile(reportFile, 'utf8')).assets;
     assert.equal(preserveRecord.runtimeSubstitutionReady, true);
     assert.equal(preserveRecord.profileOptions.preserveUploadedTextures, true);
+    assert.equal(preserveRecord.profileOptions.textureMaxSize, 8192);
     assert.equal(preserveRecord.uploadedTexturesVerified, true);
     assert.equal(preserveRecord.reusedPreparedBaseline, false, 'an optimized-family baseline may have discarded uploaded images');
     assert.ok(preserveRecord.derivative.extensions.hasDraco);
@@ -65,13 +72,14 @@ try {
         assert.deepEqual(Buffer.from(material[slot]().getImage()), Buffer.from(original[slot]().getImage()), 'material binding retains uploaded bytes');
     }
     const validOutput = await readFile(preserveRecord.derivativePath);
-    await assert.rejects(run(process.execPath, [...args, '--texture-max-size', '1024']));
+    await assert.rejects(run(process.execPath, [...args, '--texture-max-size', '4096']));
     const [failed] = JSON.parse(await readFile(reportFile, 'utf8')).assets;
-    assert.match(failed.error, /oversized.*2048×1024px.*1024px cap.*turn off Preserve uploaded textures/);
+    assert.match(failed.error, /eight-k.*8192×8192px.*4096px cap.*turn off Preserve uploaded textures/);
     assert.equal(failed.runtimeSubstitutionReady, false);
     assert.deepEqual(await readFile(preserveRecord.derivativePath), validOutput, 'failure leaves the last verified file intact');
     assert.deepEqual(await readFile(uploaded), uploadBytes, 'worker leaves uploaded GLB intact');
     unused.dispose();
+    inBudgetTexture.setName('within-cap').setImage(inBudgetImage).setMimeType('image/png');
     await document.transform(toktx({ encoder: sharp, mode: Mode.UASTC, slots: /normalTexture/, jobs: 1 }));
     await document.transform(toktx({ encoder: sharp, mode: Mode.ETC1S, slots: /baseColorTexture/, jobs: 1 }));
     const source = join(directory, 'compressed-source.glb');

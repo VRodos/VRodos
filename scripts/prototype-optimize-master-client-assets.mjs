@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,6 +22,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const pluginRoot = path.resolve(__dirname, '..');
+const { preservedTextureMaxSize } = JSON.parse(readFileSync(path.join(pluginRoot, 'assets/desktop-performance-profiles.json'), 'utf8'));
 const defaultTmpDir = process.platform === 'win32' ? 'C:\\tmp' : os.tmpdir();
 const defaultAuditPath = path.join(defaultTmpDir, 'vrodos-master-client-asset-audit.json');
 const defaultOutputDir = path.join(defaultTmpDir, 'vrodos-master-client-optimized-assets');
@@ -172,7 +173,7 @@ function parseArgs(argv) {
     options.preparedAnalysis = options.preparedAnalysis ? path.resolve(options.preparedAnalysis) : '';
     if (options.preserveUploadedTextures) {
         if (options.profile !== 'web-high') throw new Error('--preserve-uploaded-textures requires --profile web-high.');
-        options.textureMaxSize = Math.min(4096, options.textureMaxSize);
+        options.textureMaxSize = Math.min(options.textureMaxSize || preservedTextureMaxSize, preservedTextureMaxSize);
         // Always verify the upload itself. The shared prepared GLB can have pruned images.
         options.preparedBaseline = '';
         options.preparedAnalysis = '';
@@ -203,7 +204,7 @@ Options:
   --write-prepared-baseline  Persist the common stage for following family profiles.
   --profile NAME          safe-draco, safe-meshopt, editor-preview, web-high, web-medium, or web-low.
   --protect-geometry      Skip weld/simplify for collision or navigation geometry.
-  --preserve-uploaded-textures  Keep uploaded image bytes in a web-high derivative (maximum 4096px).
+  --preserve-uploaded-textures  Keep uploaded image bytes in a web-high derivative (maximum ${preservedTextureMaxSize}px).
   --texture-max-size N    Override the web profile texture cap in pixels.
   --uastc-zstd-level N    Benchmark override for UASTC Zstd; production defaults to 9.
   --limit N               Number of top GLBs to process. Default: 3.

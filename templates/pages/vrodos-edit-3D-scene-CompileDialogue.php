@@ -197,7 +197,7 @@
 						<option value="optimized">Optimized</option>
 						<option value="preserve" selected>Preserve uploaded textures</option>
 					</select>
-					<p id="compileDesktopGlbTexturesHint" class="tw-text-xs tw-leading-relaxed tw-text-slate-500 tw-mt-1">Applies to every scene in Desktop Custom or Adaptive High. Preserving the exact uploaded image bytes can use more GPU memory. If a texture exceeds the 4096px profile cap, choose Optimized or resize the source before building.</p>
+					<p id="compileDesktopGlbTexturesHint" class="tw-text-xs tw-leading-relaxed tw-text-slate-500 tw-mt-1">Desktop Custom and Adaptive High can preserve uploaded images up to <?php echo esc_html( (string) VRodos_Desktop_Performance_Profiles::contract()['preservedTextureMaxSize'] ); ?> px. This can use more GPU memory. For larger images, choose Optimized or resize the source before building.</p>
 				</div>
 				<p id="compileDesktopProfileTabsLabel" class="tw-mt-3 tw-text-xs tw-font-semibold tw-text-slate-600">Edit settings for</p>
 				<div id="compileDesktopProfileTabList" class="tw-mt-1 tw-grid tw-grid-cols-4 tw-rounded-lg tw-bg-white tw-p-1" role="tablist" aria-label="Desktop quality settings">

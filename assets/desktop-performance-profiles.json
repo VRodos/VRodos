@@ -2,6 +2,7 @@
   "schemaVersion": 2,
   "storageKey": "vrodos.desktopQualityOverride.v1",
   "queryParameter": "vrodos_quality",
+  "preservedTextureMaxSize": 8192,
   "managedSettings": [
     "renderQuality",
     "shadowQuality",
@@ -43,7 +44,7 @@
     "textureMaxSize": 4096,
     "textureMemoryBudgetMiB": null,
     "geometryRatio": 1,
-    "summary": "Up to 4096px textures with uploaded images preserved by default."
+    "summary": "Preserves uploaded textures by default."
   },
   "profiles": {
     "low": {
@@ -196,7 +197,7 @@
       "textureMaxSize": 4096,
       "textureMemoryBudgetMiB": null,
       "geometryRatio": 1,
-      "summary": "DPR up to 2, conservatively simplified geometry, 4096px textures, cinematic atmosphere, High clouds, Ultra SMAA, and high dynamic shadows.",
+      "summary": "DPR up to 2, conservatively simplified geometry, uploaded textures preserved by default, cinematic atmosphere, High clouds, Ultra SMAA, and high dynamic shadows.",
       "editableSettings": [
         "shadowQuality",
         "shadowUpdateMode",

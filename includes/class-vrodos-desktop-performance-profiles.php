@@ -38,7 +38,7 @@ final class VRodos_Desktop_Performance_Profiles {
 
 		$path = VRodos_Path_Manager::plugin_path( self::CONTRACT_RELATIVE_PATH );
 		$decoded = is_readable( $path ) ? json_decode( (string) file_get_contents( $path ), true ) : null;
-		if ( ! is_array( $decoded ) || 2 !== (int) ( $decoded['schemaVersion'] ?? 0 ) || ! is_array( $decoded['profiles'] ?? null ) || ! is_array( $decoded['custom'] ?? null ) ) {
+		if ( ! is_array( $decoded ) || 2 !== (int) ( $decoded['schemaVersion'] ?? 0 ) || ! is_array( $decoded['profiles'] ?? null ) || ! is_array( $decoded['custom'] ?? null ) || ! is_int( $decoded['preservedTextureMaxSize'] ?? null ) ) {
 			throw new RuntimeException( '[VRodos] Desktop performance profile contract is invalid.' );
 		}
 
@@ -223,7 +223,7 @@ final class VRodos_Desktop_Performance_Profiles {
 	private static function asset_definition( array $definition, string $fallback, bool $preserve_uploaded_textures ): array {
 		return [
 			'profile'          => (string) ( $definition['assetProfile'] ?? $fallback ),
-			'textureMaxSize'   => $definition['textureMaxSize'] ?? null,
+			'textureMaxSize'   => $preserve_uploaded_textures ? self::contract()['preservedTextureMaxSize'] : $definition['textureMaxSize'],
 			'textureMemoryMiB' => $definition['textureMemoryBudgetMiB'] ?? null,
 			'preserveUploadedTextures' => $preserve_uploaded_textures,
 			'geometryRatio'    => (float) ( $definition['geometryRatio'] ?? 1 ),

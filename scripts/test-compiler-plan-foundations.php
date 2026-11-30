@@ -960,6 +960,8 @@ foreach ( [
 		foreach ( $slots as $slot ) {
 			$expected = 'preserve' === $texture_mode && in_array( $slot, [ 'custom', 'high' ], true );
 			vrodos_foundation_assert( $expected === $profiles[ $slot ]['assets']['preserveUploadedTextures'], "Project texture mode governs the $slot tier in scene #$scene_id" );
+			$expected_cap = $expected ? 8192 : ( 'low' === $slot ? 2048 : 4096 );
+			vrodos_foundation_assert( $expected_cap === $profiles[ $slot ]['assets']['textureMaxSize'], "Only preserving desktop tiers allow 8K textures in scene #$scene_id" );
 		}
 	}
 }
