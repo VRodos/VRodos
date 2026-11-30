@@ -259,7 +259,8 @@ final class VRodos_Compiler_Resource_Publisher {
 	}
 
 	private function hydrate_asset_object( object $object, int $asset_id ): void {
-		if ( 'decoration' === ( new VRodos_Compiler_Entity_Policy() )->physical_category( $object ) ) {
+		$policy = new VRodos_Compiler_Entity_Policy();
+		if ( 'decoration' === $policy->physical_category( $object ) ) {
 			$bounds = VRodos_Asset_Optimization_Manager::collision_bounds_for_asset( $asset_id );
 			if ( is_wp_error( $bounds ) ) {
 				throw new RuntimeException( sprintf( '[VRodos] Decoration asset #%d: %s', $asset_id, $bounds->get_error_message() ) );
@@ -281,7 +282,10 @@ final class VRodos_Compiler_Resource_Publisher {
 			'image_path'      => 'vrodos_asset3d_image',
 			'poi_img_path'    => 'vrodos_asset3d_poi_imgtxt_image',
 		];
-		$protect_geometry = $this->asset_requires_protected_geometry( $object );
+		if ( ! $policy->uses_glb( $object ) ) {
+			unset( $field_map['glb_path'], $object->glb_path, $object->desktop_profile_glb_urls, $object->vrodosBakedLighting );
+		}
+		$protect_geometry = $policy->requires_protected_geometry( $object );
 		foreach ( $field_map as $property => $meta_key ) {
 			if ( 'poi_img_path' === $property && property_exists( $object, VRodos_Scene_POI_Images::FIELD ) ) {
 				continue;
@@ -384,10 +388,6 @@ final class VRodos_Compiler_Resource_Publisher {
 		if ( isset( $object->poi_image_path ) && isset( $object->poi_img_path ) ) {
 			$object->poi_image_path = $object->poi_img_path;
 		}
-	}
-
-	private function asset_requires_protected_geometry( object $object ): bool {
-		return ( new VRodos_Compiler_Entity_Policy() )->requires_protected_geometry( $object );
 	}
 
 	private function runtime_profile_texture_cap( string $profile ): int {

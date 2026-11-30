@@ -897,6 +897,18 @@ vrodos_foundation_assert( ! empty( $role_profile_assets[801]['protectGeometry'] 
 vrodos_foundation_assert( empty( $role_profile_assets[802]['protectGeometry'] ), 'converted decoration does not retain walkable geometry protection' );
 vrodos_foundation_assert( empty( $other_scene_profile_assets[801]['protectGeometry'] ), 'geometry protection remains scene-specific' );
 
+$mixed_media = (object) [
+	'objects' => (object) [
+		'image' => (object) [ 'asset_id' => 801, 'category_slug' => 'image' ],
+		'video' => (object) [ 'asset_id' => 802, 'category_slug' => 'video' ],
+		'door' => (object) [ 'asset_id' => 802, 'category_slug' => 'door' ],
+	],
+];
+vrodos_foundation_assert(
+	[ 802 ] === array_keys( VRodos_Test_Desktop_Profile_Asset_Collector::collect( $mixed_media ) ),
+	'GLB preflight ignores stale media references and still checks models used by a door'
+);
+
 $link_publisher = new VRodos_Compiler_Link_Publisher(
 	static fn ( int $project_id, string $filename, ?string $mode, string $runtime_mode ): string => $project_id . ':' . ( $mode ?: 'primary' ) . ':' . $runtime_mode . ':' . $filename,
 	'both',

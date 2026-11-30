@@ -623,7 +623,7 @@ $ordered_plan->request = (object) [ 'build_target' => 'headset', 'vr_headset_bak
 $ordered_plan->scenes = [
 	(object) [
 		'scene_id' => 46,
-		'scene_json' => (object) [ 'asset_id' => 89 ],
+		'scene_json' => (object) [ 'asset_id' => 89, 'category_slug' => 'decoration' ],
 		'settings' => [ 'vrRuntimeProfile' => 'headset' ],
 		'desktop_profiles' => [],
 	],
@@ -649,7 +649,7 @@ $family_progress_plan->request = (object) [ 'build_target' => 'headset', 'vr_hea
 $family_progress_plan->scenes = [
 	(object) [
 		'scene_id' => 47,
-		'scene_json' => (object) [ 'asset_id' => $family_progress_asset_id ],
+		'scene_json' => (object) [ 'asset_id' => $family_progress_asset_id, 'category_slug' => 'decoration' ],
 		'settings' => [ 'vrRuntimeProfile' => 'headset' ],
 		'desktop_profiles' => [],
 	],
@@ -676,7 +676,7 @@ foreach ( [ false, true ] as $category_protected ) {
 	$family_meta['derivatives']['editor-preview'] = [ 'status' => 'ready' ];
 	$GLOBALS['vrodos_desktop_test_meta'][ $variant_asset ][ VRodos_Desktop_Profile_Test_Harness::META_KEY ] = $family_meta;
 	$variant_plan = clone $ordered_plan;
-	$variant_plan->scenes = [ (object) [ 'scene_id' => 48, 'scene_json' => (object) [ 'asset_id' => $variant_asset, 'compiledCollisionEnabled' => ! $category_protected ], 'settings' => [ 'vrRuntimeProfile' => 'headset' ], 'desktop_profiles' => [] ] ];
+	$variant_plan->scenes = [ (object) [ 'scene_id' => 48, 'scene_json' => (object) [ 'asset_id' => $variant_asset, 'category_slug' => 'door', 'compiledCollisionEnabled' => ! $category_protected ], 'settings' => [ 'vrRuntimeProfile' => 'headset' ], 'desktop_profiles' => [] ] ];
 	$GLOBALS['vrodos_desktop_test_events'] = [];
 	$variant_state = VRodos_Desktop_Profile_Test_Harness::prepare_runtime_profile_derivatives( $variant_plan );
 	vrodos_desktop_assert( 'pending' === $variant_state['status'] && 1 === count( $GLOBALS['vrodos_desktop_test_events'] ), 'completed family must enqueue the exact scene variant' );
@@ -700,7 +700,7 @@ foreach ( [ 'low' => 1024, 'medium' => 2048, 'high' => 4096 ] as $quality => $ca
 	$quality_plan->request = (object) [ 'build_target' => 'headset', 'vr_headset_baked_lighting_enabled' => false, 'vr_headset_asset_quality' => $quality ];
 	$quality_asset_id = 100 + $cap;
 	$GLOBALS['vrodos_desktop_test_terms'][ $quality_asset_id ] = [ 'decoration' ];
-	$quality_plan->scenes = [ (object) [ 'scene_id' => 50, 'scene_json' => (object) [ 'asset_id' => $quality_asset_id ], 'settings' => [ 'vrRuntimeProfile' => 'headset' ], 'desktop_profiles' => [] ] ];
+	$quality_plan->scenes = [ (object) [ 'scene_id' => 50, 'scene_json' => (object) [ 'asset_id' => $quality_asset_id, 'category_slug' => 'decoration' ], 'settings' => [ 'vrRuntimeProfile' => 'headset' ], 'desktop_profiles' => [] ] ];
 	$GLOBALS['vrodos_desktop_test_events'] = [];
 	$quality_state = VRodos_Desktop_Profile_Test_Harness::prepare_runtime_profile_derivatives( $quality_plan );
 	vrodos_desktop_assert( 'pending' === $quality_state['status'], 'new headset assets wait for preparation at every quality' );
@@ -719,7 +719,7 @@ $plan->request = (object) [ 'build_target' => 'desktop', 'vr_headset_baked_light
 $plan->scenes = [
 	(object) [
 		'scene_id'        => 45,
-		'scene_json'      => (object) [ 'asset_id' => 88 ],
+		'scene_json'      => (object) [ 'asset_id' => 88, 'category_slug' => 'decoration' ],
 		'settings' => [ 'vrRuntimeProfile' => 'desktop' ],
 		'desktop_profiles' => [
 			'buildMode' => 'custom',

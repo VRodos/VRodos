@@ -29,6 +29,10 @@ final class VRodos_Compiler_Entity_Policy {
 			|| 'mesh' === $this->collision_shape( $source );
 	}
 
+	public function uses_glb( object $source ): bool {
+		return in_array( $this->family_for( $this->effective_category( $source ) ), [ 'gltf', 'audio', 'poi-imagetext', 'assessment' ], true );
+	}
+
 	private const SCENE_ASSET_ROLES = [ 'decoration', 'walkable-surface' ];
 
 	private const CATEGORY_ALIASES = [
