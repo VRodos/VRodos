@@ -527,8 +527,7 @@ VRODOS.utils = VRODOS.utils || {};
         this.scene.updateMatrixWorld(true);
         const targets = [];
         for (const root of roots) {
-            const category = root.category_slug || root.category_name;
-            if (category !== 'walkable-surface' && category !== 'primitive-plane') continue;
+            if (VRODOS.utils.resolveScenePhysicalCategory(root) !== 'walkable-surface') continue;
             targets.push(...this.getDirectorGroundGuideRootTargets(root));
         }
         const previous = this.teleportGroundSurfaces || [];

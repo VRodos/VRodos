@@ -597,8 +597,9 @@ near(markerNavigation.nav.getNavigationWorldPosition(), point(0, 1.6, 0), 'marke
 // Editor projection shares the same ray and marker placement rules as runtime.
 const editor = { editor: {}, editorRender: {}, utils: {} };
 context.window.VRODOS = context.VRODOS = editor;
-for (const file of ['vrodos_editor_environment_helpers.js', 'vrodos_editor_director_helpers.js']) {
-    vm.runInContext(readFileSync(resolve(root, 'assets/js/editor/render', file), 'utf8'), context);
+for (const file of ['core/vrodos_editor_core_utils.js', 'render/vrodos_editor_environment_helpers.js',
+    'render/vrodos_editor_director_helpers.js']) {
+    vm.runInContext(readFileSync(resolve(root, 'assets/js/editor', file), 'utf8'), context, { filename: file });
 }
 const editorMethods = {};
 editor.editorRender.installDirectorHelperMethods(editorMethods);
@@ -607,17 +608,28 @@ editorScene.aframeNavigationMode = 'walkable';
 const editorFloor = new THREE.Mesh(floorGeometry.clone(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 editorFloor.category_slug = 'primitive-plane';
 editorFloor.position.y = -4;
+const editorModel = new THREE.Group();
+editorModel.category_slug = 'decoration';
+editorModel.position.y = 2;
+editorModel.add(new THREE.Mesh(floorGeometry.clone(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
 const editorPoint = Teleport.createMarker();
 editorPoint.category_slug = 'teleport-point';
 editorPoint.position.set(5, 7, -2);
 editorPoint.rotation.y = 0.5;
 editorPoint.scale.set(1.5, 1.2, 1.5);
-editorScene.add(editorFloor, editorPoint);
+editorScene.add(editorFloor, editorModel, editorPoint);
 const editorEnvironment = Object.assign(Object.create(editorMethods), { scene: editorScene });
 editorEnvironment.updateTeleportGroundGuides();
 editorPoint.updateWorldMatrix(true, true);
 near(editorPoint.children[0].getWorldPosition(point(0, 0, 0)), point(5, -4 + 0.025 * 1.2, -2), 'editor ring sits at its projected landing with authored scale');
 near(editorPoint.children[2].getWorldPosition(point(0, 0, 0)), point(5, -4 + 0.01 * 1.2, -2), 'editor shadow and floor circle share the ground projection');
+editorModel.sceneAssetRole = 'walkable-surface';
+editorEnvironment.updateTeleportGroundGuides();
+near(editorPoint.children[0].getWorldPosition(point(0, 0, 0)), point(5, 2 + 0.025 * 1.2, -2), 'promoting a decoration immediately snaps the editor ring to its surface');
+near(editorPoint.children[2].getWorldPosition(point(0, 0, 0)), point(5, 2 + 0.01 * 1.2, -2), 'the editor shadow follows the promoted surface');
+delete editorModel.sceneAssetRole;
+editorEnvironment.updateTeleportGroundGuides();
+near(editorPoint.children[0].getWorldPosition(point(0, 0, 0)), point(5, -4 + 0.025 * 1.2, -2), 'restoring Decoration removes the surface from the editor probe');
 near(editorPoint.position, point(5, 7, -2), 'projection preserves authored height for later Fly use');
 editorScene.aframeNavigationMode = 'fly';
 editorEnvironment.updateTeleportGroundGuides();
