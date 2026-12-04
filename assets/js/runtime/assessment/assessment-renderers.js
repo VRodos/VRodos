@@ -63,6 +63,30 @@
         return question.prompt || `Question ${index + 1}`;
     }
 
+    function renderImageQuizChoices(question, index, selectedIndex) {
+        const columns = namespace.imageQuizAnswerColumns(question.answers);
+        return [
+            `<style>
+                [data-assessment-layout="image-quiz"] .image-quiz-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+                [data-assessment-layout="image-quiz"] .image-quiz-photo{display:block;width:100%;max-height:340px;object-fit:contain;padding:8px;background:#f5f2ea;border:1px solid #d9d3c5;border-radius:16px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choices{display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));gap:10px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice{display:flex;align-items:center;gap:10px;min-width:0;min-height:62px;padding:12px;border:2px solid #a6a296;border-radius:14px;background:#f5f2ea;color:#162b2e;text-align:left;font:inherit;font-weight:650;line-height:1.3;overflow-wrap:anywhere;cursor:pointer}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice::before{content:"";box-sizing:border-box;flex:0 0 20px;height:20px;border:2px solid #61716e;border-radius:50%;background:#fff}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice:hover{border-color:#0b5c55;background:#ede9dd}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice:focus-visible{outline:2px solid #0b5c55;outline-offset:2px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice[aria-pressed="true"]{border-color:#0b5c55;background:#dcefeb}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice[aria-pressed="true"]::before{border-color:#0b5c55;background:#0b5c55;box-shadow:inset 0 0 0 4px #fff}
+                @media(max-width:720px){[data-assessment-layout="image-quiz"] .image-quiz-stage{grid-template-columns:1fr;gap:12px}[data-assessment-layout="image-quiz"] .image-quiz-photo{max-height:220px}}
+            </style>`,
+            `<p style="margin:0;font-size:21px;font-weight:750;color:#162b2e;line-height:1.3;">${escapeHtml(getQuestionPromptLabel(question, index))}</p>`,
+            '<div class="image-quiz-stage">',
+            `<img class="image-quiz-photo" src="${escapeHtml(question.imageUrl)}" alt="Assessment image" />`,
+            '<div class="image-quiz-choices" role="group" aria-label="Answer choices">',
+            question.answers.map((answer, answerIndex) => `<button type="button" class="image-quiz-choice" data-answer-index="${answerIndex}" aria-pressed="${selectedIndex === answerIndex}"><span>${escapeHtml(answer || `Option ${answerIndex + 1}`)}</span></button>`).join(""),
+            "</div></div>"
+        ].join("");
+    }
+
     function createQuestionRenderer() {
         return {
             createState(payload) {
@@ -92,6 +116,7 @@
                 const selectedIndex = Number.isInteger(state.selectedByIndex[state.activeIndex])
                     ? state.selectedByIndex[state.activeIndex]
                     : null;
+                const primaryLabel = state.activeIndex >= items.length - 1 ? "Finish" : "Next";
                 const isImageQuiz = state.isImageQuiz || Boolean(question.imageUrl);
                 const isTrueFalse = state.isTrueFalse && !isImageQuiz;
                 const hasImageQuizMedia = isImageQuiz && Boolean(question.imageUrl);
@@ -102,8 +127,6 @@
                     : "display:grid;gap:12px;";
                 const shellRows = isTrueFalse
                     ? "grid-template-rows:auto auto;"
-                    : hasImageQuizMedia
-                    ? "grid-template-rows:minmax(150px,1fr) auto auto;"
                     : "grid-template-rows:auto minmax(0,1fr);";
                 const promptStyle = isTrueFalse
                     ? "font-size:23px;font-weight:800;line-height:1.3;color:#0f172a;"
@@ -117,10 +140,9 @@
                     });
                 }
 
-                runtime.body.innerHTML = assessmentShell(isTrueFalse ? "true-false" : (isImageQuiz ? "image-quiz" : "question"), [
-                    hasImageQuizMedia
-                        ? `<div style="min-height:0;display:flex;align-items:center;justify-content:center;"><img src="${escapeHtml(question.imageUrl)}" alt="" style="width:100%;height:100%;max-height:100%;object-fit:contain;border-radius:18px;background:#f8fafc;border:1px solid rgba(226,232,240,0.95);" /></div>`
-                        : "",
+                runtime.body.innerHTML = hasImageQuizMedia
+                    ? assessmentShell("image-quiz", renderImageQuizChoices(question, state.activeIndex, selectedIndex), "display:grid;gap:14px;align-content:start;overflow-y:auto;")
+                    : assessmentShell(isTrueFalse ? "true-false" : (isImageQuiz ? "image-quiz" : "question"), [
                     `<div style="${promptStyle}">${escapeHtml(getQuestionPromptLabel(question, state.activeIndex))}</div>`,
                     `<div style="${answerGridStyle}min-height:0;align-content:start;">`,
                     question.answers.map((answer, index) => {
@@ -142,17 +164,23 @@
                     "</div>"
                 ].join(""), "display:grid;" + shellRows + "gap:" + (isTrueFalse ? "18px" : "14px") + ";align-content:start;");
 
-                runtime.body.querySelectorAll("[data-answer-index]").forEach((button) => {
+                const buttons = runtime.body.querySelectorAll("[data-answer-index]");
+                buttons.forEach((button) => {
                     button.addEventListener("click", () => {
                         state.selectedByIndex[state.activeIndex] = Number(button.getAttribute("data-answer-index"));
-                        runtime.rerender();
+                        if (hasImageQuizMedia) {
+                            buttons.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+                            runtime.configurePrimaryAction({ visible: true, label: primaryLabel, disabled: false });
+                        } else {
+                            runtime.rerender();
+                        }
                     });
                 });
 
                 runtime.setStatus(`Question ${state.activeIndex + 1} of ${items.length}`);
                 runtime.configurePrimaryAction({
                     visible: true,
-                    label: state.activeIndex >= items.length - 1 ? "Finish" : "Next",
+                    label: primaryLabel,
                     disabled: selectedIndex === null
                 });
             },

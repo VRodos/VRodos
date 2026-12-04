@@ -496,6 +496,8 @@
     }
     namespace.isVocabularyBingo = isVocabularyBingo;
 
+    namespace.imageQuizAnswerColumns = (answers) => answers.length >= 4 && answers.every((answer) => answer.length <= 20) ? 2 : 1;
+
     function normalizeGridEntries(payload) {
         const isBingo = isVocabularyBingo(payload);
         return toArray(payload && payload.content && payload.content.words)

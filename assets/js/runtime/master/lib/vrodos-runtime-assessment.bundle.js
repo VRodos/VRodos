@@ -360,6 +360,7 @@
       return normalizeComparableText(payload && payload.type) === "vocabulary bingo";
     }
     namespace.isVocabularyBingo = isVocabularyBingo;
+    namespace.imageQuizAnswerColumns = (answers) => answers.length >= 4 && answers.every((answer) => answer.length <= 20) ? 2 : 1;
     function normalizeGridEntries(payload) {
       const isBingo = isVocabularyBingo(payload);
       return toArray(payload && payload.content && payload.content.words).map((word, index) => {
@@ -2395,6 +2396,29 @@
     function getQuestionPromptLabel(question, index) {
       return question.prompt || `Question ${index + 1}`;
     }
+    function renderImageQuizChoices(question, index, selectedIndex) {
+      const columns = namespace.imageQuizAnswerColumns(question.answers);
+      return [
+        `<style>
+                [data-assessment-layout="image-quiz"] .image-quiz-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+                [data-assessment-layout="image-quiz"] .image-quiz-photo{display:block;width:100%;max-height:340px;object-fit:contain;padding:8px;background:#f5f2ea;border:1px solid #d9d3c5;border-radius:16px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choices{display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));gap:10px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice{display:flex;align-items:center;gap:10px;min-width:0;min-height:62px;padding:12px;border:2px solid #a6a296;border-radius:14px;background:#f5f2ea;color:#162b2e;text-align:left;font:inherit;font-weight:650;line-height:1.3;overflow-wrap:anywhere;cursor:pointer}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice::before{content:"";box-sizing:border-box;flex:0 0 20px;height:20px;border:2px solid #61716e;border-radius:50%;background:#fff}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice:hover{border-color:#0b5c55;background:#ede9dd}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice:focus-visible{outline:2px solid #0b5c55;outline-offset:2px}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice[aria-pressed="true"]{border-color:#0b5c55;background:#dcefeb}
+                [data-assessment-layout="image-quiz"] .image-quiz-choice[aria-pressed="true"]::before{border-color:#0b5c55;background:#0b5c55;box-shadow:inset 0 0 0 4px #fff}
+                @media(max-width:720px){[data-assessment-layout="image-quiz"] .image-quiz-stage{grid-template-columns:1fr;gap:12px}[data-assessment-layout="image-quiz"] .image-quiz-photo{max-height:220px}}
+            </style>`,
+        `<p style="margin:0;font-size:21px;font-weight:750;color:#162b2e;line-height:1.3;">${escapeHtml(getQuestionPromptLabel(question, index))}</p>`,
+        '<div class="image-quiz-stage">',
+        `<img class="image-quiz-photo" src="${escapeHtml(question.imageUrl)}" alt="Assessment image" />`,
+        '<div class="image-quiz-choices" role="group" aria-label="Answer choices">',
+        question.answers.map((answer, answerIndex) => `<button type="button" class="image-quiz-choice" data-answer-index="${answerIndex}" aria-pressed="${selectedIndex === answerIndex}"><span>${escapeHtml(answer || `Option ${answerIndex + 1}`)}</span></button>`).join(""),
+        "</div></div>"
+      ].join("");
+    }
     function createQuestionRenderer() {
       return {
         createState(payload) {
@@ -2420,11 +2444,12 @@
             return;
           }
           const selectedIndex = Number.isInteger(state.selectedByIndex[state.activeIndex]) ? state.selectedByIndex[state.activeIndex] : null;
+          const primaryLabel = state.activeIndex >= items.length - 1 ? "Finish" : "Next";
           const isImageQuiz = state.isImageQuiz || Boolean(question.imageUrl);
           const isTrueFalse = state.isTrueFalse && !isImageQuiz;
           const hasImageQuizMedia = isImageQuiz && Boolean(question.imageUrl);
           const answerGridStyle = isTrueFalse ? "display:grid;gap:14px;" : isImageQuiz && question.answers.length <= 4 ? "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;" : "display:grid;gap:12px;";
-          const shellRows = isTrueFalse ? "grid-template-rows:auto auto;" : hasImageQuizMedia ? "grid-template-rows:minmax(150px,1fr) auto auto;" : "grid-template-rows:auto minmax(0,1fr);";
+          const shellRows = isTrueFalse ? "grid-template-rows:auto auto;" : "grid-template-rows:auto minmax(0,1fr);";
           const promptStyle = isTrueFalse ? "font-size:23px;font-weight:800;line-height:1.3;color:#0f172a;" : isImageQuiz ? "font-size:22px;font-weight:800;line-height:1.25;color:#0f172a;" : "font-size:22px;font-weight:800;line-height:1.3;margin-bottom:16px;color:#0f172a;";
           if (typeof runtime.configureDialogFrame === "function" && isTrueFalse) {
             runtime.configureDialogFrame({
@@ -2432,8 +2457,7 @@
               height: "min(58vh, 520px)"
             });
           }
-          runtime.body.innerHTML = assessmentShell(isTrueFalse ? "true-false" : isImageQuiz ? "image-quiz" : "question", [
-            hasImageQuizMedia ? `<div style="min-height:0;display:flex;align-items:center;justify-content:center;"><img src="${escapeHtml(question.imageUrl)}" alt="" style="width:100%;height:100%;max-height:100%;object-fit:contain;border-radius:18px;background:#f8fafc;border:1px solid rgba(226,232,240,0.95);" /></div>` : "",
+          runtime.body.innerHTML = hasImageQuizMedia ? assessmentShell("image-quiz", renderImageQuizChoices(question, state.activeIndex, selectedIndex), "display:grid;gap:14px;align-content:start;overflow-y:auto;") : assessmentShell(isTrueFalse ? "true-false" : isImageQuiz ? "image-quiz" : "question", [
             `<div style="${promptStyle}">${escapeHtml(getQuestionPromptLabel(question, state.activeIndex))}</div>`,
             `<div style="${answerGridStyle}min-height:0;align-content:start;">`,
             question.answers.map((answer, index) => {
@@ -2453,16 +2477,22 @@
             }).join(""),
             "</div>"
           ].join(""), "display:grid;" + shellRows + "gap:" + (isTrueFalse ? "18px" : "14px") + ";align-content:start;");
-          runtime.body.querySelectorAll("[data-answer-index]").forEach((button) => {
+          const buttons = runtime.body.querySelectorAll("[data-answer-index]");
+          buttons.forEach((button) => {
             button.addEventListener("click", () => {
               state.selectedByIndex[state.activeIndex] = Number(button.getAttribute("data-answer-index"));
-              runtime.rerender();
+              if (hasImageQuizMedia) {
+                buttons.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+                runtime.configurePrimaryAction({ visible: true, label: primaryLabel, disabled: false });
+              } else {
+                runtime.rerender();
+              }
             });
           });
           runtime.setStatus(`Question ${state.activeIndex + 1} of ${items.length}`);
           runtime.configurePrimaryAction({
             visible: true,
-            label: state.activeIndex >= items.length - 1 ? "Finish" : "Next",
+            label: primaryLabel,
             disabled: selectedIndex === null
           });
         },
@@ -3617,7 +3647,7 @@
               gapY: 18,
               footerHeight: 92,
               footerPaddingBottom: 24,
-              statusFontSize: 20,
+              statusFontSize: 23,
               scrollGapY: 18
             } : void 0
           );
@@ -3625,7 +3655,8 @@
             api: runtime.api,
             activeIndex: state.activeIndex,
             primaryButton: frame.primaryButton || null,
-            answerButtons: []
+            answerButtons: [],
+            answerIndicators: []
           };
           if (state.isImageQuiz && item.imageUrl) {
             renderImageQuizQuestion(runtime, frame, item, selectedIndex);
@@ -3732,58 +3763,91 @@
       }
     }
     function renderImageQuizQuestion(runtime, frame, item, selectedIndex) {
-      const contentWidth = 920;
-      const gapWidth = 28;
-      const imageWidth = 636;
-      const answerWidth = contentWidth - imageWidth - gapWidth;
-      const visualMaxHeight = 392;
-      const layout = runtime.api.row(frame.content, {
-        alignItems: "stretch",
-        justifyContent: "flex-start",
-        gapColumn: gapWidth,
-        width: contentWidth,
-        minHeight: visualMaxHeight
-      });
-      const imageColumn = runtime.api.column(layout, {
-        flexGrow: 0,
-        flexShrink: 0,
-        width: imageWidth,
-        maxWidth: imageWidth,
-        minHeight: visualMaxHeight
-      });
-      const answerColumn = runtime.api.column(layout, {
-        flexGrow: 0,
-        flexShrink: 0,
-        width: answerWidth,
-        maxWidth: answerWidth,
-        minHeight: visualMaxHeight,
-        gapRow: 14
-      });
-      runtime.api.image(imageColumn, {
-        width: imageWidth,
-        maxHeight: visualMaxHeight,
+      const api = runtime.api;
+      if (item.prompt) {
+        api.text(frame.content, {
+          text: item.prompt,
+          color: "#0f172a",
+          fontSize: 29,
+          lineHeight: "125%",
+          fontWeight: 600,
+          flexShrink: 0
+        });
+      }
+      const layout = api.row(frame.content, { alignItems: "flex-start", gapColumn: 24, width: "100%", flexShrink: 0 });
+      const imageColumn = api.column(layout, { alignItems: "center", flexShrink: 0, width: "57%" });
+      const answerColumn = api.column(layout, { flexGrow: 1, flexBasis: 0, minWidth: 0, gapRow: 10 });
+      api.image(imageColumn, {
+        width: "100%",
+        maxHeight: 392,
         src: item.imageUrl,
         objectFit: "contain",
         keepAspectRatio: true,
         borderRadius: 14
       });
-      if (item.prompt) {
-        runtime.api.text(answerColumn, {
-          text: item.prompt,
-          color: "#334155",
-          fontSize: 21,
-          lineHeight: "122%",
-          fontWeight: 600
+      const view = runtime.state.view;
+      const columns = namespace.imageQuizAnswerColumns(item.answers);
+      for (let start = 0; start < item.answers.length; start += columns) {
+        const row = api.row(answerColumn, { width: "100%", gapColumn: 10, alignItems: "stretch", flexShrink: 0 });
+        item.answers.slice(start, start + columns).forEach((answer, offset) => {
+          const index = start + offset;
+          view.answerButtons[index] = api.button(row, {
+            ...imageQuizAnswerOptions(runtime, item, index, selectedIndex),
+            renderContent(button) {
+              const content = api.row(button, { width: "100%", flexGrow: 1, gapColumn: 9, alignItems: "center" });
+              const ring = api.container(content, {
+                width: 24,
+                height: 24,
+                flexShrink: 0,
+                borderRadius: 12,
+                borderWidth: 2,
+                backgroundColor: "#ffffff",
+                borderColor: index === selectedIndex ? "#0b5c55" : "#61716e",
+                alignItems: "center",
+                justifyContent: "center"
+              });
+              const dot = api.container(ring, {
+                width: 12,
+                height: 12,
+                borderRadius: 6,
+                backgroundColor: "#0b5c55",
+                visibility: index === selectedIndex ? "visible" : "hidden"
+              });
+              const label = api.column(content, { flexGrow: 1, flexBasis: 0, minWidth: 0 });
+              api.text(label, {
+                text: answer || `Option ${index + 1}`,
+                fontSize: 24,
+                fontWeight: 600,
+                lineHeight: "125%",
+                color: "#162b2e",
+                width: "100%",
+                flexShrink: 0,
+                zIndex: 31
+              });
+              view.answerIndicators[index] = { ring, dot };
+            }
+          });
         });
       }
-      item.answers.forEach((answer, index) => {
-        runtime.state.view.answerButtons[index] = runtime.api.button(answerColumn, questionAnswerButtonOptions(runtime, item, index, selectedIndex, {
-          width: "100%",
-          minHeight: 78,
-          textSize: 22,
-          lineHeight: "126%"
-        }));
-      });
+    }
+    function imageQuizAnswerOptions(runtime, item, index, selectedIndex) {
+      const selected = index === selectedIndex;
+      return {
+        ...questionAnswerButtonOptions(runtime, item, index, selectedIndex, {
+          width: namespace.imageQuizAnswerColumns(item.answers) === 2 ? "48%" : "100%",
+          minHeight: 74
+        }),
+        height: "auto",
+        paddingX: 12,
+        paddingY: 10,
+        variant: "secondary",
+        backgroundColor: selected ? "#dcefeb" : "#f5f2ea",
+        borderColor: selected ? "#0b5c55" : "#a6a296",
+        borderWidth: 2,
+        borderRadius: 14,
+        hoverBackgroundColor: selected ? "#dcefeb" : "#ede9dd",
+        hoverBorderColor: "#0b5c55"
+      };
     }
     function updateQuestionView(runtime, selectedIndex) {
       const state = runtime.state;
@@ -3791,18 +3855,21 @@
       const view = state.view || {};
       runtime.api.updateButton(view.primaryButton, questionPrimaryButtonOptions(runtime, selectedIndex));
       (view.answerButtons || []).forEach((button, index) => {
+        var _a;
         if (!button) {
           return;
         }
-        runtime.api.updateButton(button, questionAnswerButtonOptions(runtime, item, index, selectedIndex, state.isImageQuiz ? {
-          width: "100%",
-          minHeight: 78,
-          textSize: 22,
-          lineHeight: "126%"
-        } : questionAnswerGridButtonLayout({
+        const options = state.isImageQuiz && item.imageUrl ? imageQuizAnswerOptions(runtime, item, index, selectedIndex) : questionAnswerButtonOptions(runtime, item, index, selectedIndex, questionAnswerGridButtonLayout({
           itemHeight: 92,
           textSize: state.isTrueFalse ? TRUE_FALSE_ANSWER_TEXT_SIZE : QUESTION_ANSWER_TEXT_SIZE
-        })));
+        }));
+        runtime.api.updateButton(button, options);
+        const indicator = (_a = view.answerIndicators) == null ? void 0 : _a[index];
+        if (indicator) {
+          const selected = index === selectedIndex;
+          indicator.ring.setProperties({ borderColor: selected ? "#0b5c55" : "#61716e" });
+          indicator.dot.setProperties({ visibility: selected ? "visible" : "hidden" });
+        }
       });
     }
     function finishQuestion(runtime) {

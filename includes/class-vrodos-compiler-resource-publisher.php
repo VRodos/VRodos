@@ -216,11 +216,51 @@ final class VRodos_Compiler_Resource_Publisher {
 		if ( $asset_id ) {
 			$this->hydrate_asset_object( $value, $asset_id );
 		}
+		if ( is_string( $value->assessment_content ?? null ) ) {
+			$value->assessment_content = $this->publish_assessment_images( $value->assessment_content );
+		}
 		foreach ( get_object_vars( $value ) as $property => $child ) {
 			if ( 'asset_id' !== $property ) {
 				$this->hydrate_value( $value->{$property} );
 			}
 		}
+	}
+
+	private function publish_assessment_images( string $encoded ): string {
+		$json = base64_decode( $encoded, true );
+		$data = is_string( $json ) ? json_decode( $json ) : null;
+		if ( ! is_array( $data->questions ?? null ) ) {
+			return $encoded;
+		}
+
+		$endpoint = wp_parse_url( admin_url( 'admin-ajax.php' ) );
+		$project_slug = (string) get_post_field( 'post_name', $this->project_id );
+		$changed = false;
+		foreach ( $data->questions as $question ) {
+			$url = is_string( $question->imageUrl ?? null ) ? wp_parse_url( $question->imageUrl ) : false;
+			if ( ! is_array( $url ) || ( $url['path'] ?? '' ) !== $endpoint['path']
+				|| strcasecmp( $url['host'] ?? '', $endpoint['host'] ) !== 0 || ( $url['port'] ?? null ) !== ( $endpoint['port'] ?? null ) ) {
+				continue;
+			}
+			parse_str( $url['query'] ?? '', $query );
+			if ( 'vrodos_private_media' !== ( $query['action'] ?? '' ) ) {
+				continue;
+			}
+
+			$image_id = is_string( $query['id'] ?? null ) && ctype_digit( $query['id'] ) ? (int) $query['id'] : 0;
+			$owner_id = $image_id > 0 ? (int) get_post_field( 'post_parent', $image_id ) : 0;
+			if ( ! $owner_id || ! wp_attachment_is_image( $image_id ) || 'vrodos_asset3d' !== get_post_type( $owner_id )
+				|| ! VRodos_Storage_Manager::attachment_is_owned_by( $image_id, 'asset', $owner_id )
+				|| ( ! has_term( $project_slug, 'vrodos_asset3d_pgame', $owner_id ) && ! VRodos_Shared_Repository_Manager::is_shared_asset( $owner_id ) ) ) {
+				throw new RuntimeException( sprintf( '[VRodos] Assessment image #%d is not an image owned by this project or a shared asset.', $image_id ) );
+			}
+			$question->imageUrl = $this->publish_attachment( $image_id, 'assessment-image-' . $image_id );
+			$changed = true;
+		}
+		if ( ! $changed ) {
+			return $encoded;
+		}
+		return base64_encode( wp_json_encode( $data ) );
 	}
 
 	private function hydrate_scene_surface_textures( object $scene, int $scene_id ): void {

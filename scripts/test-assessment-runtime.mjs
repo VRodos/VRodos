@@ -70,6 +70,7 @@ function createSpatialApi() {
 
         container(parent, options) {
             const node = createNode("container", options);
+            node.setProperties = (nextOptions) => Object.assign(node.options, nextOptions);
             if (parent && parent.children) {
                 parent.children.push(node);
             }
@@ -122,6 +123,7 @@ function createSpatialApi() {
                 node.options = Object.assign({}, node.options || {}, nextOptions || {});
             };
             this.buttons.push(options || {});
+            options?.renderContent?.(node);
             if (parent && parent.children) {
                 parent.children.push(node);
             }
@@ -375,15 +377,19 @@ fixtures.forEach((fixture) => {
     }
     if (fixture.expected === "ImageQuiz") {
         const image = activePanel.api.images[0] || {};
-        assert(image.width === 636, `${fixture.name}: expected image quiz fixed 70% column width`);
+        assert(image.width === "100%", `${fixture.name}: expected the photo to fit its column`);
         assert(image.height === undefined, `${fixture.name}: expected image quiz auto height`);
         assert(image.maxHeight === 392, `${fixture.name}: expected constrained image quiz visual height`);
         assert(image.objectFit === "contain", `${fixture.name}: expected image quiz to preserve full image`);
         assert(image.keepAspectRatio === true, `${fixture.name}: expected image quiz to keep aspect ratio`);
         const answerButton = activePanel.api.buttons.find((entry) => entry.label === "A") || {};
         assert(answerButton.width === "100%", `${fixture.name}: expected vertical answer button column`);
-        assert(answerButton.minHeight === 78, `${fixture.name}: expected readable image quiz answer height`);
-        assert(answerButton.lineHeight === "126%", `${fixture.name}: expected readable image quiz answer line height`);
+        assert(answerButton.minHeight === 74 && answerButton.height === "auto", `${fixture.name}: expected readable answers that can wrap`);
+        assert(scrollFrame.content.children[0]?.options?.text === "What is shown?" && scrollFrame.content.children[0].options.flexShrink === 0, `${fixture.name}: prompt should take its full height above the photo and answers`);
+        const [selected, unselected] = runtime.state.view.answerIndicators;
+        assert(selected.dot.options.visibility === "visible" && unselected.dot.options.visibility === "hidden", `${fixture.name}: only the selected radio indicator should be filled`);
+        assert(namespace.imageQuizAnswerColumns(["το δέντρο", "το ποτάμι", "ο ουρανός", "το βουνό", "η εκκλησία"]) === 2, `${fixture.name}: short answer labels should use two columns`);
+        assert(namespace.imageQuizAnswerColumns(["A", "B", "A longer answer that needs the full width", "D"]) === 1, `${fixture.name}: longer answer labels need one full-width column`);
     }
     if (fixture.expected === "Pair") {
         assert(frameOptions.headerHeight === 124, `${fixture.name}: expected compact two-line pair header`);
