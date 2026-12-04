@@ -309,8 +309,8 @@ const fixtures = [
         expected: "Grid",
         payload: makePayload("Bingo", "Grid", "Vocabulary bingo", {
             words: [
-                { id: "barcelona", text: "Barcelona", isCorrect: true },
-                { id: "montserrat", text: "Montserrat", isCorrect: false },
+                { id: "mountain", text: "το βουνό", isCorrect: true },
+                { id: "river", text: "το ποτάμι", isCorrect: false },
                 { id: "serrada", text: "muntanya serrada", isCorrect: true },
                 { id: "roques", text: "roques", isCorrect: false }
             ]
@@ -1098,14 +1098,15 @@ function renderedFillGapPassage() {
         finish(response, extra) { this.lastResult = namespace.buildAssessmentResult(payload, response, extra); }
     };
     desktop.rerender();
+    assert(desktop.buttons.has("mountain") && desktop.buttons.has("river"), "Desktop bingo: Greek words were removed from the board");
     assert(desktop.primary.disabled, "Desktop bingo: Finish must wait for every correct answer");
     renderer.onPrimaryAction(desktop);
     assert(!desktop.lastResult, "Desktop bingo: premature completion was accepted");
-    desktop.buttons.get("barcelona").click();
+    desktop.buttons.get("mountain").click();
     assert(desktop.primary.disabled && desktop.status.includes("(50%)"), "Desktop bingo: one answer completed a multi-answer board");
-    desktop.buttons.get("montserrat").click();
-    desktop.buttons.get("montserrat").click();
-    desktop.buttons.get("barcelona").click();
+    desktop.buttons.get("river").click();
+    desktop.buttons.get("river").click();
+    desktop.buttons.get("mountain").click();
     assert(desktop.state.selectedIds.size === 2, "Desktop bingo: repeat clicks changed scoring");
     desktop.buttons.get("serrada").click();
     assert(!desktop.primary.disabled && desktop.status.includes("Accuracy 67%"), "Desktop bingo: completion/accuracy is incorrect");
@@ -1113,19 +1114,27 @@ function renderedFillGapPassage() {
     renderer.onPrimaryAction(desktop);
     assert(desktop.lastResult.score === 67 && desktop.lastResult.isCorrect === false, "Desktop bingo: wrong selections were lost from final score");
     assert(desktop.lastResult.response.selections.length === 3, "Bingo: unselected distractors must not inflate the grade");
-    const wrong = desktop.lastResult.response.selections.find((entry) => entry.wordId === "montserrat");
+    const wrong = desktop.lastResult.response.selections.find((entry) => entry.wordId === "river");
     assert(wrong.selected && !wrong.expectedSelected && !wrong.isCorrect, "Bingo: incorrect selection result is ambiguous");
 
     runtime.open(clone(payload));
-    function vrButton(label) { return activePanel.api.buttons.findLast((button) => button.label === label); }
+    function vrButton(label) {
+        const frame = activePanel.api.frames.at(-1);
+        if (label === "Finish") return frame.primaryButton.options;
+        const board = frame.content.children.find((child) => child.kind === "column");
+        return board.children.flatMap((row) => row.children).find((button) => button.options.label === label)?.options;
+    }
+    const bingoFrame = activePanel.api.frames.at(-1);
+    assert(bingoFrame.options.title === "Vocabulary Bingo" && bingoFrame.options.scrollContent, "VR bingo: expected a stable title and scrollable board");
     const previousResult = runtime.lastResult;
     const finishEarly = vrButton("Finish").onClick;
     finishEarly();
     assert(runtime.lastResult === previousResult, "VR bingo: premature completion was accepted");
-    vrButton("Barcelona").onClick();
+    vrButton("το βουνό").onClick();
     assert(vrButton("Finish").disabled, "VR bingo: Finish enabled before all answers were found");
-    vrButton("Montserrat").onClick();
-    vrButton("✗ Montserrat").onClick();
+    vrButton("το ποτάμι").onClick();
+    assert(activePanel.api.frames.at(-1) === bingoFrame, "VR bingo: selecting a word rebuilt the scrollable frame");
+    vrButton("✗ το ποτάμι").onClick();
     vrButton("muntanya serrada").onClick();
     assert(!vrButton("Finish").disabled, "VR bingo: completed board cannot finish");
     vrButton("Finish").onClick();
@@ -1138,7 +1147,7 @@ function renderedFillGapPassage() {
 
     runtime.open(clone(payload));
     vrButton("muntanya serrada").onClick();
-    vrButton("Barcelona").onClick();
+    vrButton("το βουνό").onClick();
     vrButton("Finish").onClick();
     assert(runtime.lastResult.score === 100 && runtime.lastResult.isCorrect === true, "Bingo: perfect selection did not score 100%");
     runtime.close("test");

@@ -356,7 +356,12 @@
         target: getDecodedField(pair, ["target", "right", "answer", "match"])
       })).filter((pair) => pair.source || pair.target);
     }
+    function isVocabularyBingo(payload) {
+      return normalizeComparableText(payload && payload.type) === "vocabulary bingo";
+    }
+    namespace.isVocabularyBingo = isVocabularyBingo;
     function normalizeGridEntries(payload) {
+      const isBingo = isVocabularyBingo(payload);
       return toArray(payload && payload.content && payload.content.words).map((word, index) => {
         const isStringWord = typeof word === "string";
         const text = isStringWord ? decodeDisplayText(word) : getDecodedField(word, ["text", "word", "label", "value"]);
@@ -368,7 +373,7 @@
           isCorrect: (word == null ? void 0 : word.isCorrect) === true,
           normalized: normalizeWordSearchText(text)
         };
-      }).filter((word) => word.text && word.normalized);
+      }).filter((word) => word.text && (isBingo || word.normalized));
     }
     function annotationTypeMatches(annotationType, requestedType) {
       const type = normalizeComparableText(annotationType);
@@ -534,6 +539,7 @@
       };
     }
     namespace.createBingoState = createBingoState;
+    namespace.getBingoColumnCount = (state) => Math.min(3, Math.ceil(Math.sqrt(state.boardOrder.length)));
     namespace.getBingoProgress = getBingoProgress;
     namespace.selectBingoWord = selectBingoWord;
     namespace.buildBingoResult = buildBingoResult;
@@ -2949,7 +2955,7 @@
       return {
         createState(payload, runtime) {
           const entries = normalizeGridEntries(payload);
-          const mode = normalizeComparableText(payload && payload.type) === "vocabulary bingo" ? "bingo" : "wordsearch";
+          const mode = namespace.isVocabularyBingo(payload) ? "bingo" : "wordsearch";
           if (mode === "bingo") {
             return namespace.createBingoState(entries);
           }
@@ -3060,35 +3066,33 @@
       });
     }
     function renderVocabularyBingo(runtime) {
+      var _a;
       const state = runtime.state;
       const progress = namespace.getBingoProgress(state);
       if (!progress.total) {
         renderEmptyState(runtime, "No correct answers configured.", "Mark at least one bingo word as correct in Immerse, then sync and compile again.");
         return;
       }
-      const total = state.entries.length;
-      const boardSize = Math.ceil(Math.sqrt(total));
-      const boardSlots = state.boardOrder.concat(Array.from({ length: boardSize * boardSize - total }, () => ""));
+      const columns = namespace.getBingoColumnCount(state);
+      const prompt = decodeDisplayText(runtime.payload.title || "");
+      const scrollTop = ((_a = runtime.body.firstElementChild) == null ? void 0 : _a.scrollTop) || 0;
       runtime.body.innerHTML = assessmentShell("vocabulary-bingo", [
+        prompt ? `<p style="margin:0;color:#0f172a;font-size:16px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;">${escapeHtml(prompt)}</p>` : "",
         renderInfoCallout(progress.complete ? "All correct answers found. Finish to see your score." : "Select every correct word on the board. Incorrect selections lower your accuracy."),
         state.feedback ? `<div style="font-size:13px;font-weight:700;color:#dc2626;">${escapeHtml(state.feedback)}</div>` : "",
-        '<div style="min-height:0;display:grid;place-items:center;">',
-        `<div style="height:100%;min-height:0;max-width:100%;aspect-ratio:1 / 1;display:grid;grid-template-columns:repeat(${boardSize}, minmax(0, 1fr));grid-template-rows:repeat(${boardSize}, minmax(0, 1fr));gap:8px;">`,
-        boardSlots.map((entryId) => {
-          if (!entryId) {
-            return '<div style="min-height:0;border-radius:16px;background:rgba(226,232,240,0.55);border:1px dashed rgba(203,213,225,0.95);"></div>';
-          }
+        `<div style="width:min(100%, ${columns * 176}px);margin-inline:auto;display:grid;grid-template-columns:repeat(${columns}, minmax(0, 1fr));gap:10px;">`,
+        state.boardOrder.map((entryId) => {
           const entry = state.entriesById[entryId];
           const selected = state.selectedIds.has(entryId);
           const disabled = selected || progress.complete;
           const color = selected ? entry.isCorrect ? "#166534" : "#b91c1c" : "#0f172a";
           const background = selected ? entry.isCorrect ? "#dcfce7" : "#fee2e2" : "#ffffff";
           const label = selected ? (entry.isCorrect ? "Correct: " : "Incorrect: ") + entry.text : entry.text;
-          return `<button type="button" data-bingo-word-id="${escapeHtml(entryId)}" aria-label="${escapeHtml(label)}" ${disabled ? "disabled" : ""} style="min-width:0;min-height:0;border-radius:16px;border:1px solid ${selected ? color : "rgba(203,213,225,0.95)"};background:${background};padding:10px;font-size:13px;line-height:1.15;font-weight:700;color:${color};cursor:${disabled ? "default" : "pointer"};white-space:normal;overflow-wrap:anywhere;">${selected ? entry.isCorrect ? "\u2713 " : "\u2717 " : ""}${escapeHtml(entry.text)}</button>`;
+          return `<button type="button" data-bingo-word-id="${escapeHtml(entryId)}" aria-label="${escapeHtml(label)}" ${disabled ? "disabled" : ""} style="min-width:0;min-height:68px;border-radius:14px;border:1px solid ${selected ? color : "#cbd5e1"};background:${background};padding:12px 8px;font-size:15px;line-height:1.35;font-weight:700;color:${color};cursor:${disabled ? "default" : "pointer"};white-space:normal;overflow-wrap:anywhere;">${selected ? entry.isCorrect ? "\u2713 " : "\u2717 " : ""}${escapeHtml(entry.text)}</button>`;
         }).join(""),
-        "</div>",
         "</div>"
-      ].join(""), "display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px;");
+      ].join(""), "display:grid;align-content:start;gap:14px;overflow-y:auto;");
+      if (scrollTop) runtime.body.firstElementChild.scrollTop = scrollTop;
       runtime.body.querySelectorAll("[data-bingo-word-id]").forEach((button) => {
         button.addEventListener("click", () => {
           const wordId = button.getAttribute("data-bingo-word-id") || "";
@@ -4052,7 +4056,7 @@
       return {
         createState: function(payload) {
           const entries = normalizeGridEntries(payload);
-          const mode = normalizeComparableText(payload && payload.type) === "vocabulary bingo" ? "bingo" : "wordsearch";
+          const mode = namespace.isVocabularyBingo(payload) ? "bingo" : "wordsearch";
           if (mode === "bingo") {
             return namespace.createBingoState(entries);
           }
@@ -4241,13 +4245,16 @@
       });
     }
     function renderBingo(runtime) {
+      const api = runtime.api;
       const state = runtime.state;
-      const progress = namespace.getBingoProgress(state);
+      let progress = namespace.getBingoProgress(state);
       if (!progress.total) {
         renderUnsupported(runtime, "No correct answers configured. Mark at least one bingo word as correct in Immerse, then sync and compile again.");
         return;
       }
-      const frame = createFrame(runtime, `Found ${progress.correct} of ${progress.total} correct answers (${progress.percentage}%) \xB7 Accuracy ${progress.score}%`, {
+      const status = () => `Found ${progress.correct} of ${progress.total} correct answers \xB7 Accuracy ${progress.score}%`;
+      const instruction = () => progress.complete ? "All correct words found. Select Finish to see your score." : "Select every correct word. Incorrect selections lower your accuracy.";
+      const frame = createFrame(runtime, status(), {
         label: "Finish",
         disabled: !progress.complete,
         onClick: function() {
@@ -4255,63 +4262,74 @@
           const result = namespace.buildBingoResult(state);
           runtime.finish(result.response, result.extra);
         }
-      });
-      runtime.api.text(frame.content, {
-        text: progress.complete ? "All correct answers found. Finish to see your score." : "Select every correct word. Incorrect selections lower your accuracy.",
+      }, { title: "Vocabulary Bingo", scrollGapY: 18 });
+      const prompt = value(runtime.payload.title);
+      if (prompt) {
+        api.text(frame.content, {
+          text: prompt,
+          color: "#1e293b",
+          fontSize: BINGO_INSTRUCTION_FONT_SIZE,
+          lineHeight: "130%",
+          whiteSpace: "pre-line",
+          flexShrink: 0
+        });
+      }
+      const instructionText = api.text(frame.content, {
+        text: instruction(),
         color: progress.complete ? "#166534" : "#1d4ed8",
         fontSize: BINGO_INSTRUCTION_FONT_SIZE,
         fontWeight: 600,
-        lineHeight: "120%"
+        lineHeight: "125%",
+        flexShrink: 0
       });
-      if (state.feedback) {
-        runtime.api.text(frame.content, {
-          text: state.feedback,
-          color: "#dc2626",
-          fontSize: 24,
-          lineHeight: "120%"
+      const columns = namespace.getBingoColumnCount(state);
+      const board = api.column(frame.content, {
+        gapRow: 16,
+        width: "100%",
+        flexShrink: 0
+      });
+      const tiles = [];
+      function tileState(entry) {
+        const selected = state.selectedIds.has(entry.id);
+        const color = selected ? entry.isCorrect ? "#166534" : "#b91c1c" : "#0f172a";
+        return {
+          label: (selected ? entry.isCorrect ? "\u2713 " : "\u2717 " : "") + entry.text,
+          backgroundColor: selected ? entry.isCorrect ? "#dcfce7" : "#fee2e2" : "#f1f5f9",
+          borderColor: selected ? color : "#a9bace",
+          textColor: color,
+          disabled: selected || progress.complete
+        };
+      }
+      function selectWord(entry) {
+        namespace.selectBingoWord(state, entry.id);
+        progress = namespace.getBingoProgress(state);
+        api.updateText(frame.statusText, { text: status() });
+        api.updateButton(frame.primaryButton, { disabled: !progress.complete });
+        if (progress.complete) api.updateText(instructionText, { text: instruction(), color: "#166534" });
+        tiles.forEach((tile) => {
+          if (progress.complete || tile.entry === entry) api.updateButton(tile.button, tileState(tile.entry));
         });
       }
-      const boardSize = Math.ceil(Math.sqrt(state.entries.length));
-      const slots = state.boardOrder.concat(Array.from({ length: boardSize * boardSize - state.entries.length }, () => ""));
-      const cellSize = Math.max(72, Math.min(138, Math.floor(560 / Math.max(1, boardSize))));
-      const board = runtime.api.column(frame.content, {
-        alignItems: "center",
-        gapRow: 12,
-        width: "100%"
-      });
-      for (let row = 0; row < boardSize; row += 1) {
-        const rowContainer = runtime.api.row(board, {
-          justifyContent: "center",
-          gapColumn: 12,
-          width: "100%"
-        });
-        for (let col = 0; col < boardSize; col += 1) {
-          const entryId = slots[row * boardSize + col];
-          if (!entryId) {
-            runtime.api.container(rowContainer, {
-              width: cellSize,
-              height: cellSize,
-              flexShrink: 0
-            });
-            continue;
-          }
-          const entry = state.entriesById[entryId];
-          const selected = state.selectedIds.has(entryId);
-          runtime.api.button(rowContainer, {
-            label: (selected ? entry.isCorrect ? "\u2713 " : "\u2717 " : "") + entry.text,
-            variant: selected ? entry.isCorrect ? "positive" : "negative" : "secondary",
-            disabled: selected || progress.complete,
-            width: cellSize,
-            height: cellSize,
-            minWidth: cellSize,
-            minHeight: cellSize,
-            textSize: boardSize > 3 ? 18 : 22,
-            flexShrink: 0,
-            onClick: function() {
-              namespace.selectBingoWord(state, entryId);
-              runtime.rerender();
-            }
+      for (let start = 0; start < state.boardOrder.length; start += columns) {
+        const row = api.row(board, { gapColumn: 16, flexShrink: 0, alignItems: "stretch" });
+        for (const id of state.boardOrder.slice(start, start + columns)) {
+          const entry = state.entriesById[id];
+          const button = api.button(row, {
+            ...tileState(entry),
+            variant: "secondary",
+            hoverBackgroundColor: "#dbeafe",
+            hoverBorderColor: "#2563eb",
+            borderRadius: 16,
+            borderWidth: 2,
+            width: 240,
+            height: "auto",
+            minHeight: 90,
+            paddingX: 16,
+            paddingY: 12,
+            textSize: 28,
+            onClick: () => selectWord(entry)
           });
+          tiles.push({ entry, button });
         }
       }
     }
@@ -4560,10 +4578,11 @@
         runtime.pendingPayload = null;
       };
       runtime.finish = function(response, extra) {
+        var _a;
         if (!runtime.payload) {
           return;
         }
-        const title = value(runtime.payload.title, "Assessment");
+        const title = ((_a = runtime.state) == null ? void 0 : _a.mode) === "bingo" ? "Vocabulary Bingo" : value(runtime.payload.title, "Assessment");
         runtime.lastResult = buildAssessmentResult(runtime.payload, response, extra);
         const summary = summarizeAssessmentResult(runtime.lastResult);
         runtime.payload.result = runtime.lastResult;
@@ -4959,6 +4978,7 @@
         runtime.state = null;
         runtime.renderer = null;
         runtime.resultVisible = true;
+        runtime.kicker.hidden = false;
         runtime.kicker.textContent = "Assessment complete";
         runtime.body.replaceChildren();
         runtime.body.style.display = "flex";
@@ -5011,8 +5031,12 @@
         const panelPayload = normalizedPayload || payload || {};
         runtime.resetState();
         runtime.payload = panelPayload;
-        runtime.kicker.textContent = panelPayload.type || panelPayload.group || "Assessment";
-        if (typeof vrodosDecodeDisplayText === "function") {
+        const isBingo = namespace.isVocabularyBingo(panelPayload);
+        runtime.kicker.textContent = isBingo ? "" : panelPayload.type || panelPayload.group || "Assessment";
+        runtime.kicker.hidden = isBingo;
+        if (isBingo) {
+          runtime.title.textContent = "Vocabulary Bingo";
+        } else if (typeof vrodosDecodeDisplayText === "function") {
           runtime.title.textContent = vrodosDecodeDisplayText(panelPayload.title || "Assessment");
         } else {
           runtime.title.textContent = decodeDisplayText(panelPayload.title || "Assessment");

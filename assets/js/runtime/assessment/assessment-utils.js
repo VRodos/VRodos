@@ -491,7 +491,13 @@
             .filter((pair) => pair.source || pair.target);
     }
 
+    function isVocabularyBingo(payload) {
+        return normalizeComparableText(payload && payload.type) === "vocabulary bingo";
+    }
+    namespace.isVocabularyBingo = isVocabularyBingo;
+
     function normalizeGridEntries(payload) {
+        const isBingo = isVocabularyBingo(payload);
         return toArray(payload && payload.content && payload.content.words)
             .map((word, index) => {
                 const isStringWord = typeof word === "string";
@@ -505,7 +511,7 @@
                     normalized: normalizeWordSearchText(text)
                 };
             })
-            .filter((word) => word.text && word.normalized);
+            .filter((word) => word.text && (isBingo || word.normalized));
     }
 
     function annotationTypeMatches(annotationType, requestedType) {
@@ -701,6 +707,7 @@
         };
     }
     namespace.createBingoState = createBingoState;
+    namespace.getBingoColumnCount = (state) => Math.min(3, Math.ceil(Math.sqrt(state.boardOrder.length)));
     namespace.getBingoProgress = getBingoProgress;
     namespace.selectBingoWord = selectBingoWord;
     namespace.buildBingoResult = buildBingoResult;

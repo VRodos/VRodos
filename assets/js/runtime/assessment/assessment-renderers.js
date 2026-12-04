@@ -738,7 +738,7 @@
         return {
             createState(payload, runtime) {
                 const entries = normalizeGridEntries(payload);
-                const mode = normalizeComparableText(payload && payload.type) === "vocabulary bingo" ? "bingo" : "wordsearch";
+                const mode = namespace.isVocabularyBingo(payload) ? "bingo" : "wordsearch";
 
                 if (mode === "bingo") {
                     return namespace.createBingoState(entries);
@@ -870,33 +870,29 @@
             renderEmptyState(runtime, "No correct answers configured.", "Mark at least one bingo word as correct in Immerse, then sync and compile again.");
             return;
         }
-        const total = state.entries.length;
-        const boardSize = Math.ceil(Math.sqrt(total));
-        const boardSlots = state.boardOrder.concat(Array.from({ length: boardSize * boardSize - total }, () => ""));
+        const columns = namespace.getBingoColumnCount(state);
+        const prompt = decodeDisplayText(runtime.payload.title || "");
+        const scrollTop = runtime.body.firstElementChild?.scrollTop || 0;
 
         runtime.body.innerHTML = assessmentShell("vocabulary-bingo", [
+            prompt ? `<p style="margin:0;color:#0f172a;font-size:16px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;">${escapeHtml(prompt)}</p>` : "",
             renderInfoCallout(progress.complete ? "All correct answers found. Finish to see your score." : "Select every correct word on the board. Incorrect selections lower your accuracy."),
             state.feedback
                 ? `<div style="font-size:13px;font-weight:700;color:#dc2626;">${escapeHtml(state.feedback)}</div>`
                 : "",
-            '<div style="min-height:0;display:grid;place-items:center;">',
-            `<div style="height:100%;min-height:0;max-width:100%;aspect-ratio:1 / 1;display:grid;grid-template-columns:repeat(${boardSize}, minmax(0, 1fr));grid-template-rows:repeat(${boardSize}, minmax(0, 1fr));gap:8px;">`,
-            boardSlots.map((entryId) => {
-                if (!entryId) {
-                    return '<div style="min-height:0;border-radius:16px;background:rgba(226,232,240,0.55);border:1px dashed rgba(203,213,225,0.95);"></div>';
-                }
-
+            `<div style="width:min(100%, ${columns * 176}px);margin-inline:auto;display:grid;grid-template-columns:repeat(${columns}, minmax(0, 1fr));gap:10px;">`,
+            state.boardOrder.map((entryId) => {
                 const entry = state.entriesById[entryId];
                 const selected = state.selectedIds.has(entryId);
                 const disabled = selected || progress.complete;
                 const color = selected ? (entry.isCorrect ? "#166534" : "#b91c1c") : "#0f172a";
                 const background = selected ? (entry.isCorrect ? "#dcfce7" : "#fee2e2") : "#ffffff";
                 const label = selected ? (entry.isCorrect ? "Correct: " : "Incorrect: ") + entry.text : entry.text;
-                return `<button type="button" data-bingo-word-id="${escapeHtml(entryId)}" aria-label="${escapeHtml(label)}" ${disabled ? "disabled" : ""} style="min-width:0;min-height:0;border-radius:16px;border:1px solid ${selected ? color : "rgba(203,213,225,0.95)"};background:${background};padding:10px;font-size:13px;line-height:1.15;font-weight:700;color:${color};cursor:${disabled ? "default" : "pointer"};white-space:normal;overflow-wrap:anywhere;">${selected ? (entry.isCorrect ? "✓ " : "✗ ") : ""}${escapeHtml(entry.text)}</button>`;
+                return `<button type="button" data-bingo-word-id="${escapeHtml(entryId)}" aria-label="${escapeHtml(label)}" ${disabled ? "disabled" : ""} style="min-width:0;min-height:68px;border-radius:14px;border:1px solid ${selected ? color : "#cbd5e1"};background:${background};padding:12px 8px;font-size:15px;line-height:1.35;font-weight:700;color:${color};cursor:${disabled ? "default" : "pointer"};white-space:normal;overflow-wrap:anywhere;">${selected ? (entry.isCorrect ? "✓ " : "✗ ") : ""}${escapeHtml(entry.text)}</button>`;
             }).join(""),
-            "</div>",
             "</div>"
-        ].join(""), "display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px;");
+        ].join(""), "display:grid;align-content:start;gap:14px;overflow-y:auto;");
+        if (scrollTop) runtime.body.firstElementChild.scrollTop = scrollTop;
 
         runtime.body.querySelectorAll("[data-bingo-word-id]").forEach((button) => {
             button.addEventListener("click", () => {

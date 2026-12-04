@@ -242,6 +242,7 @@
             runtime.state = null;
             runtime.renderer = null;
             runtime.resultVisible = true;
+            runtime.kicker.hidden = false;
             runtime.kicker.textContent = "Assessment complete";
             runtime.body.replaceChildren();
             runtime.body.style.display = "flex";
@@ -310,8 +311,12 @@
 
             runtime.resetState();
             runtime.payload = panelPayload;
-            runtime.kicker.textContent = panelPayload.type || panelPayload.group || "Assessment";
-            if (typeof vrodosDecodeDisplayText === "function") {
+            const isBingo = namespace.isVocabularyBingo(panelPayload);
+            runtime.kicker.textContent = isBingo ? "" : panelPayload.type || panelPayload.group || "Assessment";
+            runtime.kicker.hidden = isBingo;
+            if (isBingo) {
+                runtime.title.textContent = "Vocabulary Bingo";
+            } else if (typeof vrodosDecodeDisplayText === "function") {
                 runtime.title.textContent = vrodosDecodeDisplayText(panelPayload.title || "Assessment");
             } else {
                 runtime.title.textContent = decodeDisplayText(panelPayload.title || "Assessment");
