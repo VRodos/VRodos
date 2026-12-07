@@ -2,6 +2,64 @@
     display: none;
 }
 
+#excavation-grid-toggle[hidden], #excavation-grid-panel [hidden] { display: none; }
+#excavation-grid-overlay {
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+}
+#excavation-grid-overlay :is(polygon, polyline) {
+    fill: rgb(16 185 129 / 12%);
+    stroke: #14b8a6;
+    stroke-width: 2px;
+}
+#excavation-grid-overlay polyline { fill: none; }
+#excavation-grid-overlay .active { stroke: #fbbf24; }
+#excavation-grid-overlay circle { fill: #fbbf24; stroke: #292524; }
+#vr_editor_main_div canvas[data-grid-cursor="grab"] { cursor: grab; }
+#vr_editor_main_div canvas[data-grid-cursor="grabbing"] { cursor: grabbing; }
+#vr_editor_main_div canvas[data-grid-cursor="move"] { cursor: move; }
+#vr_editor_main_div canvas[data-grid-cursor="crosshair"] { cursor: crosshair; }
+#excavation-grid-overlay text {
+    fill: white;
+    stroke: #172a32;
+    stroke-width: 3px;
+    paint-order: stroke;
+    font: 600 14px system-ui, sans-serif;
+}
+#excavation-grid-panel:not([hidden]) {
+    position: absolute;
+    z-index: 1051;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: .5rem;
+    width: max-content;
+    max-width: 90%;
+    border: 1px solid #475569;
+    border-radius: .6rem;
+    padding: .75rem;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: .85rem;
+}
+#excavation-grid-panel label { display: grid; gap: .2rem; }
+#excavation-grid-mode { flex-basis: 100%; color: #5eead4; }
+#excavation-grid-panel[data-drawing] #excavation-grid-mode { color: #fbbf24; }
+#excavation-grid-panel :is(input, select, button) {
+    border: 1px solid #64748b;
+    border-radius: .3rem;
+    padding: .25rem .5rem;
+    background: #0f172a;
+    color: inherit;
+}
+#excavation-grid-panel p { flex-basis: 100%; }
+#excavation-grid-panel p:empty { display: none; }
+
 #vrodos-diary-edit {
     position: absolute;
     left: 50%;

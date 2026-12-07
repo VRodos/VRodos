@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-vrodos-project-type.php';
 require_once __DIR__ . '/class-vrodos-compiler-entity-policy.php';
+require_once __DIR__ . '/class-vrodos-excavation-grid.php';
 
 final class VRodos_Spatial_Diary {
 	private const META = '_vrodos_spatial_diary';
@@ -38,6 +39,11 @@ final class VRodos_Spatial_Diary {
 		try {
 			if ( 'read' === $mode ) {
 				wp_send_json_success( self::read( $scene ) );
+			}
+			if ( 'grid-preview' === $mode ) {
+				$grid = json_decode( wp_unslash( (string) ( $_POST['grid'] ?? '' ) ), true, 16, JSON_THROW_ON_ERROR );
+				$areas = VRodos_Excavation_Grid::normalize( $grid['areas'] ?? null );
+				wp_send_json_success( [ 'areas' => $areas, 'location' => VRodos_Excavation_Grid::location( $areas, self::point( $grid['point'] ?? null ) ) ] );
 			}
 			$draft = json_decode( wp_unslash( (string) ( $_POST['diary'] ?? '' ) ), true, 32, JSON_THROW_ON_ERROR );
 			if ( ! is_array( $draft ) ) {
@@ -232,6 +238,7 @@ final class VRodos_Spatial_Diary {
 				'point' => self::point( $find['point'] ?? null ), 'entries' => $entries ];
 		}
 		return [ 'version' => 1, 'revision' => absint( $document['revision'] ?? 0 ),
+			'gridAreas' => VRodos_Excavation_Grid::normalize( $document['gridAreas'] ?? [] ),
 			'safePoint' => self::point( $document['safePoint'] ?? null ),
 			'safePointLocked' => ! empty( $stages ) && true === ( $document['safePointLocked'] ?? false ),
 			'timedAssets' => self::timed_assets( $document['timedAssets'] ?? [], $stages, $models ),
@@ -401,6 +408,12 @@ final class VRodos_Spatial_Diary {
 			$used = array_merge( $used, array_filter( array_column( $find['entries'], 'model' ) ) );
 		}
 		$scene->spatial_diary = (object) array_intersect_key( $draft, array_flip( [ 'safePoint', 'stages', 'finds' ] ) );
+		if ( $draft['gridAreas'] ) {
+			foreach ( $scene->spatial_diary->finds as &$find ) {
+				$find['gridLocation'] = VRodos_Excavation_Grid::location( $draft['gridAreas'], $find['point'] );
+			}
+			unset( $find );
+		}
 		foreach ( array_keys( $scene->spatial_diary->stages ) as $index ) {
 			unset( $scene->spatial_diary->stages[ $index ]['site_model'] );
 		}

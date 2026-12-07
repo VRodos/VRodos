@@ -146,6 +146,39 @@ VRodos_Spatial_Diary::prepare_scene( $mixed_build, 100, 200, 'single-player' );
 verify( [ 'trench', '' ] === array_column( $mixed_build->spatial_diary->finds, 'discovery_stage_id' )
 	&& 3 === count( get_object_vars( $mixed_build->spatial_diary->models ) ), 'Mixed publication must retain each discovery link and emit shared models once.' );
 
+$area = static fn( $id, $name, $vertices ) => compact( 'id', 'name', 'vertices' );
+$west = $area( 'west', 'Α2', [ [ -2, -2 ], [ 0, -2 ], [ 0, 0 ], [ -2, 0 ] ] );
+$east = $area( 'east', 'Β3', [ [ 0, 0 ], [ 2, 0 ], [ 2, -1 ], [ 1, -1 ], [ 1, -2 ], [ 0, -2 ] ] );
+$grid = VRodos_Excavation_Grid::normalize( [ $west, $east ] );
+$locate = static fn( $x, $z, $height = 0 ) => VRodos_Excavation_Grid::location( $grid, [ $x, $height, $z ] );
+verify( 'Β3' === $locate( 0.5, -1.5, -60 ) && 'Εκτός κανάβου' === $locate( 1.5, -1.5 ), 'Depth and the bounds of a concave outline cannot substitute for point-in-polygon.' );
+verify( 'Στο όριο Α2 / Β3' === $locate( 0, -1 ) && 'Στο όριο Α2 / Β3' === $locate( 0, 0 ) && 'Α2' === $locate( -2, -1 ), 'Shared edges, shared corners, and outer boundaries must be distinguished.' );
+verify( ! isset( $mixed_build->spatial_diary->finds[0]['gridLocation'] ), 'Scenes without a grid retain the ordinary find title.' );
+expect_invalid( static fn() => VRodos_Excavation_Grid::normalize( [ $west, array_merge( $east, [ 'name' => 'Α2' ] ) ] ), 'unique name' );
+expect_invalid( static fn() => VRodos_Excavation_Grid::normalize( [ $area( 'a', 'A', [ [ 0, 0 ], [ 2, 2 ], [ 0, 2 ], [ 2, 0 ] ] ) ] ), 'intersects itself' );
+expect_invalid( static fn() => VRodos_Excavation_Grid::normalize( [ $area( 'a', 'A', [ [ 1, 0 ], [ 2, 0 ], [ 0, 0 ] ] ) ] ), 'doubled-back' );
+foreach ( [
+	$west['vertices'], array_reverse( $west['vertices'] ),
+	[ [ -1, -2 ], [ 1, -2 ], [ 1, 0 ], [ -1, 0 ] ],
+	[ [ -1.5, -1.5 ], [ -0.5, -1.5 ], [ -0.5, -0.5 ] ],
+	[ [ -3, -1 ], [ -1, -3 ], [ 1, -1 ], [ -1, 1 ] ],
+] as $overlap ) {
+	expect_invalid( static fn() => VRodos_Excavation_Grid::normalize( [ $west, $area( 'another', 'X', $overlap ) ] ), 'overlaps' );
+}
+$grid_only = VRodos_Spatial_Diary::normalize( [ 'gridAreas' => $grid ] );
+$GLOBALS['diary_meta'][200]['_vrodos_spatial_diary'] = $grid_only;
+$empty_build = $clone();
+VRodos_Spatial_Diary::prepare_scene( $empty_build, 100, 200, 'single-player' );
+verify( $grid === VRodos_Spatial_Diary::read( 200 )['gridAreas'] && ! isset( $empty_build->spatial_diary ), 'Empty scenes must round-trip grid outlines without enabling diary playback.' );
+$mixed_draft['gridAreas'] = $grid;
+$mixed_draft['finds'][1]['point'] = [ 0.5, 6, -1.5 ];
+$GLOBALS['diary_meta'][200]['_vrodos_spatial_diary'] = $mixed_draft;
+$grid_build = $clone();
+VRodos_Spatial_Diary::prepare_scene( $grid_build, 100, 200, 'single-player' );
+verify( [ 'Στο όριο Α2 / Β3', 'Β3' ] === array_column( $grid_build->spatial_diary->finds, 'gridLocation' )
+	&& ! isset( $grid_build->spatial_diary->gridAreas ), 'Publication resolves linked and standalone find markers and omits editor geometry.' );
+verify( $grid === VRodos_Spatial_Diary::import_csv( $mixed_draft, 'stages', $stages )['diary']['gridAreas'], 'CSV edits must retain grid geometry.' );
+
 $renderer = new VRodos_Compiler_AFrame_Entity_Renderer( new VRodos_Compiler_Runtime_Assets(), new VRodos_Compiler_Scene_Repository(), static fn( string $url ): string => $url );
 $renderer->configure( '/assets/', false, true );
 $dom = new DOMDocument();

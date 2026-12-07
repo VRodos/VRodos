@@ -15,6 +15,12 @@ Use **Upload walkable GLB** on a timeline point or **Upload find GLB** on a find
 
 ## Find entries and CSV
 
+In the **2D** top view of an Archaeological Site, toggle **Κάναβος** on to enter grid edit mode. Enter an area name and select **Draw area**. The **Drawing area** indicator and crosshair appear. Click its corners and click the first corner again to finish. Nearby corners snap together so adjacent areas can share an exact edge. **Undo vertex** removes the last corner while drawing.
+
+Select an existing area to edit it. Drag a corner with the hand cursor to reshape it, or drag inside the polygon with the move cursor to move the whole area across the plan. Choose **Apply changes** to accept its new position, outline or name. **Esc** or toggling **Κάναβος** off discards unfinished edits. **Save Scene** stores the grid even before the first find or excavation entry.
+
+The find diary shows the grid area at the discovery marker across all excavation stages and model versions. **Build Project** publishes the same label in the desktop and VR find lists and inspectors. A marker on a shared edge includes all touching area names; a marker outside the grid shows **Εκτός κανάβου**. Rebuild the scene after editing its grid or moving a marker.
+
 Create a find diary, then drag it from **Find diaries** in the Hierarchy Viewer onto an excavation entry or its tab in the drawer. Drag a linked find again to move it to another entry. It appears in **Timed assets** at its discovery entry and on later entries. Set **Discovery entry** to **Standalone** to return it to **Find diaries** and make it available from the start of the experience.
 
 Place each find's marker in the scene and assign a **Model version** to the first find entry. Use the find timeline to edit another entry and choose whether to switch models or carry the current model forward. Select **Place annotation pin** to show the model in the viewport, then click the area to annotate. The dock reopens on the same draft. Pins stay tied to that version of the model. In playback, open a find from its marker, the desktop find list, or the VR left-thumbstick panel. Choose a numbered pin to read it.

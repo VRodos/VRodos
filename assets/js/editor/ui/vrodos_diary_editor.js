@@ -41,6 +41,17 @@
         let statusMessage = '';
         let statusFailed = false;
         const visibility = new Map();
+        const emptyGrid = [];
+        const gridPreview = (areas, point) => request('grid-preview', { grid: JSON.stringify({ areas, point }) });
+        const grid = window.VRODOS.ui.createExcavationGrid({
+            areas: () => diary?.gridAreas || emptyGrid,
+            available: () => Boolean(diary && !busy && viewport.hidden),
+            validate: gridPreview,
+            commit: (areas) => { diary.gridAreas = areas; changed(); },
+            open: () => { setWorkspaceOpen(false); },
+            newId: () => newId('area', diary.gridAreas.map((area) => area.id))
+        });
+        let locationPreview;
         const dangerButton = 'tw-btn-ghost tw-text-rose-300 hover:tw-bg-white/10';
 
         function element(tag, text = '') {
@@ -1053,6 +1064,19 @@
                 }));
             metadata.classList.add('diary-form-row');
             section.append(metadata);
+            if (!workspace.hidden && diary.gridAreas.length && find.point) {
+                const indicator = hint('Κάναβος…');
+                section.append(indicator);
+                if (locationPreview?.areas !== diary.gridAreas || locationPreview.point !== find.point) {
+                    locationPreview = { areas: diary.gridAreas, point: find.point, result: gridPreview(diary.gridAreas, find.point) };
+                }
+                const lookup = locationPreview;
+                lookup.result.then(({ location }) => { indicator.textContent = 'Κάναβος · ' + location; })
+                    .catch((error) => {
+                        indicator.textContent = error.message;
+                        if (locationPreview === lookup) locationPreview = null;
+                    });
+            }
             const entries = ordered(find.entries);
             const entry = entries.find((item) => item.entry_id === entryId) || entries[0];
             const history = row(element('h4', 'Find history'), button('Add find entry', () => {
@@ -1257,11 +1281,13 @@
         }
 
         const setWorkspaceOpen = (open) => {
+            if (open) grid.close();
             workspace.hidden = !open;
             syncEntryPoints();
         };
 
         function syncEntryPoints() {
+            grid.refresh();
             const hasDiary = Boolean(diary && (diary.stages.length || diary.finds.length));
             const hasChanges = Boolean(hasDraftChanges());
             const expanded = !workspace.hidden || !viewport.hidden;
@@ -1315,7 +1341,8 @@
             });
         }
 
-        window.VRODOS.api.saveSpatialDiary = ({ sceneSaved = false, forceSceneSave = false } = {}) => {
+        window.VRODOS.api.saveSpatialDiary = async ({ sceneSaved = false, forceSceneSave = false } = {}) => {
+            if (grid.pending) await grid.pending;
             if (savePromise) return savePromise;
             const saveDiary = hasDraftChanges();
             if (!saveDiary && !forceSceneSave) return Promise.resolve();

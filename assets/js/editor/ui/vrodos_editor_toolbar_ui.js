@@ -262,6 +262,7 @@ VRODOS.api = VRODOS.api || {};
         const envir = getEnvir();
         if (!button || !envir) return;
         const orthographic = envir.orbitProjection === 'orthographic';
+        button.parentElement.hidden = Boolean(envir.is2d);
         button.textContent = orthographic ? 'ORTHO' : 'PERS';
         button.title = `3D projection: ${orthographic ? 'Orthographic' : 'Perspective'}`;
         button.setAttribute('aria-label', `Switch angled 3D view to ${orthographic ? 'perspective' : 'orthographic'} projection`);

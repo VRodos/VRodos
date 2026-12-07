@@ -424,6 +424,9 @@
     function dateAndTitle(entry) {
       return [entry == null ? void 0 : entry.recorded_on, entry == null ? void 0 : entry.title].filter(Boolean).join(" \xB7 ");
     }
+    function findTitle(find) {
+      return [find.find_label, find.gridLocation].filter(Boolean).join(" \xB7 ");
+    }
     class DiaryView {
       constructor(component) {
         this.component = component;
@@ -657,7 +660,7 @@
           marker.setAttribute("position", `${x} ${y + 0.18} ${z}`);
           marker.setAttribute("geometry", "primitive: sphere; radius: 0.105; segmentsWidth: 12; segmentsHeight: 8");
           marker.setAttribute("material", "shader: flat; color: #68f1c2");
-          marker.setAttribute("title", find.find_label);
+          marker.setAttribute("title", findTitle(find));
           marker.classList.add("raycastable");
           marker.addEventListener("click", () => this.openFind(find));
           this.component.world.append(marker);
@@ -665,7 +668,7 @@
           changed = true;
         }
         if (changed) {
-          this.findList.replaceChildren(...available.map((find) => button(find.find_label, () => this.openFind(find), "amphora")));
+          this.findList.replaceChildren(...available.map((find) => button(findTitle(find), () => this.openFind(find), "amphora")));
           (_a = window.lucide) == null ? void 0 : _a.createIcons({ root: this.findList });
         }
       }
@@ -701,7 +704,7 @@
           onClick: () => this.component.select(index)
         }));
         for (const find of this.availableFinds()) api.button(api.content, {
-          label: `Inspect ${find.find_label}`,
+          label: `Inspect ${findTitle(find)}`,
           variant: "secondary",
           width: "100%",
           height: 52,
@@ -907,7 +910,7 @@
         );
         const pins = element("nav");
         entry == null ? void 0 : entry.pins.forEach((pin, index) => pins.append(button(`Pin ${index + 1}`, () => this.selectPin(index))));
-        const title = element("h2", this.find.find_label);
+        const title = element("h2", findTitle(this.find));
         title.prepend(diaryIcon("amphora"));
         this.inspector.replaceChildren(
           title,
@@ -924,7 +927,7 @@
       }
       renderVrFind(api) {
         const entry = this.find.entries[this.findIndex];
-        api.frame({ title: this.find.find_label, titleIcon: "amphora", titleSize: 32, headerHeight: 78, footerHeight: 80 });
+        api.frame({ title: findTitle(this.find), titleIcon: "amphora", titleSize: 32, headerHeight: 78, footerHeight: 80 });
         api.text(api.content, { text: [entry == null ? void 0 : entry.notes, entry == null ? void 0 : entry.source_ref, this.findStatus].filter(Boolean).join("\n"), fontSize: 23 });
         this.find.entries.forEach((record, index) => api.button(api.content, {
           label: dateAndTitle(record),

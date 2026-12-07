@@ -153,6 +153,16 @@ extract( $data );
 						<p id="vrodos-diary-viewport-message" class="tw-text-sm tw-text-white" role="status"></p>
 						<button type="button" id="vrodos-diary-viewport-return" class="tw-btn tw-btn-sm tw-btn-primary"></button>
 					</div>
+					<svg id="excavation-grid-overlay" aria-hidden="true"></svg>
+					<section id="excavation-grid-panel" aria-label="Excavation grid" hidden>
+						<strong id="excavation-grid-mode" aria-live="polite">Grid edit mode</strong>
+						<label>Grid area <select id="excavation-grid-area"><option value="">New area</option></select></label>
+						<label>Name <input id="excavation-grid-name" type="text" autocomplete="off"></label>
+						<button type="button" id="excavation-grid-apply">Draw area</button>
+						<button type="button" id="excavation-grid-delete" hidden>Delete</button>
+						<button type="button" id="excavation-grid-cancel">Close</button>
+						<p role="status"></p>
+					</section>
 				<?php endif; ?>
 				<!--Compile Dialogue html-->
 				<?php require __DIR__ . '/vrodos-edit-3D-scene-CompileDialogue.php'; ?>
@@ -389,6 +399,9 @@ extract( $data );
 							title="Toggle between 2D mode (top view) and 3D mode (view with angle)."
 							class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn toggle-active">3D</a>
 					</div>
+					<?php if ( $can_edit_diary ) : ?>
+						<button type="button" id="excavation-grid-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn" aria-controls="excavation-grid-panel" aria-pressed="false" aria-expanded="false" hidden>Κάναβος</button>
+					<?php endif; ?>
 					<div class="environmentButton">
 						<button type="button" id="projection-change-btn" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
 							aria-label="Switch angled 3D view to orthographic projection" aria-pressed="false"

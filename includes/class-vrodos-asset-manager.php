@@ -231,7 +231,9 @@ class VRodos_Asset_Manager {
 		if ( VRodos_Spatial_Diary::can_edit( (int) $template_data['project_id'], (int) $template_data['current_scene_id'] ) ) {
 			$diary_script = 'js/editor/ui/vrodos_diary_editor.js';
 			$diary_style = 'css/editor/vrodos_diary_editor.css';
-			wp_enqueue_script( 'vrodos-diary-editor', VRodos_Path_Manager::asset_url( $diary_script ), [ 'vrodos_HierarchyViewer' ], (string) filemtime( VRodos_Path_Manager::asset_path( $diary_script ) ), true );
+			$grid_script = 'js/editor/ui/vrodos_excavation_grid.js';
+			wp_enqueue_script( 'vrodos-excavation-grid', VRodos_Path_Manager::asset_url( $grid_script ), [ 'vrodos_HierarchyViewer' ], (string) filemtime( VRodos_Path_Manager::asset_path( $grid_script ) ), true );
+			wp_enqueue_script( 'vrodos-diary-editor', VRodos_Path_Manager::asset_url( $diary_script ), [ 'vrodos-excavation-grid' ], (string) filemtime( VRodos_Path_Manager::asset_path( $diary_script ) ), true );
 			wp_enqueue_style( 'vrodos-diary-editor', VRodos_Path_Manager::asset_url( $diary_style ), [], (string) filemtime( VRodos_Path_Manager::asset_path( $diary_style ) ) );
 		}
 
