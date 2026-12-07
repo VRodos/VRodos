@@ -303,6 +303,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         },
 
         select(object, options) {
+            if (VRODOS.ui.isEditingExcavationGrid?.()) return null;
             const opts = Object.assign({
                 source: 'unknown',
                 openPanel: true,

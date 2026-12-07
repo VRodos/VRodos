@@ -3,6 +3,7 @@
 }
 
 #excavation-grid-toggle[hidden], #excavation-grid-panel [hidden] { display: none; }
+#vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) [inert] { opacity: .5; }
 #excavation-grid-overlay {
     position: absolute;
     pointer-events: none;
@@ -20,7 +21,13 @@
 #vr_editor_main_div canvas[data-grid-cursor="grab"] { cursor: grab; }
 #vr_editor_main_div canvas[data-grid-cursor="grabbing"] { cursor: grabbing; }
 #vr_editor_main_div canvas[data-grid-cursor="move"] { cursor: move; }
+#vr_editor_main_div canvas[data-grid-cursor="pointer"] { cursor: pointer; }
 #vr_editor_main_div canvas[data-grid-cursor="crosshair"] { cursor: crosshair; }
+#vr_editor_main_div canvas[data-grid-cursor="close-polygon"] {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M10 2v5m0 6v5M2 10h5m6 0h5' stroke='%23111827' stroke-width='4'/%3E%3Cpath d='M10 2v5m0 6v5M2 10h5m6 0h5' stroke='white' stroke-width='2'/%3E%3Ccircle cx='22' cy='22' r='4' stroke='%23111827' stroke-width='4'/%3E%3Ccircle cx='22' cy='22' r='4' stroke='%23fbbf24' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E") 10 10, crosshair;
+}
+#excavation-grid-overlay:not([data-close-ready]) .grid-close-cue { display: none; }
+#excavation-grid-overlay .grid-close-cue circle { fill: none; stroke: #fbbf24; stroke-width: 2px; }
 #excavation-grid-overlay text {
     fill: white;
     stroke: #172a32;
@@ -48,7 +55,10 @@
     font-size: .85rem;
 }
 #excavation-grid-panel label { display: grid; gap: .2rem; }
-#excavation-grid-mode { flex-basis: 100%; color: #5eead4; }
+#excavation-grid-apply { display: inline-flex; align-items: center; gap: .35rem; }
+#excavation-grid-panel > header { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; }
+#excavation-grid-mode { color: #5eead4; }
+#excavation-grid-cancel { display: grid; place-items: center; width: 2rem; height: 2rem; }
 #excavation-grid-panel[data-drawing] #excavation-grid-mode { color: #fbbf24; }
 #excavation-grid-panel :is(input, select, button) {
     border: 1px solid #64748b;

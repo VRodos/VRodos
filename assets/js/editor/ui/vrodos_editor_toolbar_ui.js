@@ -254,7 +254,6 @@ VRODOS.api = VRODOS.api || {};
         const is3dMode = !envir.is2d;
         dimensionButton.textContent = is3dMode ? '3D' : '2D';
         dimensionButton.title = is3dMode ? '3D mode' : '2D mode';
-        setButtonActive(dimensionButton, is3dMode);
     }
 
     function syncProjectionButton() {

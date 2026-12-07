@@ -13,6 +13,11 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
     const mode = control('mode');
     const status = panel.querySelector('[role=status]');
     const environment = () => window.VRODOS.editor.envir;
+    const viewport = panel.closest('#vr_editor_main_div');
+    const sceneControls = '#assetBrowserToolbar, #right-elements-panel, #object-controls-panel, #create-object-menu, ' +
+        '.lightpawnbutton, #editorPreviewLoadActions, #save-scene-elements, #toggleViewSceneContentBtn, #vrodos-diary-edit, #vrodos-diary-timeline';
+    const suspendedControls = [];
+    window.VRODOS.ui.isEditingExcavationGrid = () => !panel.hidden;
     let draft = null;
     let drawing = false;
     let pointer = null;
@@ -20,10 +25,12 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
     let orbit = null;
     let frame = 0;
     let renderedAreas;
+    let drawingHover = null;
 
     function setCursor(cursor) {
         const canvas = environment()?.renderer.domElement;
         if (!canvas || canvas.dataset.gridCursor === cursor) return;
+        overlay.toggleAttribute('data-close-ready', cursor === 'close-polygon');
         if (cursor) canvas.dataset.gridCursor = cursor;
         else delete canvas.dataset.gridCursor;
     }
@@ -35,6 +42,9 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         toggle.setAttribute('aria-expanded', String(editing));
         panel.toggleAttribute('data-drawing', drawing);
         mode.textContent = drawing ? 'Drawing area' : 'Grid edit mode';
+        apply.firstElementChild.toggleAttribute('hidden', Boolean(draft));
+        apply.lastElementChild.textContent = drawing ? 'Undo vertex' : (draft ? 'Apply changes' : 'Draw area');
+        if (!drawing || pending) drawingHover = null;
         setCursor(drawing && !pending ? 'crosshair' : undefined);
     }
 
@@ -45,15 +55,26 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         select.replaceChildren(new Option('New area', ''), ...areas().map((item) => new Option(item.name, item.id)));
         select.value = area?.id || '';
         name.value = area?.name || '';
-        apply.textContent = area ? 'Apply changes' : 'Draw area';
         remove.hidden = !area;
-        status.textContent = area ? 'Drag a corner to reshape the area or drag inside to move it. Apply changes when ready.' : '';
+        status.textContent = area ? 'Drag a corner to reshape the area or drag inside to move it. Apply changes when ready.' :
+            (areas().length ? 'Click an area in the plan to edit it.' : '');
         syncMode();
         schedule();
     }
 
+    function switchArea(id) {
+        const current = draft && !drawing && areas().find((item) => item.id === draft.id);
+        if (current && (name.value.trim() !== current.name || JSON.stringify(draft.vertices) !== JSON.stringify(current.vertices))) {
+            select.value = current.id;
+            status.textContent = 'Apply your changes before switching areas, or press Esc to discard them.';
+            return;
+        }
+        selectArea(id);
+    }
+
     function close() {
         panel.hidden = true;
+        for (const control of suspendedControls.splice(0)) control.inert = false;
         draft = null;
         drawing = false;
         releasePointer();
@@ -123,20 +144,33 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         Object.assign(overlay.style, { left: rect.left - host.left + 'px', top: rect.top - host.top + 'px',
             width: rect.width + 'px', height: rect.height + 'px' });
         orbit.object.updateWorldMatrix(true, false);
+        if (drawing && !pending) setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
         const visible = draft ? [...areas().filter((area) => area.id !== draft.id), draft] : areas();
         for (const area of visible) {
             const points = area.vertices.map((v) => project(v, rect));
             if (!points.length) continue;
             const active = area === draft;
             overlay.append(svg(active && drawing ? 'polyline' : 'polygon', {
-                points: points.map((v) => v.join(',')).join(' '), class: active ? 'active' : ''
+                points: points.map((v) => v.join(',')).join(' '), class: active ? 'active' : '', 'data-area-id': area.id
             }));
             if (active) {
                 for (const [index, [cx, cy]] of points.entries()) {
                     overlay.append(svg('circle', { cx, cy, r: drawing && !index ? 7 : 4 }));
                 }
             }
-            if (drawing && active) continue;
+            if (drawing && active) {
+                if (points.length >= 3) {
+                    const [cx, cy] = points[0];
+                    const left = cx > rect.width / 2;
+                    const cue = svg('g', { class: 'grid-close-cue' });
+                    const hint = svg('text', { x: cx + (left ? -16 : 16), y: cy < 24 ? cy + 24 : cy - 14,
+                        'text-anchor': left ? 'end' : 'start' });
+                    hint.textContent = 'Click to close area';
+                    cue.append(svg('circle', { cx, cy, r: 10 }), hint);
+                    overlay.append(cue);
+                }
+                continue;
+            }
             const [x, y] = labelPosition(points);
             const label = svg('text', { x, y, 'text-anchor': 'middle' });
             label.textContent = area.name;
@@ -153,6 +187,10 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
             if (d <= distance) { index = i; distance = d; }
         });
         return index;
+    }
+
+    function canClose(position, rect) {
+        return position && draft.vertices.length >= 3 && nearest([draft.vertices[0]], position, rect) === 0;
     }
 
     function vertexPoint(event, rect) {
@@ -205,19 +243,37 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
     }
 
     function hit(event, rect) {
-        const vertex = nearest(draft.vertices, event, rect);
+        const vertex = draft ? nearest(draft.vertices, event, rect) : -1;
         if (vertex >= 0) return { vertex, cursor: 'grab' };
-        const polygon = overlay.querySelector('polygon.active');
         const position = new window.DOMPoint(event.clientX - rect.left, event.clientY - rect.top);
-        return polygon?.isPointInFill(position) ? { cursor: 'move' } : null;
+        // The last painted polygon owns a shared edge, with the selected area drawn on top.
+        const polygons = overlay.querySelectorAll('polygon[data-area-id]');
+        for (let i = polygons.length - 1; i >= 0; i--) {
+            const polygon = polygons[i];
+            if (polygon.isPointInFill(position) || polygon.isPointInStroke(position)) {
+                const id = polygon.dataset.areaId;
+                return id === draft?.id ? { cursor: 'move' } : { selectId: id, cursor: 'pointer' };
+            }
+        }
+        return null;
     }
 
     function handlePointer(event) {
         const canvas = environment()?.renderer.domElement;
-        if (panel.hidden || !draft || pending || event.target !== canvas || (pointer && event.pointerId !== pointer.id)) return;
+        if (panel.hidden || pending || event.target !== canvas || (pointer && event.pointerId !== pointer.id)) return;
         const rect = canvas.getBoundingClientRect();
+        if (drawing && event.type === 'pointerout') {
+            drawingHover = null;
+            setCursor('crosshair');
+            return;
+        }
+        if (event.type === 'pointerout') return;
+        if (drawing && ['pointermove', 'pointerdown', 'pointerup'].includes(event.type)) {
+            drawingHover = { clientX: event.clientX, clientY: event.clientY };
+            setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
+        }
         if (!pointer && event.type === 'pointermove') {
-            setCursor(drawing ? 'crosshair' : hit(event, rect)?.cursor);
+            if (!drawing) setCursor(hit(event, rect)?.cursor);
             return;
         }
         if (event.type === 'pointerdown') {
@@ -225,17 +281,28 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
             const target = drawing ? null : hit(event, rect);
             if (!drawing && !target) return;
             pointer = { id: event.pointerId, canvas, x: event.clientX, y: event.clientY, target,
-                vertices: draft.vertices, origin: target && worldPoint(event, rect) };
+                vertices: draft?.vertices, origin: target && !target.selectId && worldPoint(event, rect) };
             canvas.setPointerCapture(event.pointerId);
-            if (target) setCursor('grabbing');
+            if (target && !target.selectId) setCursor('grabbing');
         } else if (!pointer) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (event.type === 'pointercancel' || event.type === 'lostpointercapture') {
-            draft.vertices = pointer.vertices;
+            drawingHover = null;
+            if (draft) draft.vertices = pointer.vertices;
             releasePointer();
             syncMode();
             schedule();
+            return;
+        }
+        if (pointer.target?.selectId) {
+            if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) pointer.moved = true;
+            if (event.type === 'pointerup') {
+                const { target, moved } = pointer;
+                releasePointer();
+                if (!moved && hit(event, rect)?.selectId === target.selectId) switchArea(target.selectId);
+                setCursor(hit(event, rect)?.cursor);
+            }
             return;
         }
         if (pointer.target && event.type !== 'pointerdown' && (pointer.moved || event.clientX !== pointer.x || event.clientY !== pointer.y)) {
@@ -257,9 +324,9 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         if (event.type !== 'pointerup') return;
         const click = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 5;
         releasePointer();
-        setCursor(drawing ? 'crosshair' : hit(event, rect)?.cursor);
+        if (!drawing) setCursor(hit(event, rect)?.cursor);
         if (!drawing || !click) return;
-        if (draft.vertices.length >= 3 && nearest([draft.vertices[0]], event, rect) === 0) { submit(); return; }
+        if (canClose(event, rect)) { submit(); return; }
         const p = vertexPoint(event, rect);
         if (p) draft.vertices.push(p);
         schedule();
@@ -269,10 +336,16 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         if (!panel.hidden) { close(); return; }
         open();
         panel.hidden = false;
+        window.VRODOS.editor.selection.clear({ source: 'excavation-grid' });
+        for (const control of viewport.querySelectorAll(sceneControls)) {
+            if (control.inert) continue;
+            control.inert = true;
+            suspendedControls.push(control);
+        }
         selectArea();
         name.focus();
     });
-    select.addEventListener('change', () => selectArea(select.value));
+    select.addEventListener('change', () => switchArea(select.value));
     apply.addEventListener('click', () => {
         if (drawing) {
             draft.vertices.pop();
@@ -282,7 +355,6 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
             draft = { id: newId(), name: name.value.trim(), vertices: [] };
             drawing = true;
             syncMode();
-            apply.textContent = 'Undo vertex';
             status.textContent = 'Click each vertex, then click the first to close. Esc cancels.';
         } else { status.textContent = 'Enter an area name first.'; name.focus(); }
     });
@@ -301,13 +373,24 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         toggle.focus();
     }, true);
     function suppressSceneSelection(event) {
-        if (!panel.hidden && draft && event.button === 0 && event.target === environment()?.renderer.domElement) event.stopImmediatePropagation();
+        if (panel.hidden || event.target !== environment()?.renderer.domElement) return;
+        if (event.type === 'contextmenu') event.preventDefault();
+        event.stopImmediatePropagation();
     }
-    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointerout', 'pointercancel', 'lostpointercapture']) {
         document.addEventListener(type, handlePointer, true);
     }
-    for (const type of ['mousedown', 'mouseup', 'dblclick']) {
+    for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
         document.addEventListener(type, suppressSceneSelection, true);
+    }
+    function suppressSceneDrop(event) {
+        if (panel.hidden) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+    }
+    for (const type of ['dragover', 'drop']) {
+        viewport.addEventListener(type, suppressSceneDrop, true);
     }
     document.getElementById('dim-change-btn').addEventListener('click', () => requestAnimationFrame(refresh));
     window.addEventListener('resize', schedule);
