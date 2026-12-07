@@ -63,8 +63,12 @@
 .vrodos-diary-ui { color: #fff; font: 14px/1.4 system-ui, sans-serif; text-shadow: 0 1px 3px #000a; position: fixed; top: max(10px,env(safe-area-inset-top)); inset-inline: max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right)); margin-inline: auto; z-index: 10005; max-width: 520px; pointer-events: none; }
 .vrodos-diary-ui section { display: grid; gap: 6px; padding: 6px 10px; max-height: 48dvh; overflow: auto; border: 1px solid #ffffff47; border-radius: 12px; background: rgb(17 33 42 / .46); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 2px 8px #0003; pointer-events: auto; }
 .vrodos-diary-ui .diary-index { display: grid; justify-items: center; gap: 5px; background: none; border: 0; padding: 0; overflow: visible; max-height: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
-.diary-index details { width: 100%; min-width: 0; }
-.diary-index :is(summary,.diary-index-list,[role=status]:not(:empty),button.diary-retry) { background: rgb(18 36 42 / .58); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid #ffffff53; border-radius: 10px; box-shadow: 0 2px 9px #0e1e2b30; pointer-events: auto; }
+.diary-index-controls { display: flex; justify-content: center; align-items: flex-start; gap: 4px; width: 100%; }
+.diary-index details { min-width: 0; }
+.diary-index :is(summary,.diary-index-list,[role=status]:not(:empty),button.diary-retry,button.diary-step) { background: rgb(18 36 42 / .58); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid #ffffff53; border-radius: 10px; box-shadow: 0 2px 9px #0e1e2b30; pointer-events: auto; }
+.diary-index button.diary-step { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; }
+.diary-step::before { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.diary-step:first-child::before { transform: rotate(135deg); }
 .diary-index summary { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: auto; padding: 8px 13px; font-weight: 600; cursor: pointer; list-style: none; }
 .diary-index summary::-webkit-details-marker { display: none; }
 .diary-index summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
@@ -119,6 +123,19 @@
             this.timeline.className = 'diary-index';
             const index = element('details');
             const summary = element('summary');
+            const stepButton = (label, offset) => {
+                const control = button('', () => {
+                    index.open = false;
+                    this.component.select(this.selection() + offset);
+                    if (control.disabled) summary.focus();
+                });
+                control.className = 'diary-step';
+                control.title = label;
+                control.setAttribute('aria-label', label);
+                return control;
+            };
+            this.previous = stepButton('Previous entry', -1);
+            this.next = stepButton('Next entry', 1);
             this.counter = element('span');
             this.counter.className = 'diary-index-number';
             this.title = element('span', this.menuTitle);
@@ -159,7 +176,10 @@
             this.retry = button('Retry', () => this.component.select(this.component.target));
             this.retry.className = 'diary-retry';
             this.retry.hidden = true;
-            this.timeline.append(index, this.statusLine, this.retry);
+            const controls = element('div');
+            controls.className = 'diary-index-controls';
+            controls.append(this.previous, index, this.next);
+            this.timeline.append(controls, this.statusLine, this.retry);
             this.resources.listen(document, 'pointerdown', (event) => {
                 if (index.open && !index.contains(event.target)) index.open = false;
             });
@@ -198,6 +218,8 @@
             if (this.stages.length) {
                 const current = this.stages[this.component.index];
                 const i = this.component.index;
+                this.previous.disabled = this.selection() === 0;
+                this.next.disabled = this.selection() >= this.stages.length - 1;
                 this.counter.textContent = `${current ? i + 1 : '–'} / ${this.stages.length}`;
                 this.title.textContent = current ? current.title || current.recorded_on || `Entry ${i + 1}` : this.menuTitle;
                 this.dateButtons.forEach((choice, n) => {
