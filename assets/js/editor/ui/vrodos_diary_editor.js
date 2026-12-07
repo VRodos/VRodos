@@ -258,7 +258,7 @@
             return container;
         }
 
-        function checkbox(text, checked, change) {
+        function timedAssetCheckbox(title, thumbnail, checked, change) {
             const input = element('input');
             input.type = 'checkbox';
             input.className = 'tw-checkbox tw-checkbox-primary tw-checkbox-xs';
@@ -266,8 +266,8 @@
             input.disabled = busy;
             input.addEventListener('change', () => { change(input.checked); clearPreview(); });
             const node = element('label');
-            node.className = 'tw-flex tw-items-center tw-gap-2 tw-text-sm tw-text-slate-200';
-            node.append(input, text);
+            node.className = 'diary-timed-asset';
+            node.append(input, modelPreview(thumbnail), element('span', title));
             return node;
         }
 
@@ -390,22 +390,26 @@
             diary.models = diary.stages.length || diary.finds.length ? diary.models.filter((id) => !released.has(id)) : [];
         }
 
-        function libraryModels() {
-            return (library || Object.values(window.vrodosAssetBrowserItemsById || {})).filter((asset) =>
-                asset.glb_id && ['decoration', 'walkable-surface'].includes(modelCategory(asset))
-            );
+        function assetCatalog() {
+            const assets = library || Object.values(window.vrodosAssetBrowserItemsById || {});
+            return new Map(assets.map((asset) => [String(asset.asset_id), asset]));
+        }
+
+        function placementThumbnail(object, asset) {
+            return asset?.screenshot_path || object?.screenshot_path || asset?.poi_img_path || object?.poi_img_path ||
+                asset?.image_path || object?.image_path;
         }
 
         async function refreshLibrary() {
             library = await window.VRODOS.api.requestAvailableAssets(window.VRODOS.data.projectSlug, window.VRODOS.data.projectId);
         }
 
-        function modelPreview(src) {
+        function modelPreview(src, kind) {
             const previewTile = element('span');
             previewTile.className = 'diary-model-preview';
             previewTile.setAttribute('aria-hidden', 'true');
-            const icon = element('i');
-            icon.dataset.lucide = 'box';
+            const icon = kind ? window.VRODOS.ui.createDiaryIcon(kind) : element('i');
+            if (!kind) icon.dataset.lucide = 'box';
             previewTile.append(icon);
             if (src) {
                 const image = element('img');
@@ -446,8 +450,9 @@
         }
 
         function modelPicker(name, selected, placeholder, onSelect, { position, walkable = false, uploadedAssetId } = {}) {
-            const assets = libraryModels();
-            const catalog = new Map(assets.map((asset) => [String(asset.asset_id), asset]));
+            const catalog = assetCatalog();
+            const assets = [...catalog.values()].filter((asset) =>
+                asset.glb_id && ['decoration', 'walkable-surface'].includes(modelCategory(asset)));
             const displayText = window.VRODOS.utils.displayText;
             const placed = sceneModels()
                 .map((id) => ({ id, object: modelAt(id) }))
@@ -461,7 +466,7 @@
                     return {
                         id, assetId, uploadId: asset?.glb_id ?? object?.glb_id,
                         name: object ? displayText(modelName(id)) : 'Unavailable scene placement',
-                        location: 'In scene', thumbnail: asset?.screenshot_path || object?.screenshot_path
+                        location: 'In scene', thumbnail: placementThumbnail(object, asset)
                     };
                 }),
                 ...assets.filter((asset) => !used.has(String(asset.asset_id)) && (!walkable || modelCategory(asset) === 'walkable-surface')).map((asset) => ({
@@ -721,21 +726,17 @@
             const heading = row(field('Title', record, 'title', 'text', refreshTimeline), datePicker(record, refreshTimeline));
             heading.classList.add('diary-form-row');
             const actions = assetControls(uploadContext);
-            const notes = field('Notes', record, 'notes', 'textarea');
             section.append(heading);
             if (uploadContext.vrodos_diary_point) {
                 const model = element('div');
                 model.className = 'diary-stage-model';
                 model.append(picker, actions);
-                const details = element('div');
-                details.className = 'diary-stage-details';
-                details.append(model, notes);
-                section.append(details);
+                section.append(model);
                 return;
             }
             const model = row(picker, actions);
             model.classList.add('diary-form-row');
-            section.append(model, notes);
+            section.append(model, field('Notes', record, 'notes', 'textarea'));
         }
 
         function entryOrderControls(records, entry, onReorder) {
@@ -769,11 +770,11 @@
             openWorkspace('input[name="title"]');
         }
 
-        function createFind(discoveryStageId = '') {
+        function createFind() {
             tab = 'finds';
             findId = newId('find', diary.finds.map((item) => item.find_id));
             entryId = 'entry-1';
-            diary.finds.push({ find_id: findId, find_label: 'New find', discovery_stage_id: discoveryStageId,
+            diary.finds.push({ find_id: findId, find_label: 'New find', discovery_stage_id: '',
                 point: null, entries: [{ ...newRecord(1, 'Discovered'), entry_id: entryId, model: '', pins: [] }] });
             clearPreview();
             openWorkspace('input[name="find_label"]');
@@ -805,7 +806,47 @@
             return excavationTimeline;
         }
 
-        function renderStages(section, models) {
+        function renderTimedAssets(entry, stages) {
+            const section = element('section');
+            section.className = 'diary-timed-assets';
+            section.append(element('h3', 'Timed assets'));
+            const list = element('ul');
+            const timed = timedAssetsByStage();
+            const index = stages.indexOf(entry);
+            const previousId = stages[index - 1]?.stage_id;
+            const catalog = assetCatalog();
+            const thumbnail = (object) => placementThumbnail(object, catalog.get(String(object?.asset_id)));
+
+            for (const track of diary.timedAssets) {
+                const id = track.placementId;
+                const object = modelAt(id);
+                const title = object ? window.VRODOS.utils.displayText(modelName(id)) : 'Unavailable scene placement';
+                const item = element('li');
+                item.append(timedAssetCheckbox(title, thumbnail(object), timed.get(entry.stage_id).has(id), (checked) => {
+                    track.changes = track.changes.filter((change) => change.stageId !== entry.stage_id);
+                    if (checked !== (timed.get(previousId)?.has(id) ?? false)) {
+                        track.changes.push({ stageId: entry.stage_id, enabled: checked });
+                    }
+                    syncScenePreview();
+                }));
+                list.append(item);
+            }
+            const reachedStages = new Set(stages.slice(0, index + 1).map((stage) => stage.stage_id));
+            for (const find of diary.finds) {
+                if (!reachedStages.has(find.discovery_stage_id)) continue;
+                const image = ordered(find.entries).map(({ model }) => thumbnail(modelAt(model))).find(Boolean);
+                const item = element('li');
+                item.className = 'diary-timed-asset';
+                const title = element('span', find.find_label || 'Untitled find');
+                title.append(element('small', 'Find diary'));
+                item.append(modelPreview(image, 'find'), title);
+                list.append(item);
+            }
+            section.append(list.childElementCount ? list : hint('Drag an asset or find diary from the hierarchy onto an excavation entry.'));
+            return section;
+        }
+
+        function renderStages(section) {
             const stages = ordered(diary.stages);
             const stage = selectedStage();
             if (!stage) {
@@ -813,11 +854,12 @@
                 return;
             }
             const fields = element('div');
-            fields.className = 'tw-flex tw-flex-col tw-gap-3';
+            fields.className = 'diary-stage-fields';
             let draggedIndex = -1;
             const { refresh, selectIndex } = renderExcavationTimeline((entry) => {
                 renderFields(entry);
                 refreshPointTabs(true);
+                window.VRODOS.ui.refreshLucideIcons({ root: fields });
                 panel.scrollTop = 0;
             });
             section.className = 'tw-min-w-0';
@@ -931,47 +973,13 @@
                     walkable: true,
                     uploadedAssetId: uploadedModel?.point === entry.stage_id ? uploadedModel.assetId : ''
                 });
-                editRecord(fields, entry, () => {
+                const form = element('div');
+                form.className = 'diary-stage-form tw-flex tw-flex-col tw-gap-3';
+                editRecord(form, entry, () => {
                     refresh();
                     refreshPointTabs();
                     syncHierarchy();
                 }, picker, { vrodos_diary_point: entry.stage_id });
-                function checklist(title) {
-                    const details = element('details');
-                    const summary = element('summary', title);
-                    summary.className = 'tw-cursor-pointer tw-text-sm tw-font-medium tw-text-slate-200';
-                    const list = element('div');
-                    list.className = 'tw-mt-2 tw-flex tw-flex-col tw-gap-2';
-                    details.append(summary, list);
-                    fields.append(details);
-                    return list;
-                }
-                const additional = models.filter((id) => id !== model);
-                if (additional.length) {
-                    const layers = checklist('Additional layers');
-                    for (const id of additional) {
-                        layers.append(checkbox(modelName(id), entry.layers.includes(id), (checked) => {
-                            if (checked) manageModel(id);
-                            entry.layers = checked ? [...entry.layers, id] : entry.layers.filter((layer) => layer !== id);
-                            syncScenePreview();
-                        }));
-                    }
-                }
-                const list = checklist('Timed assets');
-                const timed = timedAssetsByStage();
-                const previous = stages[stages.indexOf(entry) - 1];
-                if (!diary.timedAssets.length) list.append(hint('Drag an asset from Always in scene onto an excavation entry.'));
-                for (const track of diary.timedAssets) {
-                    const id = track.placementId;
-                    const title = modelAt(id) ? window.VRODOS.utils.displayText(modelName(id)) : 'Unavailable scene placement';
-                    list.append(checkbox(title, timed.get(entry.stage_id).has(id), (checked) => {
-                        track.changes = track.changes.filter((change) => change.stageId !== entry.stage_id);
-                        if (checked !== (timed.get(previous?.stage_id)?.has(id) ?? false)) {
-                            track.changes.push({ stageId: entry.stage_id, enabled: checked });
-                        }
-                        syncScenePreview();
-                    }));
-                }
                 const remove = button('Delete timeline point', () => {
                     if (diary.finds.some((find) => find.discovery_stage_id === entry.stage_id)) {
                         show('Move the linked finds to another entry or make them standalone first.', true);
@@ -991,7 +999,8 @@
                     releaseUnusedModels(entry.layers);
                     changed();
                 }, dangerButton);
-                fields.append(row(button('Add linked find diary', () => createFind(entry.stage_id), undefined, 'find'), remove));
+                form.append(row(remove));
+                fields.append(form, renderTimedAssets(entry, stages));
             }
             renderFields(stage);
             refreshPointTabs(true);
@@ -1010,7 +1019,7 @@
             const stages = ordered(diary.stages);
             const find = selectedFind();
             const header = row(section.firstElementChild,
-                button('Add standalone find diary', () => createFind(), find ? undefined : 'tw-btn-primary', 'find'));
+                button('Add standalone find diary', createFind, find ? undefined : 'tw-btn-primary', 'find'));
             header.classList.add('diary-section-heading');
             section.prepend(header);
             if (!find) return;
@@ -1219,7 +1228,7 @@
             tabsMount.append(tabs);
 
             const records = card(tab === 'stages' ? (diary.stages.length ? '' : 'Excavation diary') : 'Find diary');
-            if (tab === 'stages') renderStages(records, sceneModels());
+            if (tab === 'stages') renderStages(records);
             else {
                 renderExcavationTimeline();
                 renderFinds(records);
@@ -1384,11 +1393,16 @@
             if (!workspace.hidden) panel.scrollTop = 0;
         });
         document.addEventListener('vrodos:diary-release-model', ({ detail }) => releaseDiaryModel(detail));
-        document.addEventListener('vrodos:diary-time-placement', ({ detail: { placementId, stageId: target } }) => {
-            if (busy || !viewport.hidden || !diary?.stages.some((stage) => stage.stage_id === target) ||
-                managedPlacementIds().has(placementId) ||
-                !window.VRODOS.ui.isDiaryTimedPlacement(modelAt(placementId))) return;
-            diary.timedAssets.push({ placementId, changes: [{ stageId: target, enabled: true }] });
+        document.addEventListener('vrodos:diary-time-placement', ({ detail: { placementId, findId: droppedFindId, stageId: target } }) => {
+            if (busy || !viewport.hidden || !diary?.stages.some((stage) => stage.stage_id === target)) return;
+            if (droppedFindId) {
+                const find = diary.finds.find((item) => item.find_id === droppedFindId);
+                if (!find) return;
+                find.discovery_stage_id = target;
+            } else {
+                if (managedPlacementIds().has(placementId) || !window.VRODOS.ui.isDiaryTimedPlacement(modelAt(placementId))) return;
+                diary.timedAssets.push({ placementId, changes: [{ stageId: target, enabled: true }] });
+            }
             stageId = target;
             tab = 'stages';
             changed();

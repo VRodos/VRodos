@@ -211,14 +211,15 @@
     min-width: 0;
 }
 
-.diary-stage-details {
+.diary-stage-fields {
     display: flex;
     flex-wrap: wrap;
-    gap: .75rem;
+    align-items: flex-start;
+    gap: 1rem;
 }
 
-.diary-stage-details > * {
-    flex: 1 1 17rem;
+.diary-stage-form {
+    flex: 2 1 23rem;
     min-width: 0;
 }
 
@@ -228,8 +229,49 @@
     gap: .5rem;
 }
 
-.diary-stage-details > label {
-    grid-template-rows: auto 1fr;
+.diary-timed-assets {
+    flex: 1 1 15rem;
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid rgb(255 255 255 / .12);
+    border-radius: .5rem;
+    background: rgb(2 6 23 / .32);
+}
+
+.diary-timed-assets h3 {
+    margin-bottom: .5rem;
+    color: #f1f5f9;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.diary-timed-assets ul {
+    display: grid;
+    gap: .5rem;
+    list-style: none;
+    padding: 0;
+}
+
+.diary-timed-asset {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: #e2e8f0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+label.diary-timed-asset {
+    cursor: pointer;
+}
+
+.diary-timed-asset input {
+    flex: none;
+}
+
+.diary-timed-asset small {
+    display: block;
+    color: #cbd5e1;
 }
 
 .diary-date-picker,
@@ -450,7 +492,7 @@
     align-items: stretch;
 }
 
-#hierarchy-viewer .hierarchyItem[draggable="true"] {
+#hierarchy-viewer :is(.hierarchyItem, [data-diary-find-id])[draggable="true"] {
     cursor: grab;
 }
 
