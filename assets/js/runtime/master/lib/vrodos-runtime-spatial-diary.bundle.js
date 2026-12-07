@@ -459,18 +459,36 @@
       buildDesktop() {
         var _a;
         this.style = element("style", `
-.vrodos-diary-ui { color: #f8fafc; font: 14px/1.45 system-ui, sans-serif; position: fixed; bottom: max(18px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 10005; width: min(520px,calc(100vw - 32px)); }
-.vrodos-diary-ui section { padding: 12px 16px; border: 1px solid #cbd5e17a; border-radius: 14px; background: #102124ec; box-shadow: 0 8px 24px #0008; }
-.vrodos-diary-ui :is(h2,h3,p) { margin: 0 0 6px; }
+.vrodos-diary-ui { color: #fff; font: 14px/1.4 system-ui, sans-serif; text-shadow: 0 1px 3px #000a; position: fixed; top: max(10px,env(safe-area-inset-top)); inset-inline: max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right)); margin-inline: auto; z-index: 10005; max-width: 520px; pointer-events: none; }
+.vrodos-diary-ui section { display: grid; gap: 6px; padding: 6px 10px; max-height: 48dvh; overflow: auto; border: 1px solid #ffffff47; border-radius: 12px; background: rgb(17 33 42 / .46); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 2px 8px #0003; pointer-events: auto; }
+.vrodos-diary-ui .diary-index { display: grid; justify-items: center; gap: 5px; background: none; border: 0; padding: 0; overflow: visible; max-height: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+.diary-index details { width: 100%; min-width: 0; }
+.diary-index :is(summary,.diary-index-list,[role=status]:not(:empty),button.diary-retry) { background: rgb(18 36 42 / .58); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid #ffffff53; border-radius: 10px; box-shadow: 0 2px 9px #0e1e2b30; pointer-events: auto; }
+.diary-index summary { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: auto; padding: 8px 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.diary-index summary::-webkit-details-marker { display: none; }
+.diary-index summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.diary-index details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.diary-index summary:focus-visible { outline: 2px solid #89eed0; outline-offset: -3px; }
+.diary-index summary span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.diary-index .diary-index-number, .diary-index time { flex: none; color: #d4f4e9; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.diary-index-list { display: grid; gap: 4px; box-sizing: border-box; width: fit-content; min-width: min(220px,100%); max-width: 100%; max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; margin: 5px auto 0; padding: 4px; }
+.vrodos-diary-ui .diary-index-dates { display: grid; gap: 2px; }
+.vrodos-diary-ui .diary-index-dates button { display: flex; align-items: baseline; gap: 12px; min-height: 32px; border: 0; background: transparent; padding: 6px 10px; text-align: start; }
+.vrodos-diary-ui .diary-index-dates button:is(:hover,[aria-current=step]) { background: #d5fff21b; }
+.diary-index-dates [aria-current=step]::after { content: '\u2713'; margin-inline-start: auto; color: #bce9d7; }
+.diary-index [role=status]:not(:empty) { padding: 4px 10px; }
+.vrodos-diary-ui :is(h2,h3,p) { margin: 0; }
+.vrodos-diary-ui :is(p,small,nav):empty { display: none; }
 .vrodos-diary-ui [data-lucide] { display: inline-block; vertical-align: -.2em; width: 1em; height: 1em; margin-inline-end: .45em; }
 .vrodos-diary-ui p { white-space: pre-wrap; max-height: 8rem; overflow: auto; }
+.vrodos-diary-ui :is(h2,h3,p,small,button) { overflow-wrap: anywhere; min-width: 0; }
 .vrodos-diary-ui nav { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.vrodos-diary-ui button { background: #23474a; color: #fff; border: 1px solid #9fc0b5; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.vrodos-diary-ui button { background: rgb(12 30 35 / .32); color: inherit; border: 1px solid #ffffff61; border-radius: 6px; padding: 4px 8px; min-height: 28px; cursor: pointer; }
+.vrodos-diary-ui button:enabled:hover { background: rgb(12 30 35 / .65); }
 .vrodos-diary-ui button:focus-visible { outline: 2px solid #89eed0; outline-offset: 2px; }
 .vrodos-diary-ui button:disabled { opacity: .45; cursor: default; }
 .vrodos-diary-ui [data-error=true] { color: #fecaca; }
-.vrodos-diary-ui input[type=range] { flex: 1; accent-color: #7fdabb; min-width: 70px; }
-.vrodos-diary-ui .vrodos-find-inspector { position: fixed; height: max-content; right: 0; bottom: 0; max-height: 65vh; overflow: auto; width: min(290px,calc(100vw - 32px)); }
+.vrodos-diary-ui .vrodos-find-inspector { max-width: 290px; margin-inline: auto; max-height: 65dvh; }
 .vrodos-diary-ui[hidden], .vrodos-diary-ui [hidden] { display: none; }
 `);
         document.head.append(this.style);
@@ -478,16 +496,17 @@
         this.desktop.className = "vrodos-diary-ui";
         this.desktop.setAttribute("aria-label", this.menuTitle);
         this.timeline = element("section");
-        const heading = element("h2");
-        this.title = element("span", this.menuTitle);
-        heading.append(diaryIcon(this.menuIcon), this.title);
         this.findList = element("nav");
         this.findList.setAttribute("aria-label", "Find diaries");
-        this.timeline.append(heading);
-        if (this.stages.length) this.buildDesktopTimeline();
-        this.timeline.append(this.findList);
+        if (this.stages.length) {
+          this.buildDesktopTimeline();
+        } else {
+          const heading = element("h2", this.menuTitle);
+          heading.prepend(diaryIcon(this.menuIcon));
+          this.timeline.append(heading, this.findList);
+          (_a = window.lucide) == null ? void 0 : _a.createIcons({ root: heading });
+        }
         this.desktop.append(this.timeline);
-        (_a = window.lucide) == null ? void 0 : _a.createIcons({ root: heading });
         for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchend", "wheel", "keydown", "keyup"]) {
           this.resources.listen(this.desktop, type, (event) => {
             if (event.key !== "Escape") event.stopPropagation();
@@ -495,23 +514,63 @@
         }
       }
       buildDesktopTimeline() {
+        this.timeline.className = "diary-index";
+        const index = element("details");
+        const summary = element("summary");
+        this.counter = element("span");
+        this.counter.className = "diary-index-number";
+        this.title = element("span", this.menuTitle);
+        summary.append(this.counter, this.title);
+        const dates = element("nav");
+        dates.className = "diary-index-dates";
+        dates.setAttribute("aria-label", "Excavation dates");
+        this.dateButtons = this.stages.map((stage, i) => {
+          const choice = button("", () => {
+            index.open = false;
+            summary.focus();
+            this.component.select(i);
+          });
+          if (stage.recorded_on) {
+            const time = element("time", stage.recorded_on);
+            time.dateTime = stage.recorded_on;
+            if (stage.recorded_on.length > 4) {
+              const day = stage.recorded_on.length === 10;
+              const iso = day ? stage.recorded_on : stage.recorded_on + "-01";
+              time.textContent = new Date(iso).toLocaleDateString(void 0, {
+                year: "numeric",
+                month: "short",
+                day: day ? "numeric" : void 0,
+                timeZone: "UTC"
+              });
+            }
+            choice.append(time);
+          }
+          choice.append(element("span", stage.title || `Entry ${i + 1}`));
+          dates.append(choice);
+          return choice;
+        });
         this.notes = element("p");
         this.source = element("small");
+        const list = element("div");
+        list.className = "diary-index-list";
+        list.append(dates, this.notes, this.source, this.findList);
+        index.append(summary, list);
         this.statusLine = element("p");
         this.statusLine.setAttribute("role", "status");
-        this.range = element("input");
-        this.range.type = "range";
-        this.range.min = "0";
-        this.range.max = String(this.stages.length - 1);
-        this.range.setAttribute("aria-label", "Excavation timeline");
-        this.range.addEventListener("input", () => this.component.select(this.range.valueAsNumber));
-        this.previous = button("Previous", () => this.component.select(this.selection() - 1));
-        this.next = button("Next", () => this.component.select(this.selection() + 1));
         this.retry = button("Retry", () => this.component.select(this.component.target));
+        this.retry.className = "diary-retry";
         this.retry.hidden = true;
-        const timelineButtons = element("nav");
-        timelineButtons.append(this.previous, this.range, this.next, this.retry);
-        this.timeline.append(this.notes, this.source, this.statusLine, timelineButtons);
+        this.timeline.append(index, this.statusLine, this.retry);
+        this.resources.listen(document, "pointerdown", (event) => {
+          if (index.open && !index.contains(event.target)) index.open = false;
+        });
+        this.resources.listen(index, "keydown", (event) => {
+          if (event.key === "Escape" && index.open) {
+            event.stopPropagation();
+            index.open = false;
+            summary.focus();
+          }
+        });
       }
       mountDesktop() {
         const fullscreen = document.fullscreenElement;
@@ -536,13 +595,15 @@
       update() {
         if (this.stages.length) {
           const current = this.stages[this.component.index];
-          this.title.textContent = current ? dateAndTitle(current) : this.menuTitle;
+          const i = this.component.index;
+          this.counter.textContent = `${current ? i + 1 : "\u2013"} / ${this.stages.length}`;
+          this.title.textContent = current ? current.title || current.recorded_on || `Entry ${i + 1}` : this.menuTitle;
+          this.dateButtons.forEach((choice, n) => {
+            if (n === i) choice.setAttribute("aria-current", "step");
+            else choice.removeAttribute("aria-current");
+          });
           this.notes.textContent = (current == null ? void 0 : current.notes) || "";
           this.source.textContent = [current == null ? void 0 : current.context_id, current == null ? void 0 : current.source_ref].filter(Boolean).join(" \xB7 ");
-          this.range.value = String(this.selection());
-          this.range.setAttribute("aria-valuetext", dateAndTitle(this.stages[this.selection()]));
-          this.previous.disabled = this.selection() === 0;
-          this.next.disabled = this.selection() >= this.stages.length - 1;
           this.retry.hidden = !this.failed || this.component.processing;
         }
         this.syncMarkers();
