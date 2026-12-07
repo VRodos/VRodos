@@ -875,14 +875,23 @@
                 control.append(element('span'), element('time'));
                 if (!busy) window.VRODOS.ui.bindDiaryPlacementDrop(control, entry.stage_id);
                 bindPointReordering(control, entry, index);
-                return { entry, control, pane };
+                const remove = button('', () => deletePoint(entry, index), 'diary-point-delete');
+                const icon = element('i');
+                icon.dataset.lucide = 'trash-2';
+                icon.setAttribute('aria-hidden', 'true');
+                remove.append(icon);
+                const tabItem = element('div');
+                tabItem.className = 'diary-point-tab';
+                tabItem.setAttribute('role', 'presentation');
+                tabItem.append(control, remove);
+                return { entry, control, pane, remove, tabItem };
             });
             section.append(...points.map(({ pane }) => pane));
-            pointTabs.append(...points.map(({ control }) => control));
+            pointTabs.append(...points.map(({ tabItem }) => tabItem));
             pointStrip.hidden = false;
 
             function refreshPointTabs(scroll = false) {
-                for (const [index, { entry, control, pane }] of points.entries()) {
+                for (const [index, { entry, control, pane, remove }] of points.entries()) {
                     const active = entry.stage_id === stageId;
                     const [title, date] = control.children;
                     title.textContent = `${index + 1}. ${entry.title || 'Untitled entry'}`;
@@ -891,6 +900,8 @@
                     date.hidden = !entry.recorded_on;
                     const name = [title.textContent, entry.recorded_on].filter(Boolean).join(' · ');
                     control.title = control.draggable ? `${name}\nDrag to reorder, or use Shift+Left or Shift+Right.` : name;
+                    remove.title = `Delete timeline point ${name}`;
+                    remove.setAttribute('aria-label', remove.title);
                     control.setAttribute('aria-label', name);
                     control.setAttribute('aria-selected', String(active));
                     control.tabIndex = active ? 0 : -1;
@@ -900,6 +911,29 @@
                         if (scroll && !workspace.hidden) control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }
                 }
+            }
+
+            function deletePoint(entry, index) {
+                if (diary.finds.some((find) => find.discovery_stage_id === entry.stage_id)) {
+                    show('Move the linked finds to another entry or make them standalone first.', true);
+                    return;
+                }
+                if (entry.stage_id === stageId) {
+                    stageId = (stages[index + 1] || stages[index - 1])?.stage_id || '';
+                }
+                diary.stages = diary.stages.filter((item) => item !== entry);
+                for (const track of diary.timedAssets) {
+                    track.changes = track.changes.filter((change) => change.stageId !== entry.stage_id);
+                }
+                if (!diary.stages.length) {
+                    diary.timedAssets = [];
+                    diary.safePoint = null;
+                    diary.safePointLocked = false;
+                    if (diary.finds.length) tab = 'finds';
+                }
+                releaseUnusedModels(entry.layers);
+                changed();
+                (pointTabs.querySelector('[aria-selected="true"]') || panel.querySelector('button:enabled'))?.focus();
             }
 
             function movePoint(from, to) {
@@ -954,7 +988,7 @@
                     event.preventDefault();
                     event.stopPropagation();
                     const to = index + (event.key === 'ArrowLeft' ? -1 : 1);
-                    if (movePoint(index, to)) pointTabs.children[to].focus();
+                    if (movePoint(index, to)) pointTabs.querySelectorAll('[role="tab"]')[to].focus();
                 });
             }
 
@@ -980,26 +1014,6 @@
                     refreshPointTabs();
                     syncHierarchy();
                 }, picker, { vrodos_diary_point: entry.stage_id });
-                const remove = button('Delete timeline point', () => {
-                    if (diary.finds.some((find) => find.discovery_stage_id === entry.stage_id)) {
-                        show('Move the linked finds to another entry or make them standalone first.', true);
-                        return;
-                    }
-                    stageId = (stages[stages.indexOf(entry) + 1] || stages[stages.indexOf(entry) - 1])?.stage_id || '';
-                    diary.stages = diary.stages.filter((item) => item !== entry);
-                    for (const track of diary.timedAssets) {
-                        track.changes = track.changes.filter((change) => change.stageId !== entry.stage_id);
-                    }
-                    if (!diary.stages.length) {
-                        diary.timedAssets = [];
-                        diary.safePoint = null;
-                        diary.safePointLocked = false;
-                        if (diary.finds.length) tab = 'finds';
-                    }
-                    releaseUnusedModels(entry.layers);
-                    changed();
-                }, dangerButton);
-                form.append(row(remove));
                 fields.append(form, renderTimedAssets(entry, stages));
             }
             renderFields(stage);
@@ -1427,7 +1441,7 @@
         workspace.addEventListener('keydown', (event) => event.stopPropagation());
         pointTabs.addEventListener('keydown', (event) => {
             if (busy) return;
-            const controls = [...pointTabs.children];
+            const controls = [...pointTabs.querySelectorAll('[role="tab"]')];
             const index = controls.indexOf(event.target);
             if (index < 0) return;
             let next;

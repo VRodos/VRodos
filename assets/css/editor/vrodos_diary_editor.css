@@ -33,7 +33,9 @@
     position: absolute;
     z-index: 1051;
     inset: auto min(21vw, 20rem) .75rem;
-    max-height: min(53%, calc(100% - 12rem));
+    max-width: 42rem;
+    margin-inline: auto;
+    height: min(66%, calc(100% - 12rem));
     color-scheme: dark;
 }
 
@@ -87,7 +89,36 @@
     padding: 1rem;
 }
 
-#vrodos-diary-point-tabs > button,
+.diary-point-tab {
+    position: relative;
+    flex: none;
+    max-width: min(18rem, 90%);
+}
+
+#vrodos-diary-point-tabs .diary-point-delete {
+    position: absolute;
+    inset: 3px 3px 3px auto;
+    min-height: 0;
+    height: auto;
+    width: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: .25rem;
+    background: transparent;
+    color: #cbd5e1;
+}
+
+#vrodos-diary-point-tabs .diary-point-delete:enabled:is(:hover, :focus-visible) {
+    background: #48232c;
+    color: #fda4af;
+}
+
+.diary-point-delete svg {
+    width: .875rem;
+    height: .875rem;
+}
+
+#vrodos-diary-point-tabs [role="tab"],
 #vrodos-diary-add-point {
     position: relative;
     flex: 0 0 auto;
@@ -100,32 +131,37 @@
     color: #cbd5e1;
 }
 
+#vrodos-diary-point-tabs [role="tab"] {
+    max-width: 100%;
+    padding-right: 2.25rem;
+}
+
 #vrodos-diary-add-point {
     justify-content: center;
 }
 
-#vrodos-diary-point-tabs > button:not([aria-selected="true"]):enabled:hover,
+#vrodos-diary-point-tabs [role="tab"]:not([aria-selected="true"]):enabled:hover,
 #vrodos-diary-add-point:enabled:hover {
     background: #334155;
     color: #f8fafc;
 }
 
-#vrodos-diary-point-tabs > button[aria-selected="true"] {
+#vrodos-diary-point-tabs [role="tab"][aria-selected="true"] {
     border-bottom-color: var(--diary-tab-surface);
     background: var(--diary-tab-surface);
     box-shadow: inset 0 2px #34d399;
     color: #f8fafc;
 }
 
-#vrodos-diary-point-tabs > button[draggable="true"] {
+#vrodos-diary-point-tabs [role="tab"][draggable="true"] {
     cursor: grab;
 }
 
-#vrodos-diary-point-tabs > button[data-dragging] {
+#vrodos-diary-point-tabs [role="tab"][data-dragging] {
     opacity: .6;
 }
 
-#vrodos-diary-point-tabs > button[data-drop-side]::after {
+#vrodos-diary-point-tabs [role="tab"][data-drop-side]::after {
     content: '';
     position: absolute;
     inset-block: 0;
@@ -133,15 +169,15 @@
     background: #34d399;
 }
 
-#vrodos-diary-point-tabs > button[data-drop-side="before"]::after {
+#vrodos-diary-point-tabs [role="tab"][data-drop-side="before"]::after {
     left: 0;
 }
 
-#vrodos-diary-point-tabs > button[data-drop-side="after"]::after {
+#vrodos-diary-point-tabs [role="tab"][data-drop-side="after"]::after {
     right: 0;
 }
 
-#vrodos-diary-point-tabs > button > span {
+#vrodos-diary-point-tabs [role="tab"] > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -153,7 +189,7 @@
     opacity: .8;
 }
 
-#vrodos-diary-workspace #vrodos-diary-point-tabs > button:focus-visible {
+#vrodos-diary-workspace #vrodos-diary-point-tabs button:focus-visible {
     outline-offset: -2px;
 }
 
@@ -219,7 +255,7 @@
 }
 
 .diary-stage-form {
-    flex: 2 1 23rem;
+    flex: 2 1 20rem;
     min-width: 0;
 }
 
@@ -230,7 +266,7 @@
 }
 
 .diary-timed-assets {
-    flex: 1 1 15rem;
+    flex: 1 1 14rem;
     min-width: 0;
     padding: .75rem;
     border: 1px solid rgb(255 255 255 / .12);
@@ -368,7 +404,7 @@ label.diary-timed-asset {
     #vrodos-diary-workspace { inset-inline: .75rem; }
 
     #vr_editor_main_div:has(#vrodos-diary-workspace:not([hidden])) #hierarchy-viewer {
-        max-height: max(7rem, calc(47dvh - 7rem)) !important;
+        max-height: max(7rem, calc(34dvh - 7rem)) !important;
     }
 }
 
@@ -497,7 +533,7 @@ label.diary-timed-asset {
 }
 
 #hierarchy-viewer [data-diary-placement-over],
-#vrodos-diary-point-tabs > [data-diary-placement-over] {
+#vrodos-diary-point-tabs [data-diary-placement-over] {
     outline: 2px solid var(--color-primary, #60a5fa);
     outline-offset: -2px;
 }
