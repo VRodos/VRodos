@@ -25,11 +25,12 @@ class VRodos_Admin_Dashboard_Page {
 		$scenes_count   = wp_count_posts( 'vrodos_scene' )->publish;
 		$assets_count   = wp_count_posts( 'vrodos_asset3d' )->publish;
 
-		if ( is_admin() ) {
+		$version = getenv( 'VRODOS_BUILD_VERSION' );
+		if ( false === $version || '' === $version ) {
 			if ( ! function_exists( 'get_plugin_data' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			}
-			$plugin_data = get_plugin_data( VRODOS_PLUGIN_FILE );
+			$version = get_plugin_data( VRODOS_PLUGIN_FILE, false, false )['Version'];
 		}
 
 		$logo_relative_path = 'ui/vrodos-logo.png';
@@ -54,7 +55,7 @@ class VRodos_Admin_Dashboard_Page {
 			<div class="tw-max-w-7xl tw-mx-auto">
 				<!-- Header Section -->
 				<div class="tw-flex tw-justify-between tw-items-center tw-mb-8">
-					<h1 class="vrodos-display-title tw-text-3xl tw-font-bold tw-text-slate-800">VRodos Dashboard <span class="vrodos-display-title__meta tw-text-sm tw-font-normal tw-opacity-60">(v<?php echo $plugin_data['Version']; ?>)</span></h1>
+					<h1 class="vrodos-display-title tw-text-3xl tw-font-bold tw-text-slate-800">VRodos Dashboard <span class="vrodos-display-title__meta tw-text-sm tw-font-normal tw-opacity-60">(v<?php echo esc_html( $version ); ?>)</span></h1>
 				</div>
 
 				<!-- Hero Section -->
