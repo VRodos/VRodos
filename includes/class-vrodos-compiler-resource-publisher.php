@@ -342,7 +342,8 @@ final class VRodos_Compiler_Resource_Publisher {
 					continue;
 				}
 				if ( is_string( $meta ) && '' !== $meta && $meta === VRodos_Core_Manager::get_builtin_audio_marker_url() ) {
-					$object->{$property} = $this->publish_file( VRodos_Path_Manager::asset_path( 'models/runtime/speaker.glb' ), 'asset-' . $asset_id . '-audio-marker', 0, 'glb' );
+					$marker = 'headset' === $this->runtime_profile ? 'speaker-headset.glb' : 'speaker.glb';
+					$object->{$property} = $this->publish_file( VRodos_Path_Manager::asset_path( 'models/runtime/' . $marker ), 'asset-' . $asset_id . '-audio-marker', 0, 'glb' );
 					continue;
 				}
 				if ( $this->desktop_profiles_enabled && absint( $meta ) > 0 ) {

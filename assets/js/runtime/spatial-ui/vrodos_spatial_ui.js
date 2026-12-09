@@ -371,16 +371,14 @@ import { MSDF } from "@zappar/msdf-generator";
         return promise;
     }
 
-    function spatialFontFamilies() {
+    // UIKit keys its GPU font atlas cache by loader identity, including across panel rebuilds.
+    function makeFontFamilies(family, loadInfo) {
+        const normal = () => loadInfo("normal");
+        const bold = () => loadInfo("bold");
         return {
-            [SPATIAL_UI_FONT_FAMILY]: {
-                normal: () => spatialFontInfo("normal"),
-                medium: () => spatialFontInfo("normal"),
-                "500": () => spatialFontInfo("normal"),
-                "semi-bold": () => spatialFontInfo("bold"),
-                "600": () => spatialFontInfo("bold"),
-                bold: () => spatialFontInfo("bold"),
-                "700": () => spatialFontInfo("bold")
+            [family]: {
+                normal, medium: normal, "500": normal,
+                "semi-bold": bold, "600": bold, bold, "700": bold
             }
         };
     }
@@ -392,31 +390,20 @@ import { MSDF } from "@zappar/msdf-generator";
         return InterFontFamily.medium || InterFontFamily.light || InterFontFamily.bold;
     }
 
-    function immediateSpatialFontFamilies() {
-        return {
-            [SPATIAL_UI_IMMEDIATE_FONT_FAMILY]: {
-                normal: () => immediateSpatialFontInfo("normal"),
-                medium: () => immediateSpatialFontInfo("normal"),
-                "500": () => immediateSpatialFontInfo("normal"),
-                "semi-bold": () => immediateSpatialFontInfo("bold"),
-                "600": () => immediateSpatialFontInfo("bold"),
-                bold: () => immediateSpatialFontInfo("bold"),
-                "700": () => immediateSpatialFontInfo("bold")
-            }
-        };
-    }
+    const spatialFontFamilies = makeFontFamilies(SPATIAL_UI_FONT_FAMILY, spatialFontInfo);
+    const immediateSpatialFontFamilies = makeFontFamilies(SPATIAL_UI_IMMEDIATE_FONT_FAMILY, immediateSpatialFontInfo);
 
     function fontProps(options) {
         const opts = options || {};
         if (opts.useImmediateFont === true) {
             return {
                 fontFamily: opts.fontFamily || SPATIAL_UI_IMMEDIATE_FONT_FAMILY,
-                fontFamilies: opts.fontFamilies || immediateSpatialFontFamilies()
+                fontFamilies: opts.fontFamilies || immediateSpatialFontFamilies
             };
         }
         return {
             fontFamily: opts.fontFamily || SPATIAL_UI_FONT_FAMILY,
-            fontFamilies: opts.fontFamilies || spatialFontFamilies()
+            fontFamilies: opts.fontFamilies || spatialFontFamilies
         };
     }
 

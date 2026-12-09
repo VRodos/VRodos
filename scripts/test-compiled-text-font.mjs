@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import sharp from 'sharp';
 
 const fontDir = new URL('../assets/vendor/fonts/noto-sans/', import.meta.url);
@@ -19,6 +20,32 @@ const required = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
     'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω' +
     'άέήίόύώΆΈΉΊΌΎΏϊϋΐΰς' + '.,;:!?()[]«»“”‘’–—…€';
 const spatialUiSource = readFileSync(new URL('../assets/js/runtime/spatial-ui/vrodos_spatial_ui.js', import.meta.url), 'utf8');
+// Exercise the runtime's font selection without starting a browser or its font worker.
+const fontSelection = spatialUiSource.slice(spatialUiSource.indexOf('    async function spatialFontInfo('),
+    spatialUiSource.indexOf('    function spatialFontsReady('));
+const fontProps = runInNewContext(fontSelection + '\nfontProps', {
+    SPATIAL_UI_FONT_FAMILY: 'noto', SPATIAL_UI_IMMEDIATE_FONT_FAMILY: 'inter'
+});
+const allLoaders = new Set();
+for (const useImmediateFont of [false, true]) {
+    const loaders = new Set();
+    for (let panel = 0; panel < 20; panel++) {
+        const { fontFamilies, fontFamily } = fontProps({ useImmediateFont });
+        const weights = fontFamilies[fontFamily];
+        assert.equal(weights.medium, weights.normal);
+        assert.equal(weights['500'], weights.normal);
+        assert.equal(weights['semi-bold'], weights.bold);
+        assert.equal(weights['600'], weights.bold);
+        assert.equal(weights['700'], weights.bold);
+        for (const loader of Object.values(weights)) {
+            assert.equal(typeof loader, 'function');
+            loaders.add(loader);
+            allLoaders.add(loader);
+        }
+    }
+    assert.equal(loaders.size, 2, 'reopening panels must reuse the regular and bold font cache keys');
+}
+assert.equal(allLoaders.size, 4, 'generated and immediate fonts have separate cache keys');
 const spatialCharset = new Set(JSON.parse(spatialUiSource.match(/const SPATIAL_UI_FONT_CHARSET_SEED = (".*");/)[1]));
 for (const character of new Set(required)) {
     assert.ok(spatialCharset.has(character), `spatial UI atlas is missing glyph ${character}`);
