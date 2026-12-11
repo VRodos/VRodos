@@ -138,7 +138,7 @@ export async function runPreflight() {
         ktxError = caught instanceof Error ? caught.message : String(caught);
     }
 
-    const requiredNode = String(packageJson.engines?.node || '>=22.13.0').replace(/^[^0-9]*/, '');
+    const requiredNode = packageJson.engines.node.replace(/^[^0-9]*/, '');
     return evaluateRuntime({
         node: {
             version: process.versions.node,

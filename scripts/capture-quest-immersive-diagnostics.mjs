@@ -240,26 +240,13 @@ function selectTarget(targets, targetUrl) {
         null;
 }
 
-async function loadWebSocketClass() {
-    if (typeof WebSocket !== 'undefined') {
-        return WebSocket;
-    }
-
-    try {
-        const wsModule = await import('ws');
-        return wsModule.WebSocket || wsModule.default;
-    } catch (error) {
-        throw new Error('No WebSocket implementation found. Use Node.js 22+ or install the "ws" package.');
-    }
-}
-
 class CDPClient {
-    constructor(webSocketUrl, WebSocketClass, commandTimeoutMs) {
+    constructor(webSocketUrl, commandTimeoutMs) {
         this.nextId = 1;
         this.pending = new Map();
         this.handlers = new Map();
         this.commandTimeoutMs = commandTimeoutMs;
-        this.socket = new WebSocketClass(webSocketUrl);
+        this.socket = new WebSocket(webSocketUrl);
     }
 
     connect(timeoutMs) {
@@ -436,8 +423,7 @@ async function main() {
         })), null, 2)}`);
     }
 
-    const WebSocketClass = await loadWebSocketClass();
-    const cdp = new CDPClient(target.webSocketDebuggerUrl, WebSocketClass, options.timeoutMs);
+    const cdp = new CDPClient(target.webSocketDebuggerUrl, options.timeoutMs);
     const samples = [];
     const startedAt = Date.now();
 

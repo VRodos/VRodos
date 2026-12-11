@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { evaluateRuntime, parseKtxVersion, versionAtLeast } from './check-optimizer-runtime.mjs';
 
 const ready = {
-    node: { version: '22.13.0', minimum: '22.13.0', executable: 'node' },
+    node: { version: '26.0.0', minimum: '26.0.0', executable: 'node' },
     dependencies: [
         { name: '@gltf-transform/cli', expected: '4.5.0', actual: '4.5.0', error: '' },
         { name: 'sharp', expected: '0.35.4', actual: '0.35.4', error: '' }
@@ -12,15 +12,15 @@ const ready = {
     optimizer: { script: 'optimizer.mjs', error: '' }
 };
 
-assert.equal(versionAtLeast('22.13.0', '22.13.0'), true);
-assert.equal(versionAtLeast('23.0.0', '22.13.0'), true);
-assert.equal(versionAtLeast('22.12.9', '22.13.0'), false);
+assert.equal(versionAtLeast('26.0.0', '26.0.0'), true);
+assert.equal(versionAtLeast('26.15.0', '26.0.0'), true);
+assert.equal(versionAtLeast('24.13.0', '26.0.0'), false);
 assert.equal(parseKtxVersion('toktx v4.4.2'), '4.4.2');
 assert.equal(evaluateRuntime(ready).ok, true);
 
-const oldNode = evaluateRuntime({ ...ready, node: { ...ready.node, version: '20.18.0' } });
+const oldNode = evaluateRuntime({ ...ready, node: { ...ready.node, version: '24.13.0' } });
 assert.equal(oldNode.ok, false);
-assert.match(oldNode.errors.join('\n'), /Node\.js 22\.13\.0 or newer/);
+assert.match(oldNode.errors.join('\n'), /Node\.js 26\.0\.0 or newer/);
 
 const missingModule = evaluateRuntime({
     ...ready,

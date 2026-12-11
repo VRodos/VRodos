@@ -58,7 +58,7 @@
     "three-mesh-bvh": "0.10.0"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=26.0.0"
   },
   "dependencies": {
     "@pmndrs/msdfonts": "1.0.78",

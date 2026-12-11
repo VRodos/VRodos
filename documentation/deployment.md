@@ -11,7 +11,7 @@ Install VRodos on a host that provides:
 - WordPress 6.8 or newer and PHP 8.3 or newer.
 - PHP DOM, mbstring, and ZIP extensions.
 - PHP `exec` for derivative generation and `proc_open` when optional Blender conversion is enabled.
-- Node.js 22.13.0 or newer, available to the WordPress PHP process and scheduler user.
+- Node.js 26.0.0 or newer, available to the WordPress PHP process and scheduler user. Use the latest Node.js 26 LTS patch for production.
 - The exact packages in `package-lock.json`, installed in the VRodos plugin directory with `npm ci --include=dev`. The optimizer packages are intentionally locked as development dependencies even though the installed plugin uses them at runtime.
 - KTX-Software 4.3 or newer, with `toktx` available on the same `PATH` used by WordPress.
 - Enough PHP memory and request-body allowance for the intended assets. The reference deployment uses a 512 MB upload limit, a 512 MB normal memory limit, and a 768 MB administrative memory limit.
