@@ -1263,6 +1263,7 @@
 .vrodos-kanavos[hidden], .vrodos-kanavos [hidden], .vrodos-kanavos-map[hidden] { display:none; }
 .vrodos-kanavos button { color:inherit; font:inherit; cursor:pointer; }
 .vrodos-kanavos button:focus-visible { outline:2px solid #5eead4; outline-offset:2px; }
+.vrodos-kanavos__overview:disabled { cursor:wait; }
 .vrodos-kanavos__toggle[aria-expanded=true], .vrodos-kanavos__overview[aria-pressed=true] { border-color:#5eead4; }
 .vrodos-kanavos__dialog { position:absolute; right:0; bottom:calc(100% + 8px); box-sizing:border-box; width:min(288px,calc(100vw - 48px)); padding:12px; border:1px solid #ffffff47; border-radius:14px; background:rgb(15 31 39 / 62%); backdrop-filter:blur(8px); box-shadow:0 10px 24px #0003; }
 .vrodos-kanavos-map { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:9999; }
@@ -1323,8 +1324,10 @@ canvas.vrodos-kanavos-overview { pointer-events:none; }
             this.syncPreview();
           });
           resources.listen(button, "click", () => {
-            this.closeOverview();
-            if (grid.teleport(area.points)) this.setOpen(false, true);
+            var _a2;
+            if ((_a2 = this.overview) == null ? void 0 : _a2.landing) return;
+            const started = this.overview ? this.startOverviewLanding(area.points) : grid.teleport(area.points);
+            if (started) this.setOpen(false, true);
             else this.status.textContent = "No safe landing found in this area.";
           });
         });
@@ -1349,7 +1352,8 @@ canvas.vrodos-kanavos-overview { pointer-events:none; }
             this.setOpen(false, true);
           } else if (this.overview) {
             event.preventDefault();
-            this.animateOverview(0);
+            if (this.overview.landing) this.closeOverview();
+            else this.animateOverview(0);
             this.overviewToggle.focus();
           }
         });
@@ -1456,14 +1460,18 @@ canvas.vrodos-kanavos-overview { pointer-events:none; }
       }
       fitOverview() {
         if (!this.overview) return;
-        const { camera, previousCamera, bounds, group, topPosition } = this.overview;
+        const { camera, previousCamera, bounds, group, topPosition, landing } = this.overview;
         const rect = this.grid.component.el.canvas.getBoundingClientRect();
+        const aspect = Math.max(1, rect.width) / Math.max(1, rect.height);
+        camera.aspect = aspect;
+        if (landing) {
+          camera.updateProjectionMatrix();
+          return;
+        }
         const center = bounds.getCenter(new THREE.Vector3());
         const size = bounds.getSize(new THREE.Vector3());
-        const aspect = Math.max(1, rect.width) / Math.max(1, rect.height);
         const radius = Math.max(size.x / aspect, size.z, 1) * 0.59;
         const distance = radius / Math.tan(THREE.MathUtils.degToRad(overviewFov / 2));
-        camera.aspect = aspect;
         camera.far = Math.max(previousCamera.far, size.y + distance + 1);
         topPosition.set(center.x, group.position.y + distance, center.z);
         this.overview.rect = rect;
@@ -1535,17 +1543,69 @@ canvas.vrodos-kanavos-overview { pointer-events:none; }
           label.style.top = `${rect.top + (1 - point.y) * rect.height / 2}px`;
         }
       }
+      startOverviewLanding(points) {
+        var _a;
+        const state = this.overview;
+        const { movement, reducedMotion } = this.grid.component;
+        const overlay = window.VRODOSRuntimeOverlay;
+        overlay.lockSceneInteraction(false);
+        if (!this.grid.teleport(points)) {
+          overlay.lockSceneInteraction(true);
+          return false;
+        }
+        const travel = state.landing = movement.teleportTravel;
+        (_a = state.cancelFrame) == null ? void 0 : _a.call(state);
+        if (reducedMotion.matches) {
+          movement.tickTeleport(travel.duration);
+          this.closeOverview();
+          return true;
+        }
+        const { camera, previousCamera, group, labels, resources } = state;
+        const startPosition = camera.position.clone();
+        const startRotation = camera.quaternion.clone();
+        const startFov = camera.fov;
+        const startZoom = camera.zoom;
+        const offset = previousCamera.getWorldPosition(new THREE.Vector3()).sub(travel.start);
+        const endRotation = previousCamera.getWorldQuaternion(new THREE.Quaternion());
+        const endPosition = new THREE.Vector3();
+        travel.duration = Math.max(travel.duration, 1250);
+        group.visible = false;
+        labels.hidden = true;
+        this.overviewToggle.disabled = true;
+        this.overviewToggle.setAttribute("aria-pressed", "false");
+        const advance = () => {
+          if (movement.teleportTravel !== travel) {
+            this.closeOverview();
+            return;
+          }
+          const progress = THREE.MathUtils.smoothstep(travel.elapsed, 0, travel.duration);
+          const descent = progress * progress;
+          endPosition.copy(travel.end).add(offset);
+          camera.position.lerpVectors(startPosition, endPosition, progress);
+          camera.position.y = THREE.MathUtils.lerp(startPosition.y, endPosition.y, descent);
+          camera.quaternion.slerpQuaternions(startRotation, endRotation, descent);
+          camera.fov = THREE.MathUtils.lerp(startFov, previousCamera.fov, progress);
+          camera.zoom = THREE.MathUtils.lerp(startZoom, previousCamera.zoom, progress);
+          camera.updateProjectionMatrix();
+          camera.updateMatrixWorld(true);
+          resources.frame(advance);
+        };
+        resources.frame(advance);
+        return true;
+      }
       closeOverview() {
         if (!this.overview) return;
-        const { camera, previousCamera, group, labels, resources } = this.overview;
-        const scene = this.grid.component.el;
+        const { camera, previousCamera, group, labels, resources, landing } = this.overview;
+        const { el: scene, movement } = this.grid.component;
+        if (landing && movement.teleportTravel === landing) movement.cancelTeleport();
         if (scene.camera === camera) scene.camera = previousCamera;
         group.removeFromParent();
         labels.remove();
         resources.disposeAll();
         this.overview = null;
         scene.canvas.classList.remove("vrodos-kanavos-overview");
-        window.VRODOSRuntimeOverlay.lockSceneInteraction(false);
+        if (!landing) window.VRODOSRuntimeOverlay.lockSceneInteraction(false);
+        this.overviewToggle.disabled = false;
         this.overviewToggle.setAttribute("aria-pressed", "false");
         this.syncPreview();
       }
