@@ -19,12 +19,25 @@ const context = {
 };
 vm.createContext(context);
 for (const file of ['vrodos_runtime_resources.js', 'vrodos_teleport.js', 'components/vrodos_navigation.component.js',
-    'components/vrodos_teleport_point.component.js', '../diary/vrodos_diary_stage.js']) {
+    'components/vrodos_teleport_point.component.js', '../diary/vrodos_diary_stage.js', '../diary/vrodos_diary_grid.js']) {
     vm.runInContext(readFileSync(resolve(root, 'assets/js/runtime/master', file), 'utf8'), context, { filename: file });
 }
 const Teleport = context.window.VRODOSTeleport;
 const point = (x, y, z) => new THREE.Vector3(x, y, z);
 const near = (actual, expected, message) => assert(actual.distanceTo(expected) < 1e-6, message);
+
+const footprint = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];
+const polygonPillar = Teleport.createHoverPillar(footprint);
+const walls = polygonPillar.geometry.getAttribute('position');
+const bases = new Set();
+for (let i = 0; i < walls.count; i++) {
+    if (walls.getY(i) === 0) bases.add(`${walls.getX(i)},${walls.getZ(i)}`);
+}
+assert.deepEqual(bases, new Set(footprint.map(vertex => vertex.join(','))), 'The pillar must retain every concave footprint corner');
+assert.equal(walls.count, footprint.length * 6, 'The pillar has only the walls of the authored polygon');
+assert.equal(polygonPillar.raycast(), null, 'The preview must leave scene picking alone');
+polygonPillar.geometry.dispose();
+polygonPillar.material.dispose();
 
 for (const end of [point(10, 1.6, 0), point(10, 9, 0), point(10, -6, 0)]) {
     const start = point(0, 1.6, 0);
@@ -102,6 +115,18 @@ function fixture({ standard = false, mode = 'walk', collisions = false, disabled
         return physical;
     }
     return { nav, rig, cameraGroup, scene, settings, camera, world, player, controllers, addMesh, enterVr };
+}
+
+for (const immersive of [false, true]) {
+    const { nav, addMesh, enterVr } = fixture({ mode: 'walkable', collisions: true, standard: true });
+    addMesh(new THREE.BoxGeometry(4, 0.2, 4), point(10, 3.9, 0), true);
+    if (immersive) enterVr();
+    const grid = new context.window.VRODOSGridDestinations({ movement: nav, dataSet: { gridDestinations: [] } });
+    assert.equal(grid.teleport([[8.1, 0]]), false, 'A grid destination with insufficient footprint support is rejected');
+    assert.equal(grid.teleport([[100, 100], [10, 0]]), true, 'Grid teleport retries points and reaches ground above the viewer');
+    near(nav.teleportTravel.landing.floor, point(10, 4, 0), 'Grid teleport uses the active ground elevation in authored coordinates');
+    nav.cancelTeleport();
+    assert.equal(grid.teleport([[100, 100]]), false, 'Grid areas without walkable ground cannot start a teleport');
 }
 
 const excavation = fixture({ mode: 'walkable', collisions: true });

@@ -75,6 +75,13 @@ function fixture({ variants, hasLoaded = true } = {}) {
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const actions = items => Array.from(items, item => item.action);
 
+const gridOnly = fixture();
+gridOnly.window.VRODOS_RUNTIME_CONTEXT = { spatialDiary: { stages: [], finds: [], gridDestinations: [{ name: 'A1' }] } };
+assert(!actions(gridOnly.component.getItems(true)).includes('Diary'), 'Grid-only scenes have no diary shortcut');
+gridOnly.window.VRODOS_RUNTIME_CONTEXT.spatialDiary.stages.push({ title: 'Excavation' });
+assert(actions(gridOnly.component.getItems(true)).includes('Diary'), 'Excavation entries retain the diary shortcut');
+gridOnly.component.remove();
+
 const corners = fixture();
 let teleportAvailable = true;
 const destinations = { points: new Set([{}]), canActivate: () => teleportAvailable };

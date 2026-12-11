@@ -37,6 +37,7 @@
             this.resources = component.resources;
             this.stages = component.dataSet.stages;
             this.finds = component.dataSet.finds;
+            this.initializing = this.stages.length > 0;
             this.menuTitle = this.stages.length ? 'Excavation diary' : 'Find diaries';
             this.menuIcon = this.stages.length ? 'shovel' : 'amphora';
             this.markers = new Map();
@@ -44,7 +45,7 @@
             this.buildDesktop();
             const left = this.scene.querySelector('#oculusLeft');
             if (left) this.resources.listen(left, 'thumbstickdown', (event) => {
-                if (!this.inVr()) return;
+                if (!this.inVr() || this.initializing) return;
                 event.stopPropagation();
                 if (this.find || this.panel) this.closePanel();
                 else if (!window.VRODOSSpatialUI?.getActivePanel()) this.openDiaryMenu();
@@ -204,8 +205,8 @@
 
         presentationChanged() {
             this.closePanel();
+            this.desktop.hidden = this.initializing || this.inVr();
             this.mountDesktop();
-            this.desktop.hidden = this.inVr();
         }
 
         selection() {
@@ -219,6 +220,11 @@
         }
 
         update() {
+            if (this.initializing) {
+                if (this.component.processing || (this.component.index < 0 && !this.failed)) return;
+                this.initializing = false;
+                this.presentationChanged();
+            }
             if (this.stages.length) {
                 const current = this.stages[this.component.index];
                 const i = this.component.index;

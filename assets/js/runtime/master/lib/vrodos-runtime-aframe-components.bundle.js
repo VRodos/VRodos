@@ -9413,9 +9413,46 @@
       group.add(shadow);
       return group;
     },
-    createHoverPillar: function() {
-      const geometry = new THREE.CylinderGeometry(1.4, 0.72, 60, 48, 1, true);
-      geometry.translate(0, 30, 0);
+    createHoverPillar: function(vertices) {
+      const height = 60;
+      let geometry;
+      if (vertices) {
+        const positions = [];
+        const uvs = [];
+        let [ax, az] = vertices.at(-1);
+        for (const [bx, bz] of vertices) {
+          positions.push(
+            ax,
+            0,
+            az,
+            bx,
+            0,
+            bz,
+            bx,
+            height,
+            bz,
+            ax,
+            0,
+            az,
+            bx,
+            height,
+            bz,
+            ax,
+            height,
+            az
+          );
+          uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+          ax = bx;
+          az = bz;
+        }
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.computeVertexNormals();
+      } else {
+        geometry = new THREE.CylinderGeometry(1.4, 0.72, height, 48, 1, true);
+        geometry.translate(0, height / 2, 0);
+      }
       const material = new THREE.ShaderMaterial({
         uniforms: { color: { value: new THREE.Color("#5eead4") } },
         vertexShader: `

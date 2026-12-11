@@ -96,16 +96,21 @@
             if (this.ready || this.removed) return;
             this.dataSet = window.VRODOS_RUNTIME_CONTEXT?.spatialDiary;
             this.world = this.el.querySelector('#vrodos-authored-world');
-            if (!this.dataSet || (!this.dataSet.stages.length && !this.dataSet.finds.length) || !this.world) return;
+            if (!this.dataSet || !this.world) return;
+            const { stages, finds, gridDestinations } = this.dataSet;
             this.templates = new Map([...document.querySelectorAll('template[data-vrodos-diary-model]')]
                 .map((template) => [template.dataset.vrodosDiaryModel, template]));
             this.movement = this.el.querySelector('[custom-movement]')?.components['custom-movement'];
             this.safePoint = this.dataSet.safePoint ? new THREE.Vector3(...this.dataSet.safePoint) : null;
             this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-            this.view = new window.VRODOSDiaryView(this);
+            if (stages.length || finds.length) this.view = new window.VRODOSDiaryView(this);
+            if (gridDestinations.length) this.grid = new window.VRODOSGridDestinations(this);
             this.ready = true;
-            if (this.dataSet.stages.length) this.select(0);
-            else this.view.update();
+            if (stages.length) this.select(0);
+            else {
+                this.view?.update();
+                this.grid?.mount();
+            }
         },
 
         url(source) {
@@ -204,6 +209,7 @@
         select(index) {
             if (this.removed || !Number.isInteger(index) || !this.dataSet.stages[index]) return;
             if (index === this.target && (this.processing || index === this.index)) return;
+            this.grid?.desktop?.closeOverview();
             this.target = index;
             this.generation++;
             this.cancelRelocation?.();
@@ -240,7 +246,10 @@
                 if (!this.removed) {
                     this.view.update();
                     if (generation !== this.generation) this.loadSelection();
-                    else if (this.index === index) this.prefetchNext();
+                    else if (this.index === index) {
+                        this.grid?.mount();
+                        this.prefetchNext();
+                    }
                 }
             }
         },
@@ -392,12 +401,17 @@
             }, 500);
         },
 
+        tick() {
+            this.grid?.updateHover();
+        },
+
         remove() {
             this.removed = true;
             this.prefetch?.abort();
             this.cancelRelocation?.();
             this.cancelSweep?.();
             this.view?.remove();
+            this.grid?.remove();
             for (const record of this.loading) this.discard(record);
             for (const record of this.active.values()) this.discard(record);
             this.active.clear();

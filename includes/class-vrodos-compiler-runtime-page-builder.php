@@ -103,7 +103,12 @@ class VRodos_Compiler_Runtime_Page_Builder {
 		if ( ! empty( $scene_json->spatial_diary ) ) {
 			$diary = $scene_json->spatial_diary;
 			$this->entity_renderer->render_diary_templates( $dom, $ascene, $a_asset, $diary->models, $diary->timedPlacementIds, $render_options );
-			$context['spatialDiary'] = [ 'stages' => $diary->stages, 'finds' => $diary->finds, 'safePoint' => $diary->safePoint ];
+			$context['spatialDiary'] = [
+				'stages'           => $diary->stages,
+				'finds'            => $diary->finds,
+				'safePoint'        => $diary->safePoint,
+				'gridDestinations' => $diary->gridDestinations,
+			];
 			$ascene->setAttribute( 'vrodos-spatial-diary', '' );
 		}
 		$this->append_runtime_context_script( $dom, $context );

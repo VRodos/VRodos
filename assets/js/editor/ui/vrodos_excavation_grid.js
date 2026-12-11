@@ -1,8 +1,9 @@
 'use strict';
 
-window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, commit, open, newId }) {
+window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAvailable, validate, commit, open, newId }) {
     const control = (name) => document.getElementById('excavation-grid-' + name);
     const toggle = control('toggle');
+    const previewToggle = control('preview-toggle');
     const panel = control('panel');
     const overlay = control('overlay');
     const select = control('area');
@@ -26,6 +27,8 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
     let frame = 0;
     let renderedAreas;
     let drawingHover = null;
+    let showPreview = false;
+    let preview;
 
     function setCursor(cursor) {
         const canvas = environment()?.renderer.domElement;
@@ -96,6 +99,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
             renderedAreas = areas();
             if (!panel.hidden && !draft) selectArea();
         }
+        refreshPreview();
         schedule();
     }
 
@@ -133,6 +137,85 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
             x = xs[i] + width / 2;
         }
         return [x, y];
+    }
+
+    function createPreview(gridAreas) {
+        const height = 0.25;
+        const group = new THREE.Group();
+        group.name = 'excavationGridPreview';
+        group.renderOrder = 1;
+        group.visible = false;
+        const positions = [];
+        for (const { name, vertices } of gridAreas) {
+            let [previousX, previousZ] = vertices.at(-1);
+            for (const [x, z] of vertices) {
+                positions.push(previousX, 0, previousZ, x, 0, z,
+                    previousX, height, previousZ, x, height, z, x, 0, z, x, height, z);
+                previousX = x;
+                previousZ = z;
+            }
+            const element = document.createElement('span');
+            element.className = 'excavation-grid-preview-label';
+            element.textContent = name;
+            const [x, z] = labelPosition(vertices);
+            const label = new THREE.CSS2DObject(element);
+            label.position.set(x, height + 0.05, z);
+            group.add(label);
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        // The two depth tests draw each edge once, with lower opacity where scene geometry covers it.
+        const materials = [
+            new THREE.LineBasicMaterial({ color: 0x5eead4, depthWrite: false, transparent: true }),
+            new THREE.LineBasicMaterial({ color: 0x5eead4, depthWrite: false, transparent: true, depthFunc: THREE.GreaterDepth, opacity: 0.25 })
+        ];
+        for (const material of materials) {
+            const edges = new THREE.LineSegments(geometry, material);
+            edges.raycast = () => { /* The preview is display only. */ };
+            group.add(edges);
+        }
+        group.traverse((object) => { object.vrodos_internal_helper = true; });
+        return {
+            group,
+            areas: gridAreas,
+            dispose() {
+                group.removeFromParent();
+                group.remove(...group.children);
+                geometry.dispose();
+                materials.forEach((material) => material.dispose());
+            }
+        };
+    }
+
+    function refreshPreview() {
+        const env = environment();
+        const gridAreas = areas();
+        const canShow = Boolean(env?.scene && !env.is2d && !window.VRODOS.editor.avatarControlsEnabled &&
+            previewAvailable() && gridAreas.length);
+        previewToggle.hidden = !canShow;
+        const visible = canShow && showPreview;
+        previewToggle.classList.toggle('toggle-active', visible);
+        previewToggle.setAttribute('aria-pressed', String(visible));
+
+        let changed = false;
+        if (preview && preview.areas !== gridAreas) {
+            changed = preview.group.visible;
+            preview.dispose();
+            preview = null;
+        }
+        if (visible) {
+            preview ??= createPreview(gridAreas);
+            if (preview.group.parent !== env.scene) {
+                env.scene.add(preview.group);
+                changed = true;
+            }
+        }
+        if (preview && preview.group.visible !== visible) {
+            preview.group.visible = visible;
+            changed = true;
+        }
+        if (changed) window.VRODOS.editor.requestRender('excavation-grid-preview');
     }
 
     function paint() {
@@ -393,6 +476,12 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, validate, 
         viewport.addEventListener(type, suppressSceneDrop, true);
     }
     document.getElementById('dim-change-btn').addEventListener('click', () => requestAnimationFrame(refresh));
+    previewToggle.addEventListener('click', () => {
+        showPreview = !showPreview;
+        refreshPreview();
+    });
+    document.addEventListener('add_movement', refreshPreview);
+    document.addEventListener('remove_movement', refreshPreview);
     window.addEventListener('resize', schedule);
     return { refresh, close, get pending() { return pending; } };
 };

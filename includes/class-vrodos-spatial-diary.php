@@ -384,10 +384,11 @@ final class VRodos_Spatial_Diary {
 
 	public static function prepare_scene( object $scene, int $project, int $scene_id, string $mode ): void {
 		$draft = self::read( $scene_id );
-		if ( ! $draft['stages'] && ! $draft['finds'] ) {
+		$has_diary = $draft['stages'] || $draft['finds'];
+		if ( ! $has_diary && ! $draft['gridAreas'] ) {
 			return;
 		}
-		if ( 'single-player' !== $mode ) {
+		if ( $has_diary && 'single-player' !== $mode ) {
 			throw new RuntimeException( 'Build archaeological diaries with the Single-player static runtime.', 409 );
 		}
 		$models = self::resolve_placements( $draft, $scene->objects ?? null, $project );
@@ -408,6 +409,7 @@ final class VRodos_Spatial_Diary {
 			$used = array_merge( $used, array_filter( array_column( $find['entries'], 'model' ) ) );
 		}
 		$scene->spatial_diary = (object) array_intersect_key( $draft, array_flip( [ 'safePoint', 'stages', 'finds' ] ) );
+		$scene->spatial_diary->gridDestinations = VRodos_Excavation_Grid::destinations( $draft['gridAreas'] );
 		if ( $draft['gridAreas'] ) {
 			foreach ( $scene->spatial_diary->finds as &$find ) {
 				$find['gridLocation'] = VRodos_Excavation_Grid::location( $draft['gridAreas'], $find['point'] );

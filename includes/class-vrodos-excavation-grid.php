@@ -126,6 +126,35 @@ final class VRodos_Excavation_Grid {
 		return array_values( $result );
 	}
 
+	/** Publish the X/Z footprint for previews and interior candidates for teleporting. */
+	public static function destinations( array $areas ): array {
+		return array_map( static function ( array $area ): array {
+			$vertices = $area['vertices'];
+			$depths   = array_column( $vertices, 1 );
+			$min_z    = min( $depths );
+			$depth    = max( $depths ) - $min_z;
+			$spans    = [];
+			foreach ( [ 0.5, 0.25, 0.75 ] as $fraction ) {
+				$z    = $min_z + $depth * $fraction;
+				$cuts = self::cuts( $vertices, $z );
+				for ( $i = 0, $count = count( $cuts ); $i + 1 < $count; $i += 2 ) {
+					$width = $cuts[$i + 1] - $cuts[$i];
+					if ( $width > self::EPS ) {
+						$spans[] = [ $cuts[$i], $z, $width ];
+					}
+				}
+			}
+			usort( $spans, static fn( array $a, array $b ): int => $b[2] <=> $a[2] );
+			$points = [];
+			foreach ( array_slice( $spans, 0, 4 ) as [ $x, $z, $width ] ) {
+				foreach ( [ 0.5, 0.25, 0.75 ] as $fraction ) {
+					$points[] = [ $x + $width * $fraction, $z ];
+				}
+			}
+			return [ 'name' => $area['name'], 'points' => $points, 'vertices' => $vertices ];
+		}, $areas );
+	}
+
 	public static function location( array $areas, ?array $point ): string {
 		if ( ! $areas || null === $point ) return '';
 		$p = [ $point[0], $point[2] ];

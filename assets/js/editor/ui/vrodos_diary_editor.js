@@ -46,6 +46,7 @@
         const grid = window.VRODOS.ui.createExcavationGrid({
             areas: () => diary?.gridAreas || emptyGrid,
             available: () => Boolean(diary && !busy && viewport.hidden),
+            previewAvailable: () => viewport.hidden,
             validate: gridPreview,
             commit: (areas) => { diary.gridAreas = areas; changed(); },
             open: () => { setWorkspaceOpen(false); },
@@ -1065,13 +1066,13 @@
             metadata.classList.add('diary-form-row');
             section.append(metadata);
             if (!workspace.hidden && diary.gridAreas.length && find.point) {
-                const indicator = hint('Κάναβος…');
+                const indicator = hint('Excavation Grid…');
                 section.append(indicator);
                 if (locationPreview?.areas !== diary.gridAreas || locationPreview.point !== find.point) {
                     locationPreview = { areas: diary.gridAreas, point: find.point, result: gridPreview(diary.gridAreas, find.point) };
                 }
                 const lookup = locationPreview;
-                lookup.result.then(({ location }) => { indicator.textContent = 'Κάναβος · ' + location; })
+                lookup.result.then(({ location }) => { indicator.textContent = 'Excavation Grid · ' + location; })
                     .catch((error) => {
                         indicator.textContent = error.message;
                         if (locationPreview === lookup) locationPreview = null;

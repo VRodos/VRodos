@@ -78,7 +78,8 @@
                 add(immersive ? 'A / X' : 'Space', 'Jump', immersive ? 'jump-buttons' : undefined);
             }
             if (immersive && movement) add('B / Y', 'Reset height', 'reset-buttons');
-            if (immersive && this.el.components['vrodos-spatial-diary']) add('Left stick click', 'Diary', 'left-stick');
+            const diary = window.VRODOS_RUNTIME_CONTEXT?.spatialDiary;
+            if (immersive && (diary?.stages.length || diary?.finds.length)) add('Left stick click', 'Diary', 'left-stick');
             return items;
         },
 

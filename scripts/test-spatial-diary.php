@@ -169,14 +169,25 @@ $grid_only = VRodos_Spatial_Diary::normalize( [ 'gridAreas' => $grid ] );
 $GLOBALS['diary_meta'][200]['_vrodos_spatial_diary'] = $grid_only;
 $empty_build = $clone();
 VRodos_Spatial_Diary::prepare_scene( $empty_build, 100, 200, 'single-player' );
-verify( $grid === VRodos_Spatial_Diary::read( 200 )['gridAreas'] && ! isset( $empty_build->spatial_diary ), 'Empty scenes must round-trip grid outlines without enabling diary playback.' );
+$destinations = $empty_build->spatial_diary->gridDestinations;
+verify( $grid === VRodos_Spatial_Diary::read( 200 )['gridAreas'] && ! $empty_build->spatial_diary->stages && ! $empty_build->spatial_diary->finds,
+	'Grid-only scenes must retain their authoring data and publish destinations without creating diary entries.' );
+verify( [ 'Α2', 'Β3' ] === array_column( $destinations, 'name' ), 'Grid destinations must retain the authored names and order.' );
+verify( array_column( $grid, 'vertices' ) === array_column( $destinations, 'vertices' ), 'Grid previews must retain the exact authored footprints.' );
+foreach ( $destinations as $destination ) {
+	verify( (bool) $destination['points'], 'Each area must publish at least one landing candidate.' );
+	foreach ( $destination['points'] as [ $x, $z ] ) {
+		verify( $destination['name'] === $locate( $x, $z ), 'Landing candidates must stay inside their area, including concave outlines and shared edges.' );
+	}
+}
 $mixed_draft['gridAreas'] = $grid;
 $mixed_draft['finds'][1]['point'] = [ 0.5, 6, -1.5 ];
 $GLOBALS['diary_meta'][200]['_vrodos_spatial_diary'] = $mixed_draft;
 $grid_build = $clone();
 VRodos_Spatial_Diary::prepare_scene( $grid_build, 100, 200, 'single-player' );
 verify( [ 'Στο όριο Α2 / Β3', 'Β3' ] === array_column( $grid_build->spatial_diary->finds, 'gridLocation' )
-	&& ! isset( $grid_build->spatial_diary->gridAreas ), 'Publication resolves linked and standalone find markers and omits editor geometry.' );
+	&& $destinations === $grid_build->spatial_diary->gridDestinations && ! isset( $grid_build->spatial_diary->gridAreas ),
+	'Publication resolves find markers and publishes footprints and landing candidates without grid editing state.' );
 verify( $grid === VRodos_Spatial_Diary::import_csv( $mixed_draft, 'stages', $stages )['diary']['gridAreas'], 'CSV edits must retain grid geometry.' );
 
 $renderer = new VRodos_Compiler_AFrame_Entity_Renderer( new VRodos_Compiler_Runtime_Assets(), new VRodos_Compiler_Scene_Repository(), static fn( string $url ): string => $url );

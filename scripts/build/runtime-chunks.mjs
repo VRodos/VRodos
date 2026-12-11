@@ -71,7 +71,7 @@ export const runtimeBuildChunks = Object.freeze([
     dependencies: ['aframe-components', 'spatial-ui'],
     features: ['spatial-diary'],
     activationCapabilities: ['spatial-diary'],
-    sourceFiles: [runtimeSource('diary/vrodos_diary_stage.js'), runtimeSource('diary/vrodos_diary_view.js')]
+    sourceFiles: [runtimeSource('diary/vrodos_diary_stage.js'), runtimeSource('diary/vrodos_diary_view.js'), runtimeSource('diary/vrodos_diary_grid.js')]
   },
   {
     id: 'networked-components',

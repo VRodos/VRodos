@@ -74,7 +74,7 @@ Immerse layout-copy imports tag deliberate assessment instances with `immerse_la
 
 Archaeological Site projects own the Excavation and Find diaries. Drafts live in private scene post meta and managed placements enter a build through its published diary. Timeline steps keep one A-Frame scene and XR session. Pending diary geometry stays outside navigation until the committed swap. Keep the viewer on valid ground and use the authored stable viewpoint when the incoming state removes support or clearance. See `documentation/spatial-diaries.md` for authoring and the field-to-trench fixture.
 
-The 2D excavation grid belongs to the scene diary and spans all stages. `VRodos_Excavation_Grid` validates the polygons and resolves a find's discovery marker in authored X/Z coordinates for editor previews and compilation. Published clients receive the location label on the find. Polygon geometry stays in the editor.
+The 2D excavation grid belongs to the scene diary and spans all stages. `VRodos_Excavation_Grid` validates the polygons and resolves a find's discovery marker in authored X/Z coordinates for editor previews and compilation. Published clients receive find location labels, validated X/Z footprints for desktop hover previews, and interior landing candidates. Grid editing stays in the editor.
 
 TXT, RTF and DOCX attachments render as generated `3d-text` slabs without a GLB. Detect text attachments by filename/URL or MIME type even when Immerse supplies no category; DOCX takes precedence over its ZIP container MIME type. `VRodos_Text_Asset_Helper` owns extraction and the shared 2,000-character limit. DOCX extraction reads only bounded `word/document.xml` content through PHP ZIP/DOM and rejects DTDs.
 

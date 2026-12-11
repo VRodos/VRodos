@@ -105,7 +105,8 @@
       ],
       "sourceFiles": [
         "assets/js/runtime/diary/vrodos_diary_stage.js",
-        "assets/js/runtime/diary/vrodos_diary_view.js"
+        "assets/js/runtime/diary/vrodos_diary_view.js",
+        "assets/js/runtime/diary/vrodos_diary_grid.js"
       ],
       "generatedBy": "build:runtime"
     },

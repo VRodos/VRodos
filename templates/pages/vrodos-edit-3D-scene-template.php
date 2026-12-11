@@ -154,7 +154,7 @@ extract( $data );
 						<button type="button" id="vrodos-diary-viewport-return" class="tw-btn tw-btn-sm tw-btn-primary"></button>
 					</div>
 					<svg id="excavation-grid-overlay" aria-hidden="true"></svg>
-					<section id="excavation-grid-panel" aria-label="Excavation grid" hidden>
+					<section id="excavation-grid-panel" aria-label="Excavation Grid" hidden>
 						<header>
 							<strong id="excavation-grid-mode" aria-live="polite">Grid edit mode</strong>
 							<button type="button" id="excavation-grid-cancel" aria-label="Close grid editor" title="Close grid editor">
@@ -404,7 +404,11 @@ extract( $data );
 							class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn toggle-active">3D</a>
 					</div>
 					<?php if ( $can_edit_diary ) : ?>
-						<button type="button" id="excavation-grid-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn" aria-controls="excavation-grid-panel" aria-pressed="false" aria-expanded="false" hidden>Κάναβος</button>
+						<button type="button" id="excavation-grid-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn" aria-controls="excavation-grid-panel" aria-pressed="false" aria-expanded="false" hidden>Excavation Grid</button>
+						<button type="button" id="excavation-grid-preview-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
+							aria-label="Show grid areas" aria-pressed="false" title="Show grid areas" hidden>
+							<i data-lucide="square-dashed" class="tw-w-4 tw-h-4" aria-hidden="true"></i>
+						</button>
 					<?php endif; ?>
 					<div class="environmentButton">
 						<button type="button" id="projection-change-btn" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"

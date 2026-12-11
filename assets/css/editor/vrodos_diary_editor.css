@@ -2,7 +2,15 @@
     display: none;
 }
 
-#excavation-grid-toggle[hidden], #excavation-grid-panel [hidden] { display: none; }
+#excavation-grid-toggle[hidden], #excavation-grid-preview-toggle[hidden], #excavation-grid-panel [hidden] { display: none; }
+.excavation-grid-preview-label {
+    padding: .15rem .4rem;
+    border-radius: .25rem;
+    background: rgb(15 23 42 / 88%);
+    color: #fff;
+    font: 600 .75rem system-ui, sans-serif;
+    pointer-events: none;
+}
 #vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) [inert] { opacity: .5; }
 #excavation-grid-overlay {
     position: absolute;
