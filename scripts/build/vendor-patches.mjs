@@ -342,10 +342,49 @@ function patchThreeClassicLoaderUrlSource(source, loaderName) {
     .replaceAll('import.meta.url', 'VRODOS_THREE_CLASSIC_BUNDLE_URL');
 }
 
-export function createThreeClassicLoaderUrlPatchPlugin() {
+// Only the classic editor bundle uses these r185 internals. Fail the build
+// on upstream changes instead of silently publishing a mismatched renderer.
+function patchEditorThree(source, marker, replacement) {
+  if (!source.includes(marker)) throw new Error('Missing Three r185 editor hook: ' + marker);
+  return source.replace(marker, replacement);
+}
+
+export function createThreeClassicPatchPlugin() {
   return {
-    name: 'vrodos-three-classic-loader-url-patch',
+    name: 'vrodos-three-classic-patch',
     setup(buildContext) {
+      buildContext.onLoad({ filter: /three[\\/]build[\\/]three\.module\.js$/ }, async ({ path }) => {
+        // Use Three's own version cache and geometry disposal listener. Index
+        // binding belongs to the active VAO, so first leave the last draw's VAO.
+        const source = await readFile(path, 'utf8');
+        const marker = 'this.initTexture = function ( texture ) {';
+        return { contents: patchEditorThree(source, marker, `
+          this.vrodosInitAttribute = function (geometry, attribute) {
+            geometries.get(null, geometry);
+            const index = attribute === geometry.index;
+            if (index) bindingStates.reset();
+            attributes.update(attribute, index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER);
+          };
+          ${marker}`) };
+      });
+      buildContext.onLoad({ filter: /three[\\/]examples[\\/]jsm[\\/]loaders[\\/]GLTFLoader\.js$/ }, async ({ path }) => {
+        // Slice individual views directly out of the bounded BIN chunk. Keep
+        // whole-buffer requests (e.g. Meshopt) returning an ArrayBuffer.
+        const source = await readFile(path, 'utf8');
+        const lazyBin = patchEditorThree(source, 'this.body = data.slice( byteOffset, byteOffset + chunkLength );', `
+          this.binView = new Uint8Array(data, byteOffset, chunkLength);
+          Object.defineProperty(this, 'body', { get() {
+            if (this.binView.byteOffset) this.binView = this.binView.slice();
+            return this.binView.buffer;
+          } });`);
+        const marker = 'const bufferViewDef = this.json.bufferViews[ bufferViewIndex ];';
+        return { contents: patchEditorThree(lazyBin, marker, `${marker}
+          const bin = this.extensions[EXTENSIONS.KHR_BINARY_GLTF]?.binView;
+          if (bin && bufferViewDef.buffer === 0 && this.json.buffers[0].uri === undefined && !this.json.buffers[0].type) {
+            const offset = bufferViewDef.byteOffset || 0;
+            return Promise.resolve(bin.slice(offset, offset + bufferViewDef.byteLength).buffer);
+          }`) };
+      });
       buildContext.onLoad(
         { filter: /three[\\/]examples[\\/]jsm[\\/]loaders[\\/](?:DRACOLoader|KTX2Loader)\.js$/ },
         async (args) => {

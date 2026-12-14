@@ -25,7 +25,7 @@ import {
 import {
   createTakramAtmosphereMoonShaderPatchPlugin,
   createTakramCloudsShaderPatchPlugin,
-  createThreeClassicLoaderUrlPatchPlugin,
+  createThreeClassicPatchPlugin,
   createThreeAoShaderWhitespacePlugin,
   rewriteTakramCloudBundleAssetDefaults
 } from './build/vendor-patches.mjs';
@@ -70,7 +70,7 @@ async function buildThreeBundle() {
   await buildBrowserBundle({
     entryPoint: entry('three-vendor'),
     outfile: artifactPath('three'),
-    plugins: [createThreeClassicLoaderUrlPatchPlugin()]
+    plugins: [createThreeClassicPatchPlugin()]
   });
 }
 

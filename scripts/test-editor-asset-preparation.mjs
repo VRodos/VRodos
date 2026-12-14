@@ -55,7 +55,7 @@ const context = {
             requestRender() {},
             transforms: { syncProxyToObject(object) { syncedProxy = object; } },
             getActiveCamera: () => new THREE.PerspectiveCamera(),
-            envir: { scene, renderer: { async compileAsync() {} }, animationMixers: [], selectableMeshes: new Set() },
+            envir: { scene, renderer: { async compileAsync() {}, vrodosInitAttribute() {} }, animationMixers: [], selectableMeshes: new Set() },
             selection: { get: () => selected, clear() { selected = null; }, select(object) { selected = object; selections++; } }
         },
         utils: {

@@ -54,6 +54,28 @@ VRODOS.loader = VRODOS.loader || {};
         loader.setMeshoptDecoder(THREE.MeshoptDecoder);
     }
 
+    function scheduleStaticMeshes(parser) {
+        const plugin = { name: 'VRODOS_static_mesh_scheduling' };
+        const { nodes, animations, skins } = parser.json;
+        if (!nodes || nodes.length < 1000 || animations?.length || skins?.length) return plugin;
+
+        // A shared mesh resolving can unblock thousands of clones in one task.
+        // Gate only the clones, leaving names, node order and attachments to Three.
+        const pause = () => new Promise(resolve => window.setTimeout(resolve, 0));
+        plugin.beforeRoot = pause;
+        let batch = Promise.resolve();
+        let count = 0;
+        plugin.createNodeMesh = index => {
+            const mesh = nodes[index].mesh;
+            if (mesh === undefined) return null;
+            return parser.getDependency('mesh', mesh).then(() => {
+                if (count++ % 384 === 0) batch = batch.then(pause);
+                return batch.then(() => parser.createNodeMesh(index));
+            });
+        };
+        return plugin;
+    }
+
     VRODOS.loader.configureGltfLoader = function(loader, options) {
         if (!loader) {
             return loader;
@@ -63,6 +85,7 @@ VRODOS.loader = VRODOS.loader || {};
         configureDraco(loader);
         configureKtx2(loader, opts.renderer || null);
         configureMeshopt(loader);
+        loader.register(scheduleStaticMeshes);
         return loader;
     };
 

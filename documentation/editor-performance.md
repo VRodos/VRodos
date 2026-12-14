@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1–6 are implemented locally. Remaining checks cover first draws, WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–7 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -127,10 +127,39 @@ The original cloning and shader task took 134–151 ms. No task overlapping this
 
 One additional run per version hid `KHR_parallel_shader_compile` in the test browser. Shader setup still fell from 90 to 16 ms, but the first draw of asset 13751 took 137 ms before and 142 ms after. The full-load input delay remained high. This simulation does not establish performance on hardware lacking the extension.
 
+## Phase 7 — GLB parsing and GPU uploads
+
+- [x] Read ordinary GLB buffer views directly from the bounded binary chunk. Materialize a separate full buffer only when a consumer such as Meshopt asks for one. Individual views retain their own storage.
+- [x] For static models with at least 1,000 nodes, let the browser process input between groups of 384 mesh creations. Three.js retains node naming, hierarchy, transforms and mesh sharing. Skinned and animated models keep their existing scheduling.
+- [x] Set anisotropy before uploading. Prepare unique vertex buffers, indices and common material textures while shaders compile. Check the 8 ms budget between resources and stop after a yield if the placement was replaced or deleted. Three.js owns buffer versions, vertex array bindings and disposal.
+- [x] Test the generated bundle with 1,000 nodes sharing one triangle, a nonzero binary offset and a whole-buffer request. Check shared buffers and textures, interrupted uploads, instancing, placement identity and picking.
+
+Each column below is the median of three alternating runs in fresh headless Edge sessions on the RTX 2060. The Phase 6 comparison was rerun with the same instrumentation. Two loader groups consumed local blobs, with the second starting 45 ms later to keep insertion order stable. The timer excludes network transfer and WordPress. Parse duration includes async decoding, scheduling and any overlapping work. Draw duration measures the editor's CPU time submitting the frame. The final pixel readback was outside the timed interval.
+
+| Metric | Phase 6 | Phase 7 |
+| --- | ---: | ---: |
+| Parse 12647 (64 MiB) | 137.1 ms | 84.3 ms |
+| Parse 12638 (43 MiB) | 65.0 ms | 62.6 ms |
+| Parse 13751 (4,233 nodes) | 136.3 ms | 125.7 ms |
+| First draw with 12647 | 52.8 ms | 6.9 ms |
+| First draw with 12638 | 58.1 ms | 18.7 ms |
+| First draw with 13751 | 54.6 ms | 23.0 ms |
+| Buffer bytes submitted during those draws | 136,159,026 | 340,992 |
+| Main-thread tasks of at least 50 ms during loading | 4 | 0 |
+| 95th percentile keydown delay | 41.1 ms | 27.2 ms |
+| Worst keydown delay | 73.0 ms | 39.6 ms |
+| Time through all three first draws | 2.119 s | 1.983 s |
+
+All six runs produced the same final pixel checksum, 432 draw calls, 55,630,980 triangles, and ray hit counts of 1, 50 and 1. No WebGL errors were reported. The same 743 buffer submissions and 20 texture subimage calls occurred overall. Most moved out of the visible draws. Median cumulative CPU time inside buffer submissions increased from 57.5 to 77.5 ms, and inside texture subimage calls from 33.4 to 48.3 ms. A single upload can still block for 29 ms. The benefit comes from scheduling and overlap. The measurements do not establish lower GPU memory use or faster hardware transfers.
+
+One additional run per version hid `KHR_parallel_shader_compile`. The 95th percentile keydown delay fell from 81.9 ms to 37.8 ms, but total time rose from 2.235 s to 2.281 s. The last two first draws still took 70 and 68 ms. This simulates the missing extension on the same GPU. A final smoke test with the extension available confirmed the same pixel checksum and picking results after moving the shared texture slot list into the loader namespace.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
-- [ ] Profile remaining delays during GLB parsing and first-frame uploads. Repeat the input test on other desktop GPUs and a browser without native parallel shader compilation.
+- [x] Profile GLB parsing and first-frame uploads on the RTX 2060.
+- [ ] Measure peak GPU memory and input delay on integrated graphics and a browser without native parallel shader compilation. Include placements outside the camera view, since early uploads can make those buffers resident sooner.
+- [ ] Profile large individual buffer submissions and the serial picking-tree worker before changing buffer layout or worker concurrency.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
-- [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together. Regenerate with `npm run build:vendor`.
+- [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together, and deploy the classic Three bundle with the editor loaders and asset manager. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.

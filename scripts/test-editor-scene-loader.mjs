@@ -109,6 +109,12 @@ class MockObject3D {
         this.children.forEach((child) => child.traverse(visitor));
     }
 
+    traverseVisible(visitor) {
+        if (this.visible === false) return;
+        visitor(this);
+        this.children.forEach(child => child.traverseVisible(visitor));
+    }
+
     updateMatrixWorld() {}
 
     clone(recursive = true) {
@@ -308,7 +314,7 @@ const context = {
                 animationMixers: [],
                 isSceneLoading: true,
                 loadedObjectsCount: 0,
-                renderer: { async compileAsync() {} }
+                renderer: { async compileAsync() {}, initTexture() {}, vrodosInitAttribute() {} }
             },
             objectFactory: {
                 added: [],
@@ -862,7 +868,7 @@ context.setTimeout = (resolve, ms) => {
 await new context.VRODOS.loader.LoaderMulti().load(null, {
     freshA: repeatedResource(), freshB: repeatedResource(), freshC: repeatedResource()
 }, "/plugin");
-assert(yields === 3, "slow batches yield before shader preparation and between placements");
+assert(yields === 4, "slow batches yield before shader preparation, before upload and between placements");
 assert(metadataRequests === metadataBeforeCacheHit + 2, "missing metadata is fetched once per asset in a new batch");
 
 const removedDuringYield = { cancelled: dynamicCachedResource };

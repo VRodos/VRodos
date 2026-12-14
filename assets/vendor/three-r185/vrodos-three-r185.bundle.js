@@ -43736,6 +43736,12 @@ void main() {
           textures.setupRenderTarget(target);
         }
       };
+      this.vrodosInitAttribute = function(geometry, attribute) {
+        geometries.get(null, geometry);
+        const index = attribute === geometry.index;
+        if (index) bindingStates.reset();
+        attributes.update(attribute, index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER);
+      };
       this.initTexture = function(texture) {
         if (texture.isCubeTexture) {
           textures.setTextureCube(texture, 0);
@@ -47209,7 +47215,11 @@ void main() {
           this.content = textDecoder.decode(contentArray);
         } else if (chunkType === BINARY_EXTENSION_CHUNK_TYPES.BIN) {
           const byteOffset = BINARY_EXTENSION_HEADER_LENGTH + chunkIndex;
-          this.body = data.slice(byteOffset, byteOffset + chunkLength);
+          this.binView = new Uint8Array(data, byteOffset, chunkLength);
+          Object.defineProperty(this, "body", { get() {
+            if (this.binView.byteOffset) this.binView = this.binView.slice();
+            return this.binView.buffer;
+          } });
         }
         chunkIndex += chunkLength;
       }
@@ -47857,7 +47867,13 @@ void main() {
      * @return {Promise<ArrayBuffer>}
      */
     loadBufferView(bufferViewIndex) {
+      var _a2;
       const bufferViewDef = this.json.bufferViews[bufferViewIndex];
+      const bin = (_a2 = this.extensions[EXTENSIONS.KHR_BINARY_GLTF]) == null ? void 0 : _a2.binView;
+      if (bin && bufferViewDef.buffer === 0 && this.json.buffers[0].uri === void 0 && !this.json.buffers[0].type) {
+        const offset = bufferViewDef.byteOffset || 0;
+        return Promise.resolve(bin.slice(offset, offset + bufferViewDef.byteLength).buffer);
+      }
       return this.getDependency("buffer", bufferViewDef.buffer).then(function(buffer) {
         const byteLength = bufferViewDef.byteLength || 0;
         const byteOffset = bufferViewDef.byteOffset || 0;

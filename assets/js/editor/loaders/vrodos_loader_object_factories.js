@@ -5,7 +5,7 @@ VRODOS.loader = VRODOS.loader || {};
 VRODOS.ui = VRODOS.ui || {};
 VRODOS.utils = VRODOS.utils || {};
 
-const VRODOS_LOADER_TEXTURE_MAP_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'];
+VRODOS.loader.textureMapSlots = Object.freeze(['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']);
 
 VRODOS.loader.createTeleportPointObject = function (name) {
     const object = window.VRODOSTeleport.createMarker();
@@ -138,7 +138,7 @@ VRODOS.loader.applyTextureAnisotropy = function(object, maxAniso) {
         for (const mat of mats) {
             if (!mat) continue;
 
-            for (const slot of VRODOS_LOADER_TEXTURE_MAP_SLOTS) {
+            for (const slot of VRODOS.loader.textureMapSlots) {
                 if (mat[slot]?.isTexture && mat[slot].anisotropy !== safeMaxAniso) {
                     mat[slot].anisotropy = safeMaxAniso;
                     mat[slot].needsUpdate = true;

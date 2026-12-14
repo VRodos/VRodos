@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import * as bvh from 'three-mesh-bvh';
 
 const ctx = vm.createContext({
-    THREE, console, Response, DecompressionStream, document: { getElementById: () => null },
+    THREE, console, Response, DecompressionStream, performance, setTimeout, document: { getElementById: () => null },
     VRODOS_COLLISION_BVH: bvh, VRODOSGlbLighting: { normalize() {} }
 });
 ctx.window = ctx;
 for (const name of ['vrodos_namespace', 'core/vrodos_editor_core_utils',
     'render/vrodos_editor_environment_helpers', 'render/vrodos_editor_scene_environment',
-    'loaders/vrodos_loader_glb_asset_cache', 'loaders/vrodos_loader_glb_assets',
+    'loaders/vrodos_loader_object_factories', 'loaders/vrodos_loader_glb_asset_cache', 'loaders/vrodos_loader_glb_assets',
     'scene/vrodos_scene_registry', 'scene/vrodos_scene_selection',
     'scene/vrodos_scene_disposal', 'scene/vrodos_scene_persistence', 'scene/vrodos_undo_engine']) {
     vm.runInContext(readFileSync(new URL('../assets/js/editor/' + name + '.js', import.meta.url), 'utf8'), ctx);
@@ -109,8 +109,32 @@ editor.getActiveCamera = () => camera;
 const compiled = [];
 const parentMesh = model.getObjectByName('ring0').parent;
 const standalone = parentMesh.children[1];
-env.renderer = { compileAsync(subject) { subject.traverse(node => { if (node.isMesh) compiled.push(node); }); } };
-await ctx.vrodosLoaderPreparePrograms(model);
+const buffers = [], textures = [];
+env.renderer = {
+    compileAsync(subject) { subject.traverse(node => { if (node.isMesh) compiled.push(node); }); },
+    vrodosInitAttribute(owner, attribute) { buffers.push([owner, attribute]); },
+    initTexture(map) { textures.push(map); }
+};
+await ctx.vrodosLoaderPreparePrograms(model, () => true);
+assert.deepEqual(textures, [texture], 'upload a shared texture only once');
+assert.deepEqual(buffers, [...Object.values(geometry.attributes), geometry.index].map(a => [geometry, a]));
+let active = true;
+let now = 0;
+const interleaved = new THREE.InterleavedBuffer(new Float32Array(12), 6);
+const packed = new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.InterleavedBufferAttribute(interleaved, 3, 0))
+    .setAttribute('normal', new THREE.InterleavedBufferAttribute(interleaved, 3, 3))
+    .setIndex([0, 1, 0]);
+const drawable = new THREE.Mesh(packed, material);
+const uploaded = [];
+ctx.performance = { now: () => now };
+ctx.setTimeout = resolve => { active = false; queueMicrotask(resolve); };
+await ctx.vrodosLoaderUploadResources({
+    vrodosInitAttribute(owner, attribute) { uploaded.push(attribute); now += 10; }
+}, drawable, () => active, 0);
+assert.deepEqual(uploaded, [interleaved], 'removal after a costly buffer stops index and texture uploads');
+ctx.performance = performance;
+ctx.setTimeout = setTimeout;
 assert.ok(compiled.every(mesh => !mesh.vrodosBatchSource));
 assert.equal(compiled.length, 19, 'prepare two batches, the parent and 16 unbatched meshes');
 assert.equal(compiled.filter(mesh => mesh.material === parentMesh.material).length, 1);

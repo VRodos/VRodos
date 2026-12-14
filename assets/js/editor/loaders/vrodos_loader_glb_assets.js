@@ -174,7 +174,6 @@ function vrodosLoaderAddGlbSceneObject(object, name, resources3D, loadInfo) {
         if (VRODOS.editor.selection.get() === finalObject) VRODOS.editor.transforms.syncProxyToObject(finalObject);
         if (typeof VRODOS.ui.updateHierarchyPreparationStatus === 'function') VRODOS.ui.updateHierarchyPreparationStatus(finalObject);
     }
-    VRODOS.loader.applyTextureAnisotropy(finalObject, VRODOS.loader.getEditorTextureAnisotropy());
 
     if (finalObject.children === '') {
         finalObject.children = [];
@@ -705,9 +704,41 @@ function vrodosLoaderWarnMissingPath(request) {
     });
 }
 
-async function vrodosLoaderPreparePrograms(root) {
+const VRODOS_GLB_SLICE_MS = 8;
+const vrodosLoaderYield = () => new Promise(resolve => window.setTimeout(resolve, 0));
+
+async function vrodosLoaderUploadResources(renderer, subject, isCurrent, started) {
+    // Keep each buffer paired with its owning geometry for Three's disposal hook.
+    const resources = new Map();
+    subject.traverseVisible(node => {
+        if (!node.geometry || node.vrodosBatchSource) return;
+        const geometry = node.geometry;
+        for (const attribute of Object.values(geometry.attributes)) {
+            resources.set(attribute.isInterleavedBufferAttribute ? attribute.data : attribute, geometry);
+        }
+        if (geometry.index) resources.set(geometry.index, geometry);
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+            for (const slot of VRODOS.loader.textureMapSlots) {
+                const texture = material?.[slot];
+                if (texture?.isTexture) resources.set(texture, null);
+            }
+        }
+    });
+    for (const [resource, geometry] of resources) {
+        if (performance.now() - started >= VRODOS_GLB_SLICE_MS) {
+            await vrodosLoaderYield();
+            if (!isCurrent()) return;
+            started = performance.now();
+        }
+        if (geometry) renderer.vrodosInitAttribute(geometry, resource);
+        else renderer.initTexture(resource);
+    }
+}
+
+async function vrodosLoaderPreparePrograms(root, isCurrent) {
     const env = VRODOS.editor.envir;
     await env.environmentReady;
+    if (!isCurrent()) return;
     let subject = root;
     if (root.vrodosDrawBatches) {
         // Three recursively compiles every child. A drawable can itself parent
@@ -720,10 +751,16 @@ async function vrodosLoaderPreparePrograms(root) {
         });
     }
     try {
-        await env.renderer.compileAsync(subject, VRODOS.editor.getActiveCamera(), env.scene);
+        // Upload while the driver compiles. Always settle both jobs before the
+        // placement can be inserted or disposed, even if preparation failed.
+        const started = performance.now();
+        const jobs = await Promise.allSettled([
+            env.renderer.compileAsync(subject, VRODOS.editor.getActiveCamera(), env.scene),
+            vrodosLoaderUploadResources(env.renderer, subject, isCurrent, started)
+        ]);
+        for (const job of jobs) if (job.status === 'rejected') throw job.reason;
     } catch (error) {
-        // A precompile failure should not mark a successfully downloaded GLB as failed.
-        console.warn('Could not prepare editor shaders ahead of the first frame.', error);
+        console.warn('Could not prepare editor GPU resources ahead of the first frame.', error);
     }
 }
 
@@ -776,11 +813,10 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 
         const prepared = new Set();
         let sliceStarted = performance.now();
-        const sliceExpired = () => performance.now() - sliceStarted >= 8;
-        const yieldToBrowser = () => new Promise(resolve => window.setTimeout(resolve, 0));
+        const sliceExpired = () => performance.now() - sliceStarted >= VRODOS_GLB_SLICE_MS;
         for (const request of group) {
             if (results.length && sliceExpired()) {
-                await yieldToBrowser();
+                await vrodosLoaderYield();
                 sliceStarted = performance.now();
             }
 			if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
@@ -789,15 +825,14 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
                 continue;
 			}
             const object = VRODOS.loader.glbAssetCache.instantiate(request.loadInfo.loadUrl, request.resource.category_slug);
+            VRODOS.loader.applyTextureAnisotropy(object.scene, VRODOS.loader.getEditorTextureAnisotropy());
             // Copies with the same instancing layout share the renderer's program cache.
             const instanced = Boolean(object.scene.vrodosDrawBatches);
             if (!prepared.has(instanced)) {
                 // compileAsync starts with a synchronous traversal. Let input run
                 // first when cloning a large hierarchy already used the slice.
-                if (sliceExpired()) await yieldToBrowser();
-                if (vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
-                    await vrodosLoaderPreparePrograms(object.scene);
-                }
+                if (sliceExpired()) await vrodosLoaderYield();
+                await vrodosLoaderPreparePrograms(object.scene, () => vrodosLoaderPendingRequestIsCurrent(request, resources3D));
                 if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
                     VRODOS.utils.disposeObject(object.scene);
                     vrodosLoaderTrackManagerEnd(manager, request, false);
