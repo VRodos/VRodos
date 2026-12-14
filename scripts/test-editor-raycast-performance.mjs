@@ -13,6 +13,21 @@ vm.runInContext(readFileSync(new URL('../assets/js/editor/loaders/vrodos_loader_
 const cache = VRODOS.loader.glbAssetCache;
 const scene = new THREE.Group();
 const geometry = new THREE.TorusGeometry(2, 0.45, 32, 96);
+// Force the packed node storage to grow and compare every word with upstream.
+const replies = [];
+const worker = { postMessage(data, transfer) { replies.push({ data, transfer }); } };
+vm.runInNewContext(readFileSync(new URL('../assets/vendor/three-mesh-bvh/generateMeshBVH.worker.js', import.meta.url), 'utf8'),
+    { self: worker, console, performance });
+const options = { indirect: true, _strictLeafSize: 1 };
+const reference = bvh.MeshBVH.serialize(new bvh.MeshBVH(geometry, options));
+worker.onmessage({ data: { position: geometry.attributes.position.array, index: geometry.index.array, options } });
+const { data, transfer } = replies.at(-1);
+assert.ok(!data.error, data.error?.message);
+assert.equal(data.position, undefined);
+assert.equal(data.serialized.index, null);
+assert.equal(transfer.length, reference.roots.length + 1);
+assert.deepEqual(new Uint32Array(data.serialized.roots[0]), new Uint32Array(reference.roots[0]));
+assert.deepEqual(Array.from(data.serialized.indirectBuffer), Array.from(reference.indirectBuffer));
 const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 const mesh = new THREE.Mesh(geometry, material);
 mesh.name = 'static';
@@ -77,6 +92,9 @@ assert.equal(cache.snapshot().entries, 0);
 
 const jobs = [];
 const workers = [];
+const timers = new Set();
+context.window.setTimeout = callback => { timers.add(callback); return callback; };
+context.window.clearTimeout = callback => timers.delete(callback);
 const flush = () => new Promise(resolve => setImmediate(resolve));
 VRODOS.editor.envir = { editorPerformanceProfile: { loaderConcurrency: 1 } };
 context.window.VRODOS_COLLISION_BVH = {
@@ -178,6 +196,10 @@ assert.ok(jobs[4].worker.disposed);
 assert.notEqual(jobs[5].worker, jobs[4].worker);
 jobs[5].resolve({});
 await retry;
+assert.equal(timers.size, 1, 'a reused worker retains only one idle timer');
+for (const callback of timers) callback();
+assert.ok(workers.every(worker => worker.disposed), 'retire worker heaps when idle');
+assert.ok(cache.instantiate('retry').scene.geometry.boundsTree, 'worker retirement keeps picking trees');
 cache.clear();
 assert.ok(workers.every(worker => worker.disposed));
 console.log('Editor BVH precise picking, ground probe, shared geometry, deformation and disposal tests passed.');

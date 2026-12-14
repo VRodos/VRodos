@@ -54,6 +54,7 @@ VRODOS.utils = VRODOS.utils || {};
         const disposed = new Set();
 
         object.traverse((node) => {
+            cache?.releaseInstance(node);
             if (node.isInstancedMesh) node.dispose();
             const geometryIsShared = Boolean(
                 cache &&
@@ -76,7 +77,7 @@ VRODOS.utils = VRODOS.utils || {};
 
             const materials = Array.isArray(node.material) ? node.material : [node.material];
             materials.forEach((material) => {
-                if (!material) {
+                if (!material || disposed.has(material)) {
                     return;
                 }
 

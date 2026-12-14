@@ -784,7 +784,37 @@ async function vrodosLoaderUploadResources(renderer, subject, isCurrent, started
     }
 }
 
-async function vrodosLoaderPreparePrograms(root, isCurrent) {
+// Skip speculative GPU uploads only when every placement is well outside
+// the camera. Three still uploads on first use after camera or object motion.
+function vrodosLoaderNearView(scene, group) {
+    const camera = VRODOS.editor.getActiveCamera();
+    if (!camera?.isCamera || group.some(({ resource, placementRoot }) =>
+        placementRoot || !resource.trs?.translation)) return true;
+
+    camera.updateWorldMatrix(true, false);
+    const projection = new THREE.Matrix4().makeScale(0.5, 0.5, 1)
+        .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    const view = new THREE.Frustum().setFromProjectionMatrix(projection);
+    const bounds = new THREE.Box3().setFromObject(scene);
+    if (bounds.isEmpty()) return true;
+    const placement = new THREE.Object3D();
+    const world = new THREE.Box3();
+    const center = new THREE.Vector3();
+    return group.some(({ resource }) => {
+        world.copy(bounds);
+        if (resource.vrodosAssetOriginMode === 'bounds-center') {
+            const stored = resource.category_slug === 'decoration' && resource.vrodosCollisionBounds?.center;
+            if (Array.isArray(stored)) center.fromArray(stored);
+            else bounds.getCenter(center);
+            world.translate(center.negate());
+        }
+        VRODOS.utils.applyTRSToObject(placement, resource.trs);
+        placement.updateMatrix();
+        return view.intersectsBox(world.applyMatrix4(placement.matrix));
+    });
+}
+
+async function vrodosLoaderPreparePrograms(root, isCurrent, upload = true) {
     const env = VRODOS.editor.envir;
     await env.environmentReady;
     if (!isCurrent()) return;
@@ -805,7 +835,7 @@ async function vrodosLoaderPreparePrograms(root, isCurrent) {
         const started = performance.now();
         const jobs = await Promise.allSettled([
             env.renderer.compileAsync(subject, VRODOS.editor.getActiveCamera(), env.scene),
-            vrodosLoaderUploadResources(env.renderer, subject, isCurrent, started)
+            upload && vrodosLoaderUploadResources(env.renderer, subject, isCurrent, started)
         ]);
         for (const job of jobs) if (job.status === 'rejected') throw job.reason;
     } catch (error) {
@@ -852,12 +882,18 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 		} else {
 			vrodosLoaderRemovePreviewActions(group);
 		}
-		await VRODOS.loader.glbAssetCache.load(
+        let nearView;
+		const template = await VRODOS.loader.glbAssetCache.load(
             loadUrl,
             () => vrodosLoaderCreateTemplatePromise(gltfLoader, group),
-            (scene, cached) => vrodosLoaderPrepareLargeBuffers(scene, () =>
-                cached() && group.some(request => vrodosLoaderPendingRequestIsCurrent(request, resources3D)))
+            (scene, cached) => {
+                nearView = vrodosLoaderNearView(scene, group);
+                if (!nearView) return null;
+                return vrodosLoaderPrepareLargeBuffers(scene, () =>
+                    cached() && group.some(request => vrodosLoaderPendingRequestIsCurrent(request, resources3D)));
+            }
 		);
+        nearView ??= vrodosLoaderNearView(template.scene, group);
 		if (typeof VRODOS.api.setSceneLoadingProgressText === 'function') {
 			VRODOS.api.setSceneLoadingProgressText('Preparing first frame');
 		}
@@ -883,7 +919,7 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
                 // compileAsync starts with a synchronous traversal. Let input run
                 // first when cloning a large hierarchy already used the slice.
                 if (sliceExpired()) await vrodosLoaderYield();
-                await vrodosLoaderPreparePrograms(object.scene, () => vrodosLoaderPendingRequestIsCurrent(request, resources3D));
+                await vrodosLoaderPreparePrograms(object.scene, () => vrodosLoaderPendingRequestIsCurrent(request, resources3D), nearView);
                 if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
                     VRODOS.utils.disposeObject(object.scene);
                     vrodosLoaderTrackManagerEnd(manager, request, false);
@@ -913,6 +949,7 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
             results.push(finalObject);
         }
 		if (results.some(Boolean)) vrodosLoaderRemovePreviewActions(group);
+        else VRODOS.loader.glbAssetCache.releaseUnused(loadUrl);
 		return results;
     } catch (error) {
         console.error('A GLB loading error happened. Error 1590', {

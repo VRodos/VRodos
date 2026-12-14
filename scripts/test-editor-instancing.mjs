@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as bvh from 'three-mesh-bvh';
 
 const ctx = vm.createContext({
-    THREE, console, Response, DecompressionStream, performance, setTimeout, document: { getElementById: () => null },
+    THREE, console, Response, DecompressionStream, performance, setTimeout, clearTimeout, document: { getElementById: () => null },
     VRODOS_COLLISION_BVH: bvh, VRODOSGlbLighting: { normalize() {} }
 });
 ctx.window = ctx;
@@ -105,6 +105,17 @@ assert.deepEqual(serialize(), reference);
 const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
 camera.position.z = 20;
 camera.updateMatrixWorld();
+editor.getActiveCamera = () => camera;
+const placement = x => ({ resource: { trs: { translation: [x, 0, 0] } } });
+const centered = new THREE.Mesh(new THREE.BoxGeometry());
+for (const view of [camera, new THREE.PerspectiveCamera(60, 1, 0.1, 100)]) {
+    view.position.z = 20;
+    editor.getActiveCamera = () => view;
+    assert.equal(ctx.vrodosLoaderNearView(centered, [placement(1000)]), false);
+    assert.equal(ctx.vrodosLoaderNearView(centered, [placement(1000), placement(0)]), true);
+    assert.equal(ctx.vrodosLoaderNearView(centered, [placement(18)]), true, 'prepare near the view edge');
+    assert.equal(ctx.vrodosLoaderNearView(centered, [{ ...placement(1000), placementRoot: {} }]), true);
+}
 editor.getActiveCamera = () => camera;
 const compiled = [];
 const parentMesh = model.getObjectByName('ring0').parent;
@@ -222,5 +233,35 @@ assert.equal(disposed, 2, 'release instance buffers on placement disposal');
 assert.ok(geometry.boundsTree, 'other placements retain their shared tree');
 textureScans = 0;
 cache.clear();
-assert.equal(textureScans, 1, 'scan the shared material only once during disposal');
+assert.equal(textureScans, 0, 'disposal reuses the recorded template resources');
+
+let trim;
+ctx.setTimeout = cb => { trim = cb; return 1; };
+const retained = new THREE.BoxGeometry();
+let released = 0;
+retained.addEventListener('dispose', () => released++);
+for (const name of ['old', 'current']) {
+    await cache.load(name, () => ({ scene: new THREE.Group().add(new THREE.Mesh(retained)) }));
+}
+const old = cache.instantiate('old').scene;
+const live = cache.instantiate('current').scene;
+scene.add(live);
+utils.disposeObject(old);
+trim();
+assert.equal(cache.snapshot().entries, 1);
+assert.equal(released, 0, 'a different template still uses the geometry');
+const copy = cache.instantiate('current').scene;
+utils.disposeObject(copy);
+trim();
+assert.equal(cache.snapshot().entries, 1, 'a live placement protects its template');
+scene.remove(live);
+const deleted = new editor.DeleteObjectCommand('current', {}, live);
+editor.undoManager.add(deleted);
+utils.disposeObject(live);
+trim();
+assert.equal(released, 0, 'a deletion retained by undo must keep its template');
+editor.undoManager.undoStack.pop().dispose();
+trim();
+assert.equal(released, 1);
+assert.equal(cache.snapshot().entries, 0);
 console.log('Editor instancing, visibility, outlines, picking, undo and scene export passed.');

@@ -23,6 +23,7 @@ import {
   vendorArtifacts
 } from './build/vendor-catalog.mjs';
 import {
+  createEditorBvhMemoryPlugin,
   createTakramAtmosphereMoonShaderPatchPlugin,
   createTakramCloudsShaderPatchPlugin,
   createThreeClassicPatchPlugin,
@@ -179,6 +180,7 @@ async function buildCollisionBvhBundle() {
   await buildBrowserBundle({
     entryPoint: fromPluginRoot('node_modules/three-mesh-bvh/src/workers/generateMeshBVH.worker.js'),
     outfile: fromPluginRoot('assets/vendor/three-mesh-bvh/generateMeshBVH.worker.js'),
+    plugins: [createEditorBvhMemoryPlugin()],
     minify: true
   });
 }

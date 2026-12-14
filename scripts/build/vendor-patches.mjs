@@ -342,6 +342,58 @@ function patchThreeClassicLoaderUrlSource(source, loaderName) {
     .replaceAll('import.meta.url', 'VRODOS_THREE_CLASSIC_BUNDLE_URL');
 }
 
+// Only the editor worker needs these changes. Preserve the library's exact
+// split decisions and packed format, including pathological one-triangle leaves.
+export function createEditorBvhMemoryPlugin() {
+  return {
+    name: 'vrodos-editor-bvh-memory',
+    setup(build) {
+      build.onLoad({ filter: /three-mesh-bvh[\\/]src[\\/]core[\\/]build[\\/]buildTree\.js$/ }, async ({ path }) => {
+        const source = await readFile(path, 'utf8');
+        const start = source.indexOf('const buffer = new BufferConstructor( BYTES_PER_NODE');
+        const end = source.indexOf('let nodeCount = 0;', start);
+        const next = 'const nodeIndex = nodeCount ++;';
+        if (start < 0 || end < 0 || !source.includes(next)) throw new Error('Missing editor BVH node allocation');
+        // Start with room for two nodes per half-full leaf. Grow on demand
+        // instead of reserving two nodes per triangle on every build.
+        const allocation = `
+          const limit = Math.max(1, 2 * Math.ceil(count) - 1);
+          let capacity = Math.min(limit, Math.max(64, Math.ceil(4 * count / targetLeafSize)));
+          let buffer, float32Array, uint32Array, uint16Array;
+          function allocate() {
+            const previous = uint32Array;
+            buffer = new BufferConstructor(BYTES_PER_NODE * capacity);
+            float32Array = new Float32Array(buffer);
+            uint32Array = new Uint32Array(buffer);
+            uint16Array = new Uint16Array(buffer);
+            if (previous) uint32Array.set(previous);
+          }
+          allocate();
+        `;
+        return { contents: (source.slice(0, start) + allocation + source.slice(end)).replace(next, `
+          if (nodeCount === capacity) {
+            capacity = Math.min(limit, capacity * 2);
+            allocate();
+          }
+          ${next}`) };
+      });
+      build.onLoad({ filter: /workers[\\/]generateMeshBVH\.worker\.js$/ }, async ({ path }) => {
+        const source = await readFile(path, 'utf8');
+        const marker = 'let toTransfer = [ position.buffer, ...serialized.roots ];';
+        if (!source.includes(marker)) throw new Error('Missing editor BVH transfer list');
+        // Indirect builds leave caller-owned arrays untouched. Return only tree data.
+        return { contents: source.replace(marker, `
+          if (options.indirect && !options.transferBuffers) {
+            serialized.index = null;
+            self.postMessage({ serialized, progress: 1 }, [...serialized.roots, serialized.indirectBuffer.buffer]);
+            return;
+          }
+          ${marker}`) };
+      });
+    }
+  };
+}
+
 // Only the classic editor bundle uses these r185 internals. Fail the build
 // on upstream changes instead of silently publishing a mismatched renderer.
 function patchEditorThree(source, marker, replacement) {

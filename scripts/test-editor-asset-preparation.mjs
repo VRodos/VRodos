@@ -129,10 +129,10 @@ function ready(id) {
 }
 async function flush() { for (let i = 0; i < 15; i++) await Promise.resolve(); }
 function nextPoll() {
-    let timer;
-    do { timer = timers.shift(); } while (timer && timer.cancelled);
-    assert.ok(timer, 'a current preparation poll must exist');
-    return timer.callback();
+    const polls = new Set([...VRODOS.loader.pendingEditorGlbLoads.values()].map(state => state.timer));
+    const index = timers.findIndex(timer => !timer.cancelled && polls.has(timer));
+    assert.ok(index >= 0, 'a current preparation poll must exist');
+    return timers.splice(index, 1)[0].callback();
 }
 
 records.tree = asset(11);

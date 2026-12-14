@@ -6,10 +6,10 @@ VRODOS.loader = VRODOS.loader || {};
 
 (function initVrodosGlbAssetCache() {
     const entries = new Map();
-    let instanceRoots = new WeakSet();
-    let sharedGeometries = new WeakSet();
-    let sharedMaterials = new WeakSet();
-    let sharedTextures = new WeakSet();
+    let instanceRoots = new WeakMap();
+    const retired = new Set();
+    let trimTimer = null;
+    let resourceOwners = new WeakMap();
     const totals = {
         hits: 0,
         misses: 0,
@@ -59,19 +59,17 @@ VRODOS.loader = VRODOS.loader || {};
     }
 
     function registerTemplateResources(template) {
+        const resources = new Set();
         template.scene.traverse((node) => {
-            if (node.geometry) {
-                sharedGeometries.add(node.geometry);
-            }
-
+            if (node.geometry) resources.add(node.geometry);
             forEachMaterial(node.material, (material) => {
-                if (sharedMaterials.has(material)) return;
-                sharedMaterials.add(material);
-                forEachMaterialTexture(material, (texture) => {
-                    sharedTextures.add(texture);
-                });
+                if (resources.has(material)) return;
+                resources.add(material);
+                forEachMaterialTexture(material, texture => resources.add(texture));
             });
         });
+        for (const resource of resources) resourceOwners.set(resource, (resourceOwners.get(resource) || 0) + 1);
+        return resources;
     }
 
     function hasSkinnedMesh(object) {
@@ -230,6 +228,8 @@ VRODOS.loader = VRODOS.loader || {};
     }
 
     function releaseWorker(slot) {
+        if (slot.idleTimer) window.clearTimeout(slot.idleTimer);
+        slot.idleTimer = null;
         slot.worker?.dispose();
         slot.worker = null;
     }
@@ -245,6 +245,8 @@ VRODOS.loader = VRODOS.loader || {};
 
     async function drainBuildQueue(slot) {
         if (slot.busy) return;
+        if (slot.idleTimer) window.clearTimeout(slot.idleTimer);
+        slot.idleTimer = null;
         slot.busy = true;
         while (buildQueue.length) {
             // Recheck the live profile between jobs, including after a scene reset.
@@ -270,6 +272,8 @@ VRODOS.loader = VRODOS.loader || {};
             }
         }
         slot.busy = false;
+        // Keep workers across a burst of models, then release their build heaps.
+        if (slot.worker) slot.idleTimer = window.setTimeout(() => releaseWorker(slot), 2000);
     }
 
     async function preparePickingTrees(entry) {
@@ -320,30 +324,46 @@ VRODOS.loader = VRODOS.loader || {};
         }
     }
 
-    function disposeTemplate(template, disposed) {
-        if (!template || !template.scene || typeof template.scene.traverse !== 'function') return;
-
-        template.scene.traverse((node) => {
-            if (node.geometry && typeof node.geometry.dispose === 'function' && !disposed.has(node.geometry)) {
-                disposed.add(node.geometry);
-                node.geometry.dispose();
+    function disposeTemplate(entry) {
+        if (!entry.resources) return;
+        // A geometry, material or map can be shared across different templates.
+        for (const resource of entry.resources) {
+            const owners = resourceOwners.get(resource);
+            if (owners > 1) {
+                resourceOwners.set(resource, owners - 1);
+            } else {
+                resourceOwners.delete(resource);
+                resource.dispose?.();
             }
+        }
+        entry.resources.clear();
+    }
 
-            forEachMaterial(node.material, (material) => {
-                if (disposed.has(material)) return;
-                forEachMaterialTexture(material, (texture) => {
-                    if (typeof texture.dispose === 'function' && !disposed.has(texture)) {
-                        disposed.add(texture);
-                        texture.dispose();
-                    }
-                });
+    // A deleted object may still be restored without reloading. Check ownership
+    // after the removal/undo transaction and allow a reload to reuse its URLs.
+    function trimUnusedTemplates() {
+        trimTimer = null;
+        if (!retired.size) return;
+        const editor = VRODOS.editor;
+        if (editor.envir.isSceneLoading) {
+            trimTimer = window.setTimeout(trimUnusedTemplates, 2000);
+            return;
+        }
+        const keep = node => retired.delete(instanceRoots.get(node)?.entry);
+        editor.envir.scene.traverse(keep);
+        const history = editor.undoManager;
+        if (history) {
+            for (const stack of [history.undoStack, history.redoStack]) {
+                for (const command of stack) command.object3D?.traverse(keep);
+            }
+        }
+        if (!retired.size) return;
 
-                if (typeof material.dispose === 'function') {
-                    disposed.add(material);
-                    material.dispose();
-                }
-            });
-        });
+        for (const entry of retired) {
+            entries.delete(entry.key);
+            disposeTemplate(entry);
+        }
+        retired.clear();
     }
 
     const cache = {
@@ -359,6 +379,7 @@ VRODOS.loader = VRODOS.loader || {};
 
             const existing = entries.get(key);
             if (existing) {
+                retired.delete(existing);
                 if (existing.status === 'pending') {
                     totals.coalesced++;
                     recordDiagnostic('coalesced');
@@ -375,6 +396,7 @@ VRODOS.loader = VRODOS.loader || {};
             const entry = {
                 key,
                 status: 'pending',
+                instances: 0,
                 template: null,
                 promise: null
             };
@@ -393,7 +415,7 @@ VRODOS.loader = VRODOS.loader || {};
                         animations: Array.isArray(gltf.animations) ? gltf.animations : []
                     };
                     if (entries.get(key) === entry) {
-                        registerTemplateResources(entry.template);
+                        entry.resources = registerTemplateResources(entry.template);
                         entry.batches = planStaticBatches(entry.template);
                         // The worker copies its inputs. GPU preparation can read
                         // the same arrays while the picking trees are built.
@@ -406,7 +428,10 @@ VRODOS.loader = VRODOS.loader || {};
                     return entry.template;
                 })
                 .catch((error) => {
-                    if (entries.get(key) === entry) entries.delete(key);
+                    if (entries.get(key) === entry) {
+                        entries.delete(key);
+                        disposeTemplate(entry);
+                    }
                     throw error;
                 });
 
@@ -430,7 +455,10 @@ VRODOS.loader = VRODOS.loader || {};
                 vrodosGlbCacheInstance: true,
                 vrodosGlbCacheKey: key
             });
-            instanceRoots.add(scene);
+            // Count placements awaiting shader compilation as well as attached ones.
+            entry.instances++;
+            instanceRoots.set(scene, { entry, released: false });
+            retired.delete(entry);
 
             return {
                 scene,
@@ -446,16 +474,34 @@ VRODOS.loader = VRODOS.loader || {};
             );
         },
 
+        releaseInstance(node) {
+            const instance = instanceRoots.get(node);
+            if (!instance) return;
+            const { entry } = instance;
+            if (!instance.released) {
+                instance.released = true;
+                entry.instances--;
+            }
+            if (entries.get(entry.key) === entry) cache.releaseUnused(entry.key);
+        },
+
+        releaseUnused(url) {
+            const entry = entries.get(normalizeKey(url));
+            if (!entry || entry.status !== 'ready' || entry.instances) return;
+            retired.add(entry);
+            if (!trimTimer) trimTimer = window.setTimeout(trimUnusedTemplates, 2000);
+        },
+
         isSharedGeometry(geometry) {
-            return Boolean(geometry && sharedGeometries.has(geometry));
+            return resourceOwners.has(geometry);
         },
 
         isSharedMaterial(material) {
-            return Boolean(material && sharedMaterials.has(material));
+            return resourceOwners.has(material);
         },
 
         isSharedTexture(texture) {
-            return Boolean(texture && sharedTextures.has(texture));
+            return resourceOwners.has(texture);
         },
 
         snapshot() {
@@ -479,24 +525,20 @@ VRODOS.loader = VRODOS.loader || {};
         clear(options) {
             const opts = Object.assign({ dispose: true }, options || {});
             if (opts.dispose) {
-                const disposed = new Set();
-                entries.forEach((entry) => {
-                    if (entry.template) {
-                        disposeTemplate(entry.template, disposed);
-                    }
-                });
+                entries.forEach(disposeTemplate);
             }
 
             entries.clear();
+            retired.clear();
+            if (trimTimer) window.clearTimeout(trimTimer);
+            trimTimer = null;
             pendingTrees.clear();
             for (const job of buildQueue.splice(0)) job.resolve();
             // Running workers must settle before termination. The entry check
             // discards their results even if the same URL is loaded again.
             for (const slot of [primary, helper]) if (!slot.busy) releaseWorker(slot);
-            instanceRoots = new WeakSet();
-            sharedGeometries = new WeakSet();
-            sharedMaterials = new WeakSet();
-            sharedTextures = new WeakSet();
+            instanceRoots = new WeakMap();
+            resourceOwners = new WeakMap();
         }
     };
 

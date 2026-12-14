@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1–9 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–10 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -196,6 +196,32 @@ The Phase 8 baseline and Phase 9 each ran three times in alternating fresh headl
 
 Asset 12647 transferred the same 64,405,876 bytes in nine data submissions across two allocations. All six runs retained the same combined and individual image checksums, ray-grid face checksums, 432 draw calls and 55,630,980 triangles. No WebGL errors occurred. The 8 MiB size limits bytes per chunk, not its duration. The small change in overall loading time falls within run-to-run variation. Peak memory remains unmeasured, and buffers can become resident earlier during the BVH build.
 
+## Phase 10 — Editor memory
+
+- [x] Start the BVH worker's packed node storage at an estimate based on leaf size and grow it as needed. Return only tree data for indirect builds using copied inputs. Terminate idle workers after two seconds. A forced-growth test compares every packed node and triangle index with the unmodified library.
+- [x] Keep advance GPU uploads when any placement is within twice the camera's view width and height, when placement data is uncertain or during placeholder replacement. Distant models keep CPU geometry, picking trees and shader preparation. Three uploads their buffers and maps on first use.
+- [x] Track shared geometry, material and texture owners once per template. After the last placement is disposed, allow two seconds for reuse and defer cleanup while loading. Check live scene objects and undo/redo history before eviction. A model retained for undo keeps its resources until that ownership ends.
+- [x] Check shared templates, repeated placements, undo retention, cache clearing, worker retirement and both camera projections. Ship the updated worker with the editor scripts. WordPress versions the worker URL from both BVH files.
+
+The Phase 9 and Phase 10 comparisons below used one matched pair per scenario in isolated headless Edge sessions on the RTX 2060. Two loader groups used the same three local GLB blobs. Browser DevTools sampled V8 backing storage about every 25 ms on the page and in the two workers. The GPU figures are tracked WebGL buffer sizes plus estimated texture storage including mipmaps. They exclude driver overhead and do not measure physical VRAM. Memory categories have different scopes and sampling times, so their peaks should not be added.
+
+| Metric | Phase 9 | Phase 10 |
+| --- | ---: | ---: |
+| Combined worker backing storage, sampled peak with visible models | 280.8 MiB | 165.2 MiB |
+| Worker backing storage after 3.5 s idle | 207.2 MiB | 0 MiB |
+| Main page backing storage, sampled peak with visible models | 318.7 MiB | 339.5 MiB |
+| Main page backing storage after collection with visible models | 167.8 MiB | 167.8 MiB |
+| WebGL allocations when all three start far outside the view | 212.2 MiB | 0 MiB |
+| WebGL allocations after revealing all three | 218.5 MiB | 218.5 MiB |
+| WebGL allocations after adding another copy of 12647 | 218.5 MiB | 218.5 MiB |
+| WebGL allocations after removing all placements without undo retention | 218.2 MiB | 6.0 MiB |
+| Main page backing storage after removal and collection | 167.5 MiB | 9.1 MiB |
+| Main page JS heap after removal and collection | 16.2 MiB | 5.5 MiB |
+
+After removal the harness waited 2.4 seconds, then requested garbage collection. The remaining 6 MiB of tracked WebGL allocations also remained after an explicit cache clear. Main-page peak storage varied and rose in the visible pair. The CPU benefit measured here is reclaiming unused assets. Full-view rendering retained the same pixel checksum, 432 draw calls and 55,630,980 triangles with no WebGL errors.
+
+In a sudden reveal of all three distant models, the first frame's CPU submission took 177 ms versus 55 ms with eager uploads. This is a tradeoff for delaying about 212 MiB of GPU allocations. The test moved all three into view in one step. Ordinary camera movement and physical VRAM need separate measurements.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
@@ -203,7 +229,8 @@ Asset 12647 transferred the same 64,405,876 bytes in nine data submissions acros
 - [ ] Measure peak GPU memory and input delay on integrated graphics and a browser without native parallel shader compilation. Include placements outside the camera view, since early uploads can make those buffers resident sooner.
 - [x] Profile and optimize the picking-tree queue while preserving face IDs and shared geometry.
 - [x] Profile and split large individual GPU buffer submissions.
-- [ ] Measure peak CPU, worker and GPU memory while BVH builds and uploads overlap. Compare visible, off-camera and repeated placements before changing residency or concurrency limits.
+- [x] Measure page, worker and WebGL memory during overlapping builds and uploads, including off-camera and repeated placements and unretained removal.
+- [ ] Measure a camera approach to distant models and test incremental uploads before they enter view. Check large scene jumps and diary stage changes separately.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
 - [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together, and deploy the classic Three bundle with the editor loaders and asset manager. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.
