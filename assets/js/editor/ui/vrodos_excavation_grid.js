@@ -225,46 +225,102 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         if (changed) window.VRODOS.editor.requestRender('excavation-grid-preview');
     }
 
+    const savedLayer = svg('g', {});
+    const draftLayer = svg('g', {});
+    overlay.append(savedLayer, draftLayer);
+    let projectedAreas = [];
+    let lastAreas;
+    let hiddenArea;
+    let lastWidth;
+    let lastHeight;
+    const projection = new THREE.Matrix4();
+    const previousProjection = new THREE.Matrix4();
+
+    function drawPolygon(layer, area, points, active) {
+        const polygon = svg('polygon', { 'data-area-id': area.id, class: active ? 'active' : '' });
+        const label = svg('text', { 'text-anchor': 'middle' });
+        label.textContent = area.name;
+        layer.append(polygon, label);
+        const item = { area, polygon, label };
+        positionPolygon(item, points);
+        return item;
+    }
+
+    function positionPolygon(item, points) {
+        item.points = points;
+        item.polygon.setAttribute('points', points.join(' '));
+        const [x, y] = labelPosition(points);
+        item.label.setAttribute('x', x);
+        item.label.setAttribute('y', y);
+        const bounds = new THREE.Box2();
+        for (const [px, py] of points) bounds.expandByPoint(new THREE.Vector2(px, py));
+        item.bounds = bounds.expandByScalar(10);
+    }
+
+    function paintSavedAreas(rect) {
+        const records = areas();
+        projection.multiplyMatrices(orbit.object.projectionMatrix, orbit.object.matrixWorldInverse);
+        if (lastAreas !== records) {
+            savedLayer.replaceChildren();
+            projectedAreas = records.map(area =>
+                drawPolygon(savedLayer, area, area.vertices.map(v => project(v, rect)), false));
+            lastAreas = records;
+            hiddenArea = null;
+        } else if (rect.width !== lastWidth || rect.height !== lastHeight || !previousProjection.equals(projection)) {
+            for (const item of projectedAreas) positionPolygon(item, item.area.vertices.map(v => project(v, rect)));
+        }
+        // The editable copy lives above the saved polygons and owns shared edges.
+        if (hiddenArea && hiddenArea.area.id !== draft?.id) {
+            hiddenArea.polygon.style.display = hiddenArea.label.style.display = '';
+            hiddenArea = null;
+        }
+        if (!hiddenArea && draft && !drawing) {
+            hiddenArea = projectedAreas.find(item => item.area.id === draft.id);
+            if (hiddenArea) hiddenArea.polygon.style.display = hiddenArea.label.style.display = 'none';
+        }
+        lastWidth = rect.width;
+        lastHeight = rect.height;
+        previousProjection.copy(projection);
+    }
+
+    let activePolygon;
     function paint() {
         frame = 0;
-        overlay.replaceChildren();
-        if (!environment()?.is2d || !orbit || (!areas().length && !draft)) return;
+        draftLayer.replaceChildren();
+        activePolygon = null;
+        if (!environment()?.is2d || !orbit) {
+            savedLayer.replaceChildren();
+            projectedAreas = [];
+            hiddenArea = null;
+            lastAreas = null;
+            return;
+        }
         const rect = environment().renderer.domElement.getBoundingClientRect();
         const host = overlay.parentElement.getBoundingClientRect();
         Object.assign(overlay.style, { left: rect.left - host.left + 'px', top: rect.top - host.top + 'px',
             width: rect.width + 'px', height: rect.height + 'px' });
         orbit.object.updateWorldMatrix(true, false);
-        if (drawing && draft.vertices.length && !pending) setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
-        const visible = draft ? [...areas().filter((area) => area.id !== draft.id), draft] : areas();
-        for (const area of visible) {
-            const points = area.vertices.map((v) => project(v, rect));
-            if (!points.length) continue;
-            const active = area === draft;
-            overlay.append(svg(active && drawing ? 'polyline' : 'polygon', {
-                points: points.map((v) => v.join(',')).join(' '), class: active ? 'active' : '', 'data-area-id': area.id
-            }));
-            if (active) {
-                for (const [index, [cx, cy]] of points.entries()) {
-                    overlay.append(svg('circle', { cx, cy, r: drawing && !index ? 7 : 4 }));
-                }
-            }
-            if (drawing && active) {
-                if (points.length >= 3) {
-                    const [cx, cy] = points[0];
-                    const left = cx > rect.width / 2;
-                    const cue = svg('g', { class: 'grid-close-cue' });
-                    const hint = svg('text', { x: cx + (left ? -16 : 16), y: cy < 24 ? cy + 24 : cy - 14,
-                        'text-anchor': left ? 'end' : 'start' });
-                    hint.textContent = 'Click to close area';
-                    cue.append(svg('circle', { cx, cy, r: 10 }), hint);
-                    overlay.append(cue);
-                }
-                continue;
-            }
-            const [x, y] = labelPosition(points);
-            const label = svg('text', { x, y, 'text-anchor': 'middle' });
-            label.textContent = area.name;
-            overlay.append(label);
+        paintSavedAreas(rect);
+        if (!draft?.vertices.length) return;
+        if (drawing && !pending) setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
+        const points = draft.vertices.map(v => project(v, rect));
+        if (drawing) {
+            draftLayer.append(svg('polyline', { points: points.join(' '), class: 'active', 'data-area-id': draft.id }));
+        } else {
+            activePolygon = drawPolygon(draftLayer, draft, points, true);
+        }
+        for (const [index, [cx, cy]] of points.entries()) {
+            draftLayer.append(svg('circle', { cx, cy, r: drawing && !index ? 7 : 4 }));
+        }
+        if (drawing && points.length >= 3) {
+            const [cx, cy] = points[0];
+            const left = cx > rect.width / 2;
+            const cue = svg('g', { class: 'grid-close-cue' });
+            const hint = svg('text', { x: cx + (left ? -16 : 16), y: cy < 24 ? cy + 24 : cy - 14,
+                'text-anchor': left ? 'end' : 'start' });
+            hint.textContent = 'Click to close area';
+            cue.append(svg('circle', { cx, cy, r: 10 }), hint);
+            draftLayer.append(cue);
         }
     }
 
@@ -285,10 +341,17 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
 
     function vertexPoint(event, rect) {
         // Reuse a neighbour's exact vertex to author a shared edge.
-        const vertices = areas().filter((area) => area.id !== draft.id).flatMap((area) => area.vertices);
-        const index = nearest(vertices, event, rect);
-        if (index >= 0) return [...vertices[index]];
-        return worldPoint(event, rect);
+        const position = new THREE.Vector2(event.clientX - rect.left, event.clientY - rect.top);
+        let snapped;
+        let distance = 10;
+        for (const { bounds, area, points } of projectedAreas) {
+            if (area.id === draft.id || !bounds.containsPoint(position)) continue;
+            for (const [i, [x, y]] of points.entries()) {
+                const d = Math.hypot(position.x - x, position.y - y);
+                if (d <= distance) { snapped = area.vertices[i]; distance = d; }
+            }
+        }
+        return snapped ? [...snapped] : worldPoint(event, rect);
     }
 
     function worldPoint(event, rect) {
@@ -333,16 +396,14 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         if (vertex >= 0) return { vertex, cursor: 'grab' };
         const position = new window.DOMPoint(event.clientX - rect.left, event.clientY - rect.top);
         // The last painted polygon owns a shared edge, with the selected area drawn on top.
-        const polygons = overlay.querySelectorAll('polygon[data-area-id]');
-        for (let i = polygons.length - 1; i >= 0; i--) {
-            const polygon = polygons[i];
+        for (let i = projectedAreas.length; i >= 0; i--) {
+            const item = i === projectedAreas.length ? activePolygon : projectedAreas[i];
+            if (!item || item === hiddenArea || !item.bounds.containsPoint(position)) continue;
+            const { polygon, area } = item;
             if (polygon.isPointInFill(position) || polygon.isPointInStroke(position)) {
-                const id = polygon.dataset.areaId;
+                const id = area.id;
                 // A shared corner can be the first point of the next area.
-                if (drawing) {
-                    const area = areas().find((item) => item.id === id);
-                    if (!area || nearest(area.vertices, event, rect) >= 0) return null;
-                }
+                if (drawing && nearest(area.vertices, event, rect) >= 0) return null;
                 return id === draft.id ? { cursor: 'move' } : { selectId: id, cursor: 'pointer' };
             }
         }

@@ -62,6 +62,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
     };
 
     const CEL_OUTLINE_TAG = '__cel_outline__';
+    const CEL_OUTLINE_SCALE = 1.04;
     const CEL_OUTLINE_MATERIAL = new THREE.MeshBasicMaterial({
         color: 0xff6600,
         side: THREE.BackSide,
@@ -98,7 +99,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
     }
 
     function isCelOutlineSourceMesh(mesh) {
-        return Boolean(mesh && mesh.isMesh && mesh.name !== CEL_OUTLINE_TAG && mesh.parent);
+        return Boolean(mesh && mesh.isMesh && !mesh.vrodosBatchSource && mesh.name !== CEL_OUTLINE_TAG && mesh.parent);
     }
 
     function getCelOutlineSourceMeshes(object) {
@@ -147,6 +148,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             mesh.parent.remove(mesh);
         }
         mesh.vrodosCelOutlineOwner = null;
+        if (mesh.isInstancedMesh) mesh.dispose();
     }
 
     VRODOS.ui.addCelOutline = function(object) {
@@ -159,9 +161,21 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         const sourceMeshes = getCelOutlineSourceMeshes(object);
 
         sourceMeshes.forEach((child) => {
-            const outline = new THREE.Mesh(child.geometry, CEL_OUTLINE_MATERIAL);
+            const outline = child.vrodosBatch
+                ? new THREE.InstancedMesh(child.geometry, CEL_OUTLINE_MATERIAL, child.vrodosBatch.items.length)
+                : new THREE.Mesh(child.geometry, CEL_OUTLINE_MATERIAL);
             outline.name = CEL_OUTLINE_TAG;
-            outline.scale.setScalar(1.04);
+            if (outline.isInstancedMesh) {
+                const matrix = new THREE.Matrix4();
+                outline.vrodosHullScale = CEL_OUTLINE_SCALE;
+                const scale = new THREE.Vector3().setScalar(CEL_OUTLINE_SCALE);
+                for (const [i, item] of child.vrodosBatch.items.entries()) {
+                    outline.setMatrixAt(i, matrix.copy(item.matrix).scale(scale));
+                }
+                outline.computeBoundingSphere();
+            } else {
+                outline.scale.setScalar(CEL_OUTLINE_SCALE);
+            }
             outline.raycast = () => undefined;
             outline.frustumCulled = child.frustumCulled;
             outline.vrodosCelOutlineOwner = object;

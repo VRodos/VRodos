@@ -54,6 +54,7 @@ VRODOS.utils = VRODOS.utils || {};
         const disposed = new Set();
 
         object.traverse((node) => {
+            if (node.isInstancedMesh) node.dispose();
             const geometryIsShared = Boolean(
                 cache &&
                 typeof cache.isSharedGeometry === 'function' &&

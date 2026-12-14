@@ -452,7 +452,7 @@ VRODOS.utils = VRODOS.utils || {};
     }
 
     function addDirectorGroundGuideMeshTarget(node, targets) {
-        if (!node || !node.isMesh) {
+        if (!node || !node.isMesh || node.vrodosBatchSource) {
             return;
         }
 

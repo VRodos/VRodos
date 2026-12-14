@@ -54,7 +54,7 @@
                 savedDraft = JSON.stringify(saved);
                 diary.revision = saved.revision;
                 diary.gridAreas = saved.gridAreas;
-                changed();
+                clearPreview();
             },
             open: () => { setWorkspaceOpen(false); },
             newId: () => newId('area', diary.gridAreas.map((area) => area.id))
@@ -370,7 +370,15 @@
             }
         }
 
+        // Reuse inherited visibility while scrubbing. A full render or an inline
+        // checkbox edit starts a new timeline snapshot.
+        let timedVisibility;
+        function invalidateTimedVisibility() {
+            timedVisibility = null;
+        }
+
         function timedAssetsByStage() {
+            if (timedVisibility) return timedVisibility;
             const stages = ordered(diary.stages);
             const result = new Map(stages.map((stage) => [stage.stage_id, new Set()]));
             for (const { placementId, changes } of diary.timedAssets) {
@@ -381,6 +389,7 @@
                     if (enabled) result.get(stage.stage_id).add(placementId);
                 }
             }
+            timedVisibility = result;
             return result;
         }
 
@@ -844,6 +853,7 @@
                     if (checked !== (timed.get(previousId)?.has(id) ?? false)) {
                         track.changes.push({ stageId: entry.stage_id, enabled: checked });
                     }
+                    invalidateTimedVisibility();
                     syncScenePreview();
                 }));
                 list.append(item);
@@ -1241,6 +1251,7 @@
         }
 
         function render() {
+            invalidateTimedVisibility();
             syncEntryPoints();
             panel.replaceChildren();
             tabsMount.replaceChildren();
@@ -1254,6 +1265,11 @@
                 return;
             }
             syncSelection();
+            if (workspace.hidden) {
+                renderExcavationTimeline();
+                if (viewport.hidden) syncScenePreview();
+                return;
+            }
             const tabs = row(...[['stages', 'Excavation diary', 'excavation'], ['finds', 'Find diaries', 'find']].map(([id, title, kind]) => {
                 const active = tab === id;
                 const control = button(title, () => {

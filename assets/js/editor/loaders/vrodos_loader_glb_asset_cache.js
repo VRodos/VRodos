@@ -95,8 +95,38 @@ VRODOS.loader = VRODOS.loader || {};
         return scene.clone(true);
     }
 
+    function createDrawBatches(object, batches) {
+        if (!batches.length) return;
+        const nodes = [];
+        object.traverse((node) => nodes.push(node));
+        object.vrodosDrawBatches = [];
+        for (const batch of batches) {
+            const sources = batch.map(item => nodes[item.index]);
+            const first = sources[0];
+            const material = first.material.clone();
+            const draw = new THREE.InstancedMesh(first.geometry, material, sources.length);
+            draw.castShadow = first.castShadow;
+            draw.receiveShadow = first.receiveShadow;
+            draw.renderOrder = first.renderOrder;
+            draw.vrodosBatch = { sources, items: batch };
+            sources.forEach((source, i) => {
+                draw.setMatrixAt(i, batch[i].matrix);
+                source.material = material;
+                source.vrodosBatchSource = true;
+                source.layers.disableAll();
+            });
+            // The original leaves still supply exact bounds, BVH hits, normals and UVs.
+            draw.boundingBox = new THREE.Box3();
+            draw.computeBoundingSphere();
+            draw.raycast = raycastBatch;
+            object.add(draw);
+            object.vrodosDrawBatches.push(draw);
+        }
+    }
+
     function cloneInstanceMaterials(object) {
         object.traverse((node) => {
+            if (node.vrodosBatchSource || node.vrodosBatch) return;
             if (!node.material) return;
 
             if (Array.isArray(node.material)) {
@@ -110,6 +140,68 @@ VRODOS.loader = VRODOS.loader || {};
                 node.material = node.material.clone();
             }
         });
+    }
+
+    function raycastBatch(raycaster, hits) {
+        const sphere = this.boundingSphere.clone().applyMatrix4(this.matrixWorld);
+        if (!raycaster.ray.intersectsSphere(sphere)) return;
+        for (const source of this.vrodosBatch.sources) {
+            source.raycast(raycaster, hits);
+        }
+    }
+
+    // Median splits keep distant copies out of close-up views, even in uneven clusters.
+    function splitBatch(items, batches) {
+        if (items.length <= 64) {
+            batches.push(items);
+            return;
+        }
+        const bounds = new THREE.Box3();
+        for (const item of items) bounds.expandByPoint(item.center);
+        const size = bounds.getSize(new THREE.Vector3());
+        const axis = size.x > size.y && size.x > size.z ? 'x' : size.y > size.z ? 'y' : 'z';
+        items.sort((a, b) => a.center[axis] - b.center[axis]);
+        const middle = Math.floor(items.length / 2);
+        splitBatch(items.slice(0, middle), batches);
+        splitBatch(items.slice(middle), batches);
+    }
+
+    function planStaticBatches(template) {
+        const root = template.scene;
+        if (template.animations.length || !root.isGroup || hasSkinnedMesh(root)) return [];
+        const groups = new Map();
+        let index = 0;
+        root.traverse((mesh) => {
+            const nodeIndex = index++;
+            const mat = mesh.material;
+            if (!staticTriangleCount(mesh) || mesh.children.length || mesh.layers.mask !== 1 ||
+                !mesh.frustumCulled || !mat?.isMeshStandardMaterial || mat.transparent ||
+                mat.transmission || mat.opacity !== 1 || !mat.depthWrite || !mat.visible) return;
+            const matrix = new THREE.Matrix4();
+            for (let node = mesh; node !== root; node = node.parent) {
+                if (!node.visible || node.isLOD || node.scale.x <= 0 || node.scale.y <= 0 || node.scale.z <= 0 ||
+                    (node !== mesh && node.renderOrder)) return;
+                if (node.matrixAutoUpdate) node.updateMatrix();
+                matrix.premultiply(node.matrix);
+            }
+            // Instance normals require orthogonal axes. Nested nonuniform scales may shear.
+            const x = new THREE.Vector3();
+            const y = new THREE.Vector3();
+            const z = new THREE.Vector3();
+            matrix.extractBasis(x, y, z);
+            x.normalize();
+            y.normalize();
+            z.normalize();
+            if (matrix.determinant() <= 0 || Math.max(Math.abs(x.dot(y)), Math.abs(y.dot(z)), Math.abs(z.dot(x))) > 1e-5) return;
+            const key = [mesh.geometry.id, mat.id, mesh.castShadow, mesh.receiveShadow, mesh.renderOrder].join('/');
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push({ index: nodeIndex, matrix, center: new THREE.Vector3().setFromMatrixPosition(matrix) });
+        });
+        const batches = [];
+        for (const items of groups.values()) {
+            if (items.length >= 8) splitBatch(items, batches);
+        }
+        return batches;
     }
 
     let worker;
@@ -258,6 +350,7 @@ VRODOS.loader = VRODOS.loader || {};
                     };
                     if (entries.get(key) === entry) {
                         registerTemplateResources(entry.template);
+                        entry.batches = planStaticBatches(entry.template);
                         await preparePickingTrees(entry);
                         entry.status = 'ready';
                     }
@@ -272,7 +365,7 @@ VRODOS.loader = VRODOS.loader || {};
             return entry.promise;
         },
 
-        instantiate(url) {
+        instantiate(url, category) {
             const key = normalizeKey(url);
             const entry = entries.get(key);
             if (!entry || entry.status !== 'ready' || !entry.template) {
@@ -280,6 +373,8 @@ VRODOS.loader = VRODOS.loader || {};
             }
 
             const scene = cloneSceneGraph(entry.template.scene);
+            const batchable = category === 'walkable-surface' || category === 'decoration';
+            if (batchable) createDrawBatches(scene, entry.batches);
             cloneInstanceMaterials(scene);
             prepareInstanceRaycasts(scene);
             scene.userData = Object.assign({}, scene.userData || {}, {

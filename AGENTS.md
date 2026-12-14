@@ -267,6 +267,7 @@ Template rules:
 - Asset cards and upload notices use the editor-load resolver's readiness contract. Save pending asset references and transforms normally; never publish placeholder geometry or preparation status.
 - `envir.camera` is not used; use `envir.orbitControls.object` for the camera.
 - Editor GLB instances use the shared BVH vendor for precise picking and Director/teleport ground probes on static meshes with at least 2,000 triangles. Build one indirect tree per shared geometry, retain all hits for selection cycling, and request nearest hits only for the Director ground guide. Skip skinned, morphed, instanced, and custom-raycast meshes; release owned trees when cached geometry is disposed.
+- Static editor decorations and walkable surfaces can batch repeated opaque meshes within a placement. Keep the original leaves for bounds and precise BVH hits, cull individual instances and their outlines, and keep draw batches out of saved scene data. See `documentation/editor-performance.md` for measurements and pending checks.
 - Use the cel-shaded back-face hull highlight helpers instead of `OutlinePass`.
 - Use `lil-gui`, not `dat.gui`.
 - Add null guards when accessing `transform_controls.object`.

@@ -62,11 +62,6 @@ final class VRodos_Excavation_Grid {
 	}
 
 	private static function overlaps( array $left, array $right ): bool {
-		foreach ( [ 0, 1 ] as $axis ) {
-			$a = array_column( $left, $axis );
-			$b = array_column( $right, $axis );
-			if ( max( $a ) <= min( $b ) || max( $b ) <= min( $a ) ) return false;
-		}
 		$a = end( $left );
 		foreach ( $left as $b ) {
 			$c = end( $right );
@@ -97,6 +92,7 @@ final class VRodos_Excavation_Grid {
 		if ( ! is_array( $areas ) || ! array_is_list( $areas ) ) throw new InvalidArgumentException( 'Expected a list of grid areas.' );
 		$result = [];
 		$names = [];
+		$bounds = [];
 		foreach ( $areas as $area ) {
 			$id = $area['id'] ?? '';
 			$name = sanitize_text_field( $area['name'] ?? '' );
@@ -115,11 +111,20 @@ final class VRodos_Excavation_Grid {
 			}
 			unset( $v );
 			self::validate_ring( $vertices );
-			foreach ( $result as $other ) {
-				if ( self::overlaps( $vertices, $other['vertices'] ) ) {
-					throw new InvalidArgumentException( $name . ' overlaps ' . $other['name'] . '.' );
+			// Cache each rounded footprint once. Touching edges are allowed.
+			$x = array_column( $vertices, 0 );
+			$z = array_column( $vertices, 1 );
+			$min_x = min( $x );
+			$max_x = max( $x );
+			$min_z = min( $z );
+			$max_z = max( $z );
+			foreach ( $bounds as $key => [ $left, $right, $top, $bottom ] ) {
+				if ( $max_x <= $left || $right <= $min_x || $max_z <= $top || $bottom <= $min_z ) continue;
+				if ( self::overlaps( $vertices, $result[$key]['vertices'] ) ) {
+					throw new InvalidArgumentException( $name . ' overlaps ' . $result[$key]['name'] . '.' );
 				}
 			}
+			$bounds[$id] = [ $min_x, $max_x, $min_z, $max_z ];
 			$names[$name] = true;
 			$result[$id] = compact( 'id', 'name', 'vertices' );
 		}

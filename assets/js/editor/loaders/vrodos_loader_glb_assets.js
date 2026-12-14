@@ -167,6 +167,7 @@ function vrodosLoaderAddGlbSceneObject(object, name, resources3D, loadInfo) {
         VRODOS.editor.envir.markDirectorGroundGuideTargetsDirty?.();
     }
     finalObject.isSelectableMesh = true;
+    if (object.scene.vrodosDrawBatches) finalObject.vrodosDrawBatches = object.scene.vrodosDrawBatches;
     if (replacingPlaceholder) {
         if (typeof VRODOS.loader.prepareLoadedGlbRootMaterial === 'function') VRODOS.loader.prepareLoadedGlbRootMaterial(finalObject);
         if (VRODOS.editor.selection.get() === finalObject && typeof VRODOS.ui.addCelOutline === 'function') VRODOS.ui.addCelOutline(finalObject);
@@ -762,7 +763,7 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
                 results.push(null);
                 continue;
 			}
-            const object = VRODOS.loader.glbAssetCache.instantiate(request.loadInfo.loadUrl);
+            const object = VRODOS.loader.glbAssetCache.instantiate(request.loadInfo.loadUrl, request.resource.category_slug);
             const finalObject = vrodosLoaderAddGlbSceneObject(
                 object,
                 request.name,

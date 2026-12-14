@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as THREE from 'three';
+import * as bvh from 'three-mesh-bvh';
+
+const ctx = vm.createContext({
+    THREE, console, document: { getElementById: () => null },
+    VRODOS_COLLISION_BVH: bvh, VRODOSGlbLighting: { normalize() {} }
+});
+ctx.window = ctx;
+for (const name of ['vrodos_namespace', 'core/vrodos_editor_core_utils',
+    'render/vrodos_editor_environment_helpers', 'render/vrodos_editor_scene_environment',
+    'loaders/vrodos_loader_glb_asset_cache', 'scene/vrodos_scene_registry', 'scene/vrodos_scene_selection',
+    'scene/vrodos_scene_disposal', 'scene/vrodos_scene_persistence', 'scene/vrodos_undo_engine']) {
+    vm.runInContext(readFileSync(new URL('../assets/js/editor/' + name + '.js', import.meta.url), 'utf8'), ctx);
+}
+const { editor, loader, ui, utils, exporter, editorRender } = ctx.VRODOS;
+const env = editor.envir = { celOutlineMeshes: new Set(), bindDirectorGroundGuideSceneMutationHooks() {} };
+editorRender.installSceneEnvironmentMethods(env);
+env.loadSceneEnvironmentTexture = () => {};
+env.createEditorScene();
+const { scene } = env;
+const cache = loader.glbAssetCache;
+const template = new THREE.Group();
+const geometry = new THREE.TorusGeometry(1, 0.25, 20, 60);
+const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+const glass = new THREE.MeshStandardMaterial({ transparent: true });
+for (let i = 0; i < 80; i++) {
+    const parent = new THREE.Group();
+    parent.position.x = (i - 40) * 4;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'ring' + i;
+    mesh.scale.set(1, 1.1, 1);
+    parent.add(mesh);
+    template.add(parent);
+    if (i < 8) {
+        const mirrored = new THREE.Mesh(geometry, material);
+        mirrored.scale.x = -1;
+        mirrored.position.y = 5;
+        const transparent = new THREE.Mesh(geometry, glass);
+        transparent.position.y = -5;
+        template.add(mirrored, transparent);
+    }
+}
+await cache.load('rings', () => ({ scene: template }));
+const raw = cache.instantiate('rings').scene;
+const model = cache.instantiate('rings', 'walkable-surface').scene;
+const other = cache.instantiate('rings', 'decoration').scene;
+assert.equal(model.vrodosDrawBatches.length, 2);
+assert.equal(model.vrodosDrawBatches.reduce((n, batch) => n + batch.count, 0), 80);
+assert.equal(model.getObjectByName('ring0').material, model.getObjectByName('ring1').material);
+assert.notEqual(model.getObjectByName('ring0').material, other.getObjectByName('ring0').material);
+assert.equal(template.getObjectByName('ring0').layers.mask, 1);
+assert.equal(model.getObjectByName('ring0').raycast, bvh.acceleratedRaycast);
+await cache.load('animated', () => ({ scene: template, animations: [{}] }));
+assert.equal(cache.instantiate('animated', 'decoration').scene.vrodosDrawBatches, undefined);
+for (const object of [model, raw]) {
+    Object.assign(object, { name: 'site', category_name: 'Walkable Surface', category_slug: 'walkable-surface',
+        asset_id: 24, isSelectableMesh: true, locked: false });
+    object.rotation.set(0.3, 0.4, 0);
+    object.scale.set(2, 1.4, 3);
+    object.updateMatrixWorld(true);
+}
+const bounds = object => new THREE.Box3().setFromObject(object);
+assert.ok(bounds(raw).equals(bounds(model)), 'helper geometry cannot inflate rotated bounds');
+const ray = new THREE.Raycaster();
+function hits(object, x) {
+    const origin = object.localToWorld(new THREE.Vector3(x, 0, 4));
+    ray.set(origin, object.localToWorld(new THREE.Vector3(x, 0, 0)).sub(origin).normalize());
+    return ray.intersectObject(object, true).map(h => [h.object.name, h.faceIndex, h.distance, ...h.uv.toArray(),
+        ...h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray()]);
+}
+assert.equal(hits(model, 0).length, 0, 'a ray through a hole misses the ring');
+assert.ok(hits(raw, 1).length >= 2);
+assert.deepEqual(hits(model, 1), hits(raw, 1), 'all surface hits, normals and UVs match');
+ray.firstHitOnly = true;
+assert.deepEqual(hits(model, 1), hits(raw, 1), 'ground probes return the original mesh');
+const serialize = () => JSON.parse(new exporter.SceneExporter().parse(scene)).objects;
+editor.sceneRegistry.add(raw);
+const reference = serialize();
+assert.equal(Object.keys(reference).length, 1);
+editor.sceneRegistry.remove(raw);
+model.uuid = raw.uuid;
+editor.sceneRegistry.add(model);
+assert.deepEqual(serialize(), reference);
+const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
+camera.position.z = 20;
+camera.updateMatrixWorld();
+ui.addCelOutline(model);
+scene.updateMatrixWorld(true);
+scene.onBeforeRender(null, scene, camera);
+const batch = model.vrodosDrawBatches.find(draw => draw.count > 0);
+assert.ok(batch.count < 40, 'partial batches omit offscreen instances');
+const outline = batch.children[0];
+assert.ok(outline.isInstancedMesh);
+assert.equal(outline.count, batch.count);
+const version = batch.instanceMatrix.version;
+scene.onBeforeRender(null, scene, camera);
+assert.equal(batch.instanceMatrix.version, version, 'unchanged visibility does not upload instance matrices');
+const transform = new THREE.Matrix4();
+batch.getMatrixAt(0, transform);
+const hull = new THREE.Matrix4();
+outline.getMatrixAt(0, hull);
+assert.equal(hull.elements[12], transform.elements[12], 'the outline scales around each copy');
+assert.ok(Math.abs(hull.elements[0] - 1.04 * transform.elements[0]) < 1e-6);
+assert.deepEqual(serialize(), reference, 'outlines stay out of scene JSON');
+let disposed = 0;
+outline.addEventListener('dispose', () => disposed++);
+ui.removeCelOutline(model);
+assert.equal(disposed, 1);
+editor.transforms = { syncProxyToObject() {} };
+editor.selection.select = () => {};
+const state = x => ({ pos: { x, y: 0, z: 0 }, rot: { x: 0.3, y: 0.4, z: 0 }, scale: { x: 2, y: 1.4, z: 3 } });
+const command = new editor.TransformCommand(model, state(0), state(15));
+command.execute();
+editor.undoManager.add(command);
+assert.equal(serialize().site.position[0], 15);
+editor.undoManager.undo();
+assert.deepEqual(serialize(), reference);
+assert.deepEqual(hits(model, 1), hits(raw, 1));
+editor.undoManager.redo();
+assert.equal(serialize().site.position[0], 15);
+batch.addEventListener('dispose', () => disposed++);
+utils.disposeObject(model);
+assert.equal(disposed, 2, 'release instance buffers on placement disposal');
+assert.ok(geometry.boundsTree, 'other placements retain their shared tree');
+cache.clear();
+console.log('Editor instancing, visibility, outlines, picking, undo and scene export passed.');
