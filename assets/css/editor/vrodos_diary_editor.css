@@ -25,6 +25,8 @@
 }
 #excavation-grid-overlay polyline { fill: none; }
 #excavation-grid-overlay .active { stroke: #fbbf24; }
+#excavation-grid-overlay .grid-next { stroke: #fbbf24; stroke-width: 2; stroke-dasharray: 6 4; }
+#excavation-grid-overlay .grid-length { font-size: 12px; fill: #fde68a; }
 #excavation-grid-overlay circle { fill: #fbbf24; stroke: #292524; }
 #vr_editor_main_div canvas[data-grid-cursor="grab"] { cursor: grab; }
 #vr_editor_main_div canvas[data-grid-cursor="grabbing"] { cursor: grabbing; }
@@ -62,6 +64,9 @@
     font-size: .85rem;
 }
 #excavation-grid-panel label { display: grid; flex: 1 1 7rem; min-width: 0; gap: .1rem; }
+#excavation-grid-panel label:has(#excavation-grid-snap) { flex: 0 0 5.2rem; }
+#excavation-grid-totals { flex: 1 0 100%; order: 1; color: #fde68a; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+#excavation-grid-totals:empty { display: none; }
 #excavation-grid-panel :is(input, select) { min-width: 0; width: 100%; }
 #excavation-grid-panel > header { flex-basis: 100%; display: flex; align-items: center; gap: .6rem; }
 #excavation-grid-mode { color: #5eead4; white-space: nowrap; }

@@ -193,6 +193,7 @@ class VRodos_Asset_Manager {
 			'ajax-script_surface_texture',
 			'vrodos_rayCasters',
 			'vrodos_auxControlers',
+			'vrodos-measurements',
 			'vrodos_BordersFinder',
 			'vrodos_teleport',
 			'vrodos_loader_object_factories',
@@ -232,7 +233,7 @@ class VRodos_Asset_Manager {
 			$diary_script = 'js/editor/ui/vrodos_diary_editor.js';
 			$diary_style = 'css/editor/vrodos_diary_editor.css';
 			$grid_script = 'js/editor/ui/vrodos_excavation_grid.js';
-			wp_enqueue_script( 'vrodos-excavation-grid', VRodos_Path_Manager::asset_url( $grid_script ), [ 'vrodos_HierarchyViewer' ], (string) filemtime( VRodos_Path_Manager::asset_path( $grid_script ) ), true );
+			wp_enqueue_script( 'vrodos-excavation-grid', VRodos_Path_Manager::asset_url( $grid_script ), [ 'vrodos_HierarchyViewer', 'vrodos-measurements' ], (string) filemtime( VRodos_Path_Manager::asset_path( $grid_script ) ), true );
 			wp_enqueue_script( 'vrodos-diary-editor', VRodos_Path_Manager::asset_url( $diary_script ), [ 'vrodos-excavation-grid' ], (string) filemtime( VRodos_Path_Manager::asset_path( $diary_script ) ), true );
 			wp_enqueue_style( 'vrodos-diary-editor', VRodos_Path_Manager::asset_url( $diary_style ), [], (string) filemtime( VRodos_Path_Manager::asset_path( $diary_style ) ) );
 		}
@@ -410,6 +411,7 @@ class VRodos_Asset_Manager {
       ['vrodos_keyButtons', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_keyboard_controls.js' ), ['vrodos_namespace', 'vrodos_editor_environment_helpers', 'vrodos_three_vendor_bundle'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_keyboard_controls.js' ) )],
       ['vrodos_rayCasters', VRodos_Path_Manager::editor_js_url( 'scene/vrodos_scene_raycasting.js' ), ['vrodos_namespace', 'vrodos_scene_light_artifacts', 'vrodos_editor_services', 'vrodos_auxControlers'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/scene/vrodos_scene_raycasting.js' ) )],
       ['vrodos_property_panel', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_property_panel.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_property_panel.js' ) )],
+      ['vrodos-measurements', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_measurements.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_measurements.js' ) )],
       ['vrodos_property_categories', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_property_categories.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_property_categories.js' ) )],
       ['vrodos_auxControlers', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_property_controls.js' ), ['vrodos_namespace', 'vrodos_UndoEngine', 'vrodos_property_panel', 'vrodos_property_categories', 'vrodos_editor_core_utils', 'vrodos_ui_helpers', 'vrodos_scene_light_artifacts', 'vrodos_editor_services', 'vrodos_loader_generated_assets', 'ajax-script_surface_texture'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_property_controls.js' ) )],
       ['vrodos_BordersFinder', VRodos_Path_Manager::editor_js_url( 'scene/vrodos_scene_bounds.js' ), ['vrodos_namespace', 'vrodos_scene_registry', 'vrodos_three_vendor_bundle']],
@@ -438,7 +440,7 @@ class VRodos_Asset_Manager {
       ['vrodos_scene_canvas_events_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_scene_canvas_events_ui.js' ), ['vrodos_namespace', 'vrodos_scene_canvas_drop_ui', 'vrodos_rayCasters', 'ajax-script_savescene']],
       ['vrodos_scene_list_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_scene_list_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'ajax-script_deletescene']],
       ['vrodos_floating_panels', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_floating_panels.js' ), ['vrodos_namespace', 'vrodos_ui_helpers']],
-      ['vrodos_editor_shell_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_shell_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_auxControlers', 'vrodos_scripts', 'ajax-script_uploadimage']],
+      ['vrodos_editor_shell_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_shell_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_auxControlers', 'vrodos_scripts', 'ajax-script_uploadimage'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_editor_shell_ui.js' ) )],
       ['vrodos_editor_toolbar_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_toolbar_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_3d_editor_environmentals', 'vrodos_BordersFinder', 'vrodos_movePointerLocker', 'vrodos_scripts', 'ajax-script_savescene', 'vrodos_addRemoveOne'], $editor_toolbar_version],
       ['vrodos_compile_dialog_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_compile_dialog_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_compile_dialogue', 'vrodos_CompileUI_Profiles', 'ajax-script_compile', 'ajax-script_savescene'], $compile_dialog_ui_version],
       ['vrodos_icons', VRodos_Path_Manager::editor_js_url( 'vrodos_icons.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/vrodos_icons.js' ) )],
@@ -481,7 +483,7 @@ class VRodos_Asset_Manager {
 		$asset_browser_css_path    = VRodos_Path_Manager::asset_path( 'css/editor/vrodos_3D_editor_browser.css' );
 		$asset_browser_css_version = (string) filemtime( $asset_browser_css_path );
 		wp_register_style( 'vrodos_backend', VRodos_Path_Manager::css_url( 'admin/vrodos_backend.css' ) );
-		wp_register_style( 'vrodos_3D_editor', VRodos_Path_Manager::css_url( 'editor/vrodos_3D_editor.css' ) );
+		wp_register_style( 'vrodos_3D_editor', VRodos_Path_Manager::css_url( 'editor/vrodos_3D_editor.css' ), [], (string) filemtime( VRodos_Path_Manager::asset_path( 'css/editor/vrodos_3D_editor.css' ) ) );
 		wp_register_style( 'vrodos_lilgui', VRodos_Path_Manager::vendor_url( 'lil-gui/lil-gui.css' ), [], $browser_library_versions['lil-gui'] );
 		wp_register_style( 'vrodos_dashboard_table', VRodos_Path_Manager::css_url( 'admin/vrodos_dashboard_table_style.css' ) );
 		wp_register_style( 'vrodos_3D_editor_browser', VRodos_Path_Manager::css_url( 'editor/vrodos_3D_editor_browser.css' ), [], $asset_browser_css_version );

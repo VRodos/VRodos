@@ -147,6 +147,10 @@ VRODOS.ui.onMouseUp = function(event) {
     const dx = event.clientX - _mouseDownPos.x;
     const dy = event.clientY - _mouseDownPos.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
+    if (VRODOS.ui.measurements?.calibrating) {
+        if (event.button === 0 && dist <= _CLICK_THRESHOLD) VRODOS.ui.measurements.pick(event);
+        return;
+    }
 
     // Always trigger auto-save on mouseup
     if (typeof VRODOS.api.saveSceneEventHandler === 'function') {

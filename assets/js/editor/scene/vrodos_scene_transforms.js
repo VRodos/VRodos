@@ -133,13 +133,13 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             return;
         }
 
-        controls.enabled = true;
+        controls.enabled = !VRODOS.ui.measurements?.calibrating;
 
         if (helper) {
             if (!helper._vrodosTransformHelperPrepared) {
                 transforms.prepareHelper(helper);
             }
-            helper.visible = Boolean(controls.object);
+            helper.visible = controls.enabled && Boolean(controls.object);
             helper.updateMatrixWorld(true);
         }
     }
@@ -167,7 +167,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         if (!object || !oldTRS) return false;
 
         return object.position.distanceToSquared(oldTRS.pos) > 0.000001 ||
-            object.scale.distanceToSquared(oldTRS.scale) > 0.000001 ||
+            !object.scale.equals(oldTRS.scale) ||
             Math.abs(object.rotation.x - oldTRS.rot.x) > 0.0001 ||
             Math.abs(object.rotation.y - oldTRS.rot.y) > 0.0001 ||
             Math.abs(object.rotation.z - oldTRS.rot.z) > 0.0001;

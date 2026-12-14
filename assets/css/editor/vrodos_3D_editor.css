@@ -71,6 +71,69 @@
 	max-height: min(85vh, calc(100vh - 32px));
 }
 
+#metric-overlay, #metric-guide {
+	position: absolute;
+	pointer-events: none;
+	overflow: hidden;
+	z-index: 1;
+}
+#metric-overlay[hidden], #metric-panel[hidden], #metric-panel [hidden],
+#metric-overlay:not([data-plan]) #metric-bar { display: none; }
+#metric-overlay[data-plan] {
+	--grid-line: rgb(100 134 165 / 40%);
+	background-image: linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+		linear-gradient(var(--grid-line) 1px, transparent 1px);
+}
+#metric-bar {
+	position: absolute;
+	top: 108px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: rgb(15 23 42 / 88%);
+	border-radius: 4px;
+	color: white;
+	padding: 2px 0 6px;
+	box-shadow: 0 0 0 4px rgb(15 23 42 / 88%);
+	text-align: center;
+	font: 600 12px/16px system-ui, sans-serif;
+}
+#metric-bar::after {
+	content: "";
+	display: block;
+	height: 5px;
+	border: solid #5eead4;
+	border-width: 0 2px 2px;
+}
+#metric-guide { inset: 0; width: 100%; height: 100%; stroke: #fbbf24; stroke-width: 2; fill: #0f172a; }
+#vr_editor_main_div canvas[data-calibrating] { cursor: crosshair; }
+#metric-panel {
+	flex: none;
+	padding: 8px 12px;
+	border-top: 1px solid rgb(255 255 255 / 10%);
+	color: #e2e8f0;
+	font: 12px/1.4 system-ui, sans-serif;
+}
+#metric-size, #metric-actions, #metric-entry { display: flex; gap: 6px; margin-top: 5px; }
+#metric-size span { flex: 1; color: #cbd5e1; font-size: 11px; min-width: 0; }
+#metric-size b { display: block; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#metric-panel :is(button, input, select) {
+	min-width: 0;
+	padding: 4px 6px;
+	border-radius: 5px;
+	border: 1px solid #475569;
+	background: #0f172a;
+	color: #f1f5f9;
+	font: inherit;
+}
+#metric-apply, #metric-entry select { flex: none; }
+#metric-actions button { flex: 1; }
+#metric-panel button:disabled { opacity: .5; }
+#metric-panel button:not(:disabled):hover { border-color: #5eead4; }
+#metric-panel :is(#metric-start, #metric-apply) { background: #115e59; border-color: #0d9488; }
+#metric-status { margin: 4px 0; color: #fde68a; }
+#metric-cancel { margin-top: 5px; }
+#vrodos-scene-editor #object-controls-panel:has(#metric-calibration:not([hidden])) #object-properties-container { display: none !important; }
+
 #vrodos-scene-editor #object-controls-panel #numerical_gui-container {
 	min-height: 0;
 	overflow-y: auto;

@@ -26,7 +26,8 @@ VRODOS.utils = VRODOS.utils || {};
 
     const zoom = Object.freeze({
         min: 10,
-        max: 5000,
+        // A 100,000 m orthographic frustum needs this zoom to inspect centimetre grid steps.
+        max: 500000,
         fallback: 600
     });
 

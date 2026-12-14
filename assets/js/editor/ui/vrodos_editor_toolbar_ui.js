@@ -329,6 +329,7 @@ VRODOS.api = VRODOS.api || {};
             }
 
             setDimensionButtonState(dimensionButton, envir);
+            VRODOS.ui.measurements?.refresh();
             syncProjectionButton();
             requestRender('dimension-toggle');
         });

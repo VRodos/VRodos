@@ -8,6 +8,8 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     const overlay = control('overlay');
     const select = control('area');
     const name = control('name');
+    const snap = control('snap');
+    const totals = control('totals');
     const undo = control('undo');
     const remove = control('delete');
     const cancel = control('cancel');
@@ -52,6 +54,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     }
 
     function selectArea(id = '') {
+        drawingHover = null;
         const area = areas().find((item) => item.id === id);
         draft = area ? { ...area, vertices: area.vertices.map((v) => [...v]) } : { id: newId(), vertices: [] };
         drawing = !area;
@@ -284,9 +287,63 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     }
 
     let activePolygon;
+    function measure(vertices) {
+        const [x0, z0] = vertices[0];
+        let twiceArea = 0;
+        const lengths = vertices.map(([x, z], index) => {
+            const [nx, nz] = vertices[(index + 1) % vertices.length];
+            twiceArea += (x - x0) * (nz - z0) - (nx - x0) * (z - z0);
+            return Math.hypot(nx - x, nz - z);
+        });
+        return { lengths, perimeter: lengths.reduce((sum, length) => sum + length, 0),
+            area: Math.abs(twiceArea) / 2, winding: twiceArea < 0 ? -1 : 1 };
+    }
+
+    function distanceLabel(length) {
+        return length.toFixed(length < 0.1 ? 4 : 2) + ' m';
+    }
+
+    function paintMeasurements(points, rect) {
+        const vertices = draft.vertices.slice();
+        const closing = drawing && canClose(drawingHover, rect);
+        const cursor = drawing && drawingHover && !closing && vertexPoint(drawingHover, rect);
+        const projected = points.slice();
+        if (cursor && (cursor[0] !== vertices.at(-1)[0] || cursor[1] !== vertices.at(-1)[1])) {
+            vertices.push(cursor);
+            projected.push(project(cursor, rect));
+        }
+        const { lengths, perimeter, area, winding } = measure(vertices);
+        if (vertices.length >= 3) {
+            totals.textContent = 'Perimeter ' + distanceLabel(perimeter) + '   ·   Area ' +
+                area.toFixed(area < 0.01 ? 6 : area < 1 ? 4 : 2) + ' m²';
+        } else {
+            totals.textContent = vertices.length === 2 ? 'Length ' + distanceLabel(lengths[0]) : '';
+        }
+        const edges = drawing && !closing ? vertices.length - 1 : vertices.length;
+        for (let i = 0; i < edges; i++) {
+            const [x, y] = projected[i];
+            const [nx, ny] = projected[(i + 1) % vertices.length];
+            const live = drawing && i === points.length - 1;
+            if (live) draftLayer.append(svg('line', { x1: x, y1: y, x2: nx, y2: ny, class: 'grid-next' }));
+            const span = Math.hypot(nx - x, ny - y);
+            if (!live && span < 48) continue;
+            const midX = (x + nx) / 2;
+            const midY = (y + ny) / 2;
+            let normal = winding / Math.max(1, span);
+            const labelX = midX + (ny - y) * 28 * normal;
+            const labelY = midY - (nx - x) * 15 * normal;
+            if (labelX < 28 || labelX > rect.width - 28 || labelY < 10 || labelY > rect.height - 10) normal *= -1;
+            const label = svg('text', { class: 'grid-length', 'text-anchor': 'middle',
+                x: midX + (ny - y) * 28 * normal, y: midY - (nx - x) * 15 * normal + 4 });
+            label.textContent = distanceLabel(lengths[i]);
+            draftLayer.append(label);
+        }
+    }
+
     function paint() {
         frame = 0;
         draftLayer.replaceChildren();
+        totals.textContent = '';
         activePolygon = null;
         if (!environment()?.is2d || !orbit) {
             savedLayer.replaceChildren();
@@ -295,11 +352,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
             lastAreas = null;
             return;
         }
-        const rect = environment().renderer.domElement.getBoundingClientRect();
-        const host = overlay.parentElement.getBoundingClientRect();
-        Object.assign(overlay.style, { left: rect.left - host.left + 'px', top: rect.top - host.top + 'px',
-            width: rect.width + 'px', height: rect.height + 'px' });
-        orbit.object.updateWorldMatrix(true, false);
+        const rect = window.VRODOS.ui.measurements.alignOverlay(overlay, orbit.object);
         paintSavedAreas(rect);
         if (!draft?.vertices.length) return;
         if (drawing && !pending) setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
@@ -309,6 +362,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         } else {
             activePolygon = drawPolygon(draftLayer, draft, points, true);
         }
+        paintMeasurements(points, rect);
         for (const [index, [cx, cy]] of points.entries()) {
             draftLayer.append(svg('circle', { cx, cy, r: drawing && !index ? 7 : 4 }));
         }
@@ -351,7 +405,12 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
                 if (d <= distance) { snapped = area.vertices[i]; distance = d; }
             }
         }
-        return snapped ? [...snapped] : worldPoint(event, rect);
+        return snapped ? [...snapped] : worldPoint(event, rect)?.map(snapCoordinate);
+    }
+
+    function snapCoordinate(value) {
+        const step = Number(snap.value);
+        return step ? Number((Math.round(value / step) * step).toFixed(4)) : value;
     }
 
     function worldPoint(event, rect) {
@@ -378,7 +437,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     }
 
     function lock(checking) {
-        name.disabled = select.disabled = remove.disabled = cancel.disabled = checking;
+        name.disabled = select.disabled = snap.disabled = remove.disabled = cancel.disabled = checking;
         toggle.disabled = checking || !available();
         syncMode();
     }
@@ -416,6 +475,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         const rect = canvas.getBoundingClientRect();
         if (drawing && event.type === 'pointerout') {
             drawingHover = null;
+            schedule();
             setCursor('crosshair');
             return;
         }
@@ -423,6 +483,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         if (drawing && draft.vertices.length && ['pointermove', 'pointerdown', 'pointerup'].includes(event.type)) {
             drawingHover = { clientX: event.clientX, clientY: event.clientY };
             setCursor(canClose(drawingHover, rect) ? 'close-polygon' : 'crosshair');
+            schedule();
         }
         if (!pointer && event.type === 'pointermove') {
             if (!drawing || !draft.vertices.length) setCursor(hit(event, rect)?.cursor || (drawing ? 'crosshair' : undefined));
@@ -474,8 +535,9 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
             } else if (pointer.origin) {
                 const p = worldPoint(event, rect);
                 if (p) {
-                    const dx = p[0] - pointer.origin[0];
-                    const dz = p[1] - pointer.origin[1];
+                    // Snap the displacement once so moving never reshapes a surveyed outline.
+                    const dx = snapCoordinate(p[0] - pointer.origin[0]);
+                    const dz = snapCoordinate(p[1] - pointer.origin[1]);
                     draft.vertices = pointer.vertices.map(([x, z]) => [Number((x + dx).toFixed(4)), Number((z + dz).toFixed(4))]);
                 }
             }
@@ -516,6 +578,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         name.focus();
     });
     select.addEventListener('change', () => switchArea(select.value));
+    snap.addEventListener('change', schedule);
     undo.addEventListener('click', () => {
         draft.vertices.pop();
         updateArea();

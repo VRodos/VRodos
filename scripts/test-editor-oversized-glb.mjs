@@ -3,15 +3,16 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as THREE from 'three';
 
-let invalidations = 0;
-const warnings = [];
 const envir = { isSceneLoading: true };
 const context = vm.createContext({
     THREE,
-    console: { warn: (...args) => warnings.push(args) },
     VRODOS: {
         data: {},
-        editor: { envir, sceneRegistry: { invalidateBounds() { invalidations++; } } },
+        editor: { envir, sceneRegistry: {} },
+        api: {
+            showSceneLoadingProgress() {}, hideSceneLoadingProgress() {},
+            configureSceneLoadingManager(manager, options) { manager.onLoad = options.onLoad; }
+        },
         loader: {},
         ui: {},
         utils: {}
@@ -28,21 +29,26 @@ function placement(width, height, depth, scale) {
     return root;
 }
 
-const mountain = placement(592843, 327992, 371936, -0.016);
-const mountainRecord = { asset_id: 5553, trs: { scale: [-0.016, -0.016, -0.016] } };
-assert.equal(context.VRODOS.loader.fitOversizedGlbPlacement(mountain, mountainRecord), true);
-const fittedSize = new THREE.Box3().setFromObject(mountain).getSize(new THREE.Vector3());
-assert.ok(Math.abs(fittedSize.x - 25) < 0.0001, 'a kilometer-scale import should fit within 25 scene units');
-assert.ok(mountain.scale.x > 0 && mountain.scale.y > 0 && mountain.scale.z > 0, 'three negative axes should become a positive uniform scale');
-assert.deepEqual(mountainRecord.trs.scale, mountain.scale.toArray(), 'the saved placement should use the fitted scale');
-assert.equal(invalidations, 1);
-assert.equal(warnings.length, 1);
-
-const ordinary = placement(20, 10, 15, 1);
-const ordinaryRecord = { trs: { scale: [1, 1, 1] } };
-assert.equal(context.VRODOS.loader.fitOversizedGlbPlacement(ordinary, ordinaryRecord), false);
-assert.deepEqual(ordinary.scale.toArray(), [1, 1, 1], 'ordinary assets keep their authored scale');
-assert.deepEqual(ordinaryRecord.trs.scale, [1, 1, 1], 'ordinary placement records stay unchanged');
+for (const path of ['core/vrodos_editor_core_utils.js', 'scene/vrodos_scene_object_actions.js']) {
+    vm.runInContext(readFileSync(new URL('../assets/js/editor/' + path, import.meta.url), 'utf8'), context);
+}
+const { api, ui, editor, loader, utils } = context.VRODOS;
+loader.LoaderMulti = class { async load(manager) { manager.onLoad(); } };
+loader.prepareLoadedGlbRootMaterial = () => {};
+for (const [width, scale] of [[1, 1], [500, 1], [592843, -0.016], [500000, 0.001]]) {
+    const root = placement(width, 1, 1, 1);
+    const record = { trs: { scale: [scale, scale, scale] } };
+    editor.sceneRegistry.get = () => root;
+    utils.sceneGetObjectRecord = () => record;
+    ui.finalizeSceneObjectAdd = object => {
+        assert.deepEqual(object.scale.toArray(), [scale, scale, scale]);
+        assert.deepEqual(record.trs.scale, object.scale.toArray());
+    };
+    await api.createGlbAsset('terrain');
+    assert.ok(root.userData.vrodosEditorAddFinalized);
+    const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+    assert.ok(Math.abs(size.x - width * Math.abs(scale)) < 1e-6);
+}
 
 // Reopening a saved, deliberately enlarged terrain must never fit it again.
 const authored = placement(123.2, 16.3, 86.34, 4.058442);

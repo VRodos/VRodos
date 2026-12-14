@@ -13,11 +13,23 @@ Use **Upload walkable GLB** on a timeline point or **Upload find GLB** on a find
 - Set the geometry that visitors will stand on to **Walkable Surface** with collision enabled. Decorative finds and annotations can have collision disabled. When collision changes across entries, select **Safe viewpoint** in the Hierarchy Viewer. Use the normal Move gizmo to position the amber marker on ground with clearance in every entry. Use the lock icon on its hierarchy row to keep it in place, then save the scene.
 - In desktop and mobile browser playback, use the left and right chevrons to step between entries, or open the date index to jump to a specific entry. The index closes after selection. In immersive VR, click the left thumbstick to open the diary and point at an entry. If the new geometry would leave the viewer without support or clearance, the client moves to the shared safe viewpoint along the same path used by teleport points, then reveals the new geometry. With reduced motion enabled, the scene swaps as soon as the models are ready.
 
-## Find entries and CSV
+## Real-world dimensions and excavation areas
+
+One scene unit is one metre in every project type, including desktop and VR builds. Select a GLB to see **Dimensions** in Object Controls. Width, height and depth follow the model's X, Y and Z axes at its current scale. Rotating a placement leaves these values unchanged. **Frame model** moves the editor camera to fit the selection. New placements keep their original size even for large sites. Previously resized placements keep their saved scale.
+
+Check scale before drawing the grid or placing finds. If a scan has a known reference length, choose **Calibrate scale**, click both ends of that reference on the same model, enter the true distance in m, cm or mm, then click **Apply**. The measurement is the straight 3D distance between the surface hits on the loaded mesh. A long reference is easier to pick accurately. For example, entering 100 cm for a measured 2 m reference halves all three scale values. **Esc** cancels. **Undo** reverses an applied calibration.
+
+Calibration affects only that placement around its origin. Other stages, finds, grid vertices and the original asset stay unchanged. Check their alignment separately. Rebuild the project to publish the saved scale.
+
+In **2D**, the scale bar shows one square of the reference grid. It adjusts with zoom. Excavation measurements use the horizontal X/Z plan, so a sloping surface can have a longer 3D distance.
 
 In the **2D** top view of an Archaeological Site, turn on **Excavation Grid**. With **New area** selected, **Draw area** is already active. Click to place corners and give the area a unique name. Click the first corner again to close and save the polygon. Nearby corners snap together so adjacent areas can share an exact edge. **Undo vertex** removes the last corner while drawing.
 
+Use **Snap to** for 1 cm, 5 cm, 10 cm, 50 cm or 1 m increments from the scene origin. It starts off. Shared corners and closing the outline take priority. A dashed line previews the next edge. The panel includes the closing edge in its perimeter and previews the enclosed area from three corners onward. A 5 × 4 m rectangle measures 18 m around and 20 m² inside. Zoom in to read short edges. These guides stay in the editor.
+
 In grid edit mode, scene objects stay visible as a reference. Only grid polygons are editable, and you can still pan and zoom the plan. Click inside an existing polygon or choose its name from **Grid area** to select it. Drag a corner to reshape the area or drag inside to move it. Click empty space to save and deselect. The next click can start a new area. Switching areas or closing the grid with **×** or the toolbar toggle also saves edits to an existing polygon. If saving fails, the polygon stays selected for correction. **Esc** exits and discards unfinished edits. **Delete** removes the selected area immediately.
+
+## Find entries and CSV
 
 The find diary shows the grid area at the discovery marker across all excavation stages and model versions. **Build Project** publishes the same label in the desktop and VR find lists and inspectors. A marker on a shared edge includes all touching area names; a marker outside the grid shows **Εκτός κανάβου**. Rebuild the scene after editing its grid or moving a marker.
 

@@ -573,9 +573,18 @@ if ( class_exists( 'DOMDocument' ) ) {
 				'position' => [ 0, 0, 0 ],
 				'rotation' => [ -pi() / 2, 0, 0 ],
 				'scale' => [ 1, 1, 1 ],
+			], 'surveyCube' => (object) [
+				'category_slug' => 'decoration', 'asset_id' => 78, 'glb_path' => '/survey-cube.glb',
+				'vrodosCollisionBounds' => [ 'schemaVersion' => 1, 'min' => [ -500, -500, -500 ], 'max' => [ 500, 500, 500 ], 'center' => [ 0, 0, 0 ] ],
+				'compiledCollisionEnabled' => true,
+				'position' => [ 15.25, 0.5, -4 ], 'rotation' => [ 0, M_PI / 4, 0 ], 'scale' => [ 0.001, 0.001, 0.001 ],
 			] ],
 			1, 42, [ 'scene_settings' => [ 'vrRuntimeProfile' => $plane_profile ], 'container' => $plane_scene ]
 		);
+		$survey_box = ( new DOMXPath( $plane_dom ) )->query( '//*[@vrodos-box-collider]' )->item( 0 );
+		vrodos_foundation_assert( $survey_box instanceof DOMElement && 'center: 0 0 0; size: 1000 1000 1000' === $survey_box->getAttribute( 'vrodos-box-collider' )
+			&& '0.001 0.001 0.001' === $survey_box->parentNode->getAttribute( 'scale' )
+			&& '15.25 0.5 -4' === $survey_box->parentNode->getAttribute( 'position' ), $plane_profile . ' preserves a calibrated one-metre cube and scales its source collider exactly once' );
 		$profile_ground = $plane_dom->getElementsByTagName( 'a-plane' )->item( 0 );
 		vrodos_foundation_assert( ( 'headset' !== $plane_profile ) === $profile_ground->hasAttribute( 'vrodos-stochastic-tiling' ), $plane_profile . ' applies plane texture variation policy' );
 		$profile_material = VRodos_Compiler_AFrame_DOM_Helper::parse_component_attribute( $profile_ground->getAttribute( 'material' ) );

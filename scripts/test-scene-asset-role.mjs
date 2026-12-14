@@ -105,6 +105,13 @@ function exportPlacement(overrides = {}) {
     });
 }
 
+for (const scale of [1, 0.001, 0.0000123456789]) {
+    const cube = exportPlacement({ scale: { x: scale, y: scale, z: scale } });
+    const saved = JSON.stringify({ metadata: {}, objects: { cube } });
+    const reopened = new context.VRODOS.importer.SceneImporter().parse(saved, '/uploads/');
+    assert(reopened.cube.trs.scale.every(value => value === scale), 'model scale must survive save and reopen without rounding');
+}
+
 const poiPlacement = exportPlacement({ sceneAssetRole: 'poi-imagetext', scenePoiPhysicalRole: 'decoration',
     poi_img_title: 'Έκθεμα', poi_img_content: 'Πρώτη γραμμή\nΔεύτερη γραμμή', poiImageAttachmentId: 42,
     poi_img_path: '/private/photo.jpg' });

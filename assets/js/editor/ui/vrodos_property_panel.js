@@ -57,6 +57,7 @@ function showObjectControlsPanel(objectName) {
 }
 
 function hideObjectControlsPanel() {
+    VRODOS.ui.measurements?.cancel();
     const panel = getObjectControlsElement('panel');
     if (panel) panel.classList.add('tw-hidden');
     setObjectControlsActionsVisible(false);

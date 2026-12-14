@@ -310,7 +310,7 @@ assert.equal(missingModel, null, 'an imported asset without a GLB cannot be plac
 assert.equal(records['invalid-import'], undefined, 'the invalid placement must not enter scene data');
 assert.match(addNotice.textContent, /no prepared 3D model/, 'the editor must explain why the asset was rejected');
 assert.equal(progressWrapper.style.visibility, 'hidden', 'an invalid model must not leave the editor loading overlay visible');
-// The UI insertion path fits oversized models once, including pending boxes.
+// Insertion preserves real-world dimensions for both pending boxes and ready GLBs.
 VRODOS.loader.LoaderMulti = class {
     load(manager, resources) {
         const [name, record] = Object.entries(resources)[0];
@@ -326,9 +326,9 @@ VRODOS.api.createGlbAsset('inserted');
 await flush();
 const inserted = VRODOS.editor.sceneRegistry.get('inserted');
 assert.ok(inserted.userData.vrodosEditorAddFinalized, 'pending placement goes through the initial insertion path');
-assert.equal(new THREE.Box3().setFromObject(inserted).getSize(new THREE.Vector3()).x, 25, 'new oversized pending placements fit before selection');
-assert.deepEqual(inserted.position.toArray(), [1, 2, 3], 'initial fitting keeps the drop position');
-assert.deepEqual(records.inserted.trs.scale, inserted.scale.toArray(), 'initial fitting updates the placement before saving');
+assert.equal(new THREE.Box3().setFromObject(inserted).getSize(new THREE.Vector3()).x, 1000, 'pending placements retain their source dimensions');
+assert.deepEqual(inserted.position.toArray(), [1, 2, 3], 'insertion keeps the drop position');
+assert.deepEqual(records.inserted.trs.scale, inserted.scale.toArray(), 'the saved placement matches the preview');
 VRODOS.loader.cancelPendingEditorGlbLoads();
 
 records.insertedReady = asset(20, 'ready');
@@ -340,7 +340,7 @@ await flush();
 resolveDownload();
 await flush();
 const insertedReady = VRODOS.editor.sceneRegistry.get('insertedReady');
-assert.equal(new THREE.Box3().setFromObject(insertedReady).getSize(new THREE.Vector3()).x, 25, 'new ready oversized models fit before selection');
+assert.equal(new THREE.Box3().setFromObject(insertedReady).getSize(new THREE.Vector3()).x, 400, 'ready models preserve the specified scale');
 assert.deepEqual(insertedReady.position.toArray(), [1, 2, 3]);
 const beforeVideoLoads = loadCalls;
 const video = VRODOS.api.addAssetToCanvas('video-without-glb', '', 'Video', {

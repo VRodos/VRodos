@@ -119,33 +119,6 @@ function vrodosLoaderCreateGlbSceneRoot(object, resource) {
     return sceneRoot;
 }
 
-const VRODOS_OVERSIZED_GLB_LIMIT = 250;
-const VRODOS_OVERSIZED_GLB_TARGET = 25;
-
-VRODOS.loader.fitOversizedGlbPlacement = function(object, resource) {
-    if (!object || !resource) return false;
-
-    const bounds = new THREE.Box3().setFromObject(object);
-    const size = bounds.getSize(new THREE.Vector3());
-    const largestDimension = Math.max(size.x, size.y, size.z);
-    if (!Number.isFinite(largestDimension) || largestDimension <= VRODOS_OVERSIZED_GLB_LIMIT) return false;
-
-    const originalScale = object.scale.toArray();
-    if (originalScale.every((value) => value < 0)) object.scale.set(...originalScale.map(Math.abs));
-    object.scale.multiplyScalar(VRODOS_OVERSIZED_GLB_TARGET / largestDimension);
-    object.updateMatrixWorld(true);
-
-    resource.trs = resource.trs || {};
-    resource.trs.scale = object.scale.toArray();
-    VRODOS.editor.sceneRegistry.invalidateBounds(object);
-    console.warn('VRodos: oversized GLB placement was fitted to the editor scene.', {
-        asset_id: resource.asset_id || '',
-        previousSize: largestDimension,
-        fittedSize: VRODOS_OVERSIZED_GLB_TARGET
-    });
-    return true;
-};
-
 function vrodosLoaderAddGlbSceneObject(object, name, resources3D, loadInfo) {
     const resource = resources3D[name] || {};
     const sceneRoot = vrodosLoaderCreateGlbSceneRoot(object, resource);
@@ -193,7 +166,10 @@ function vrodosLoaderAddGlbSceneObject(object, name, resources3D, loadInfo) {
             renderReason: 'glb-loaded'
         });
     }
-    if (replacingPlaceholder) VRODOS.editor.requestRender('glb-placeholder-replaced');
+    if (replacingPlaceholder) {
+        if (VRODOS.editor.selection.get() === finalObject) VRODOS.ui.measurements?.sync(finalObject);
+        VRODOS.editor.requestRender('glb-placeholder-replaced');
+    }
 
     if (typeof VRODOS.editor.envir.applyEditorPerformanceProfile === 'function') {
         VRODOS.editor.envir.applyEditorPerformanceProfile(false);

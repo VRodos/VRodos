@@ -164,6 +164,7 @@ VRODOS.ui = VRODOS.ui || {};
         }
 
         const elementsToToggle = [
+            getElement('metric-overlay'),
             getElement(SHELL_IDS.hierarchyPanel),
             getElement(SHELL_IDS.compass),
             getElement(SHELL_IDS.objectControlsPanel),
@@ -308,11 +309,12 @@ VRODOS.ui = VRODOS.ui || {};
         if (VRODOS.editor.transforms && typeof VRODOS.editor.transforms.setVisible === 'function') {
             VRODOS.editor.transforms.setVisible(isVisible);
         }
-        if (envir && envir.gridHelper) envir.gridHelper.visible = isVisible;
-        if (envir && envir.axesHelper) envir.axesHelper.visible = isVisible;
+        if (envir && envir.gridHelper) envir.gridHelper.visible = isVisible && !envir.is2d;
+        if (envir && envir.axesHelper) envir.axesHelper.visible = isVisible && !envir.is2d;
     }
 
     function hideEditorChrome(button, elementsToToggle) {
+        VRODOS.ui.measurements?.cancel();
         button.classList.add('tw-opacity-40');
         swapIcon(button, 'eye-off');
         button.dataset.toggle = 'off';

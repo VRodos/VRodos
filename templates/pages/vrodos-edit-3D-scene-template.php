@@ -39,6 +39,10 @@ extract( $data );
 
 			<!-- 3D editor  -->
 			<div id="vr_editor_main_div">
+				<div id="metric-overlay" aria-hidden="true" hidden>
+					<span id="metric-bar"></span>
+					<svg id="metric-guide"><line/><circle r="5"/><circle r="5"/></svg>
+				</div>
 
 				<!-- Upper Toolbar -->
 				<div class="scene_editor_upper_toolbar tw-flex tw-items-center tw-gap-4 tw-px-4 tw-bg-slate-800 tw-text-white tw-w-full tw-left-0 tw-h-11">
@@ -164,6 +168,15 @@ extract( $data );
 						</header>
 						<label>Grid area <select id="excavation-grid-area"><option value="">New area</option></select></label>
 						<label>Name <input id="excavation-grid-name" type="text" autocomplete="off"></label>
+						<label>Snap to <select id="excavation-grid-snap">
+							<option value="0">Off</option>
+							<option value="0.01">1 cm</option>
+							<option value="0.05">5 cm</option>
+							<option value="0.1">10 cm</option>
+							<option value="0.5">50 cm</option>
+							<option value="1">1 m</option>
+						</select></label>
+						<div id="excavation-grid-totals"></div>
 						<button type="button" id="excavation-grid-undo">Undo vertex</button>
 						<button type="button" id="excavation-grid-delete" hidden>Delete</button>
 					</section>
@@ -518,6 +531,28 @@ extract( $data );
 							   class="tw-checkbox tw-checkbox-xs tw-checkbox-primary tw-border-white/20"
 							   checked>
 					</div>
+
+					<section id="metric-panel" aria-label="Dimensions" hidden>
+						<strong>Dimensions</strong>
+						<div id="metric-size" title="Model axes at the current scale, before placement rotation">
+							<span>Width (X)<b></b></span><span>Height (Y)<b></b></span><span>Depth (Z)<b></b></span>
+						</div>
+						<div id="metric-actions">
+							<button type="button" id="metric-start">Calibrate scale</button>
+							<button type="button" id="metric-frame">Frame model</button>
+						</div>
+						<div id="metric-calibration" hidden>
+							<p id="metric-status" role="status"></p>
+							<div id="metric-entry" hidden>
+								<input id="metric-distance" type="number" step="any" min="0" placeholder="Real distance" aria-label="Real distance" required>
+								<select id="metric-unit" aria-label="Distance unit">
+									<option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+								</select>
+								<button type="button" id="metric-apply">Apply</button>
+							</div>
+							<button type="button" id="metric-cancel">Cancel</button>
+						</div>
+					</section>
 
 					<!-- Object Properties (auto-shown on selection based on category) -->
 					<div id="object-properties-container" class="tw-border-t tw-border-white/10 tw-overflow-y-auto tw-max-h-[300px]" style="display:none;">

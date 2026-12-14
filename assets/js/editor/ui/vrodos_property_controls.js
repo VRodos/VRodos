@@ -957,8 +957,8 @@ controlInterface.domElement.style.width = '100%';
 controlInterface.$title.style.display = 'none';
 controlInterface.domElement.classList.add('autoHeight');
 
-const coordLabel = ['<span style="color:red">X</span>', '<span style="color:green">Y</span>', '<span style="color:blue">Z</span>'];
-const actionLabel = ['translate', 'translate', 'translate', 'rotate', 'rotate', 'rotate', 'scale', 'scale', 'scale'];
+const coordLabel = ['<span style="color:#fca5a5">X</span>', '<span style="color:#86efac">Y</span>', '<span style="color:#93c5fd">Z</span>'];
+const actionLabel = ['Move', 'Rotate', 'Scale'];
 
 
 const dg_controller = Array();
@@ -984,13 +984,14 @@ const gui_controls_funs = (function () {
 let i = 0;
 Object.keys(gui_controls_funs).forEach((key) => {
 
-    const label = `${actionLabel[i]  } ${  coordLabel[i % 3]}`;
+    const group = Math.floor(i / 3);
+    const label = `${actionLabel[group]} ${coordLabel[i % 3]} (${['m', '°', '×'][group]})`;
 
-    // Tiny imported GLB scales must remain visible and editable after automatic fitting.
+    // Keep fine calibration factors visible and editable.
     const isScale = key.startsWith('dg_s');
     dg_controller[i] = controlInterface.add(gui_controls_funs, key)
         .step(isScale ? 0.000001 : 0.001)
-        .decimals(isScale ? 6 : 2)
+        .decimals(isScale ? 6 : key.startsWith('dg_t') ? 3 : 2)
         .name(key);
 
     // Patch getValue to ALWAYS return a number — lil-gui's updateDisplay calls .toFixed()
@@ -1029,6 +1030,7 @@ function applyGuiTransformValue(target, controller, value) {
         target.scale.setScalar(objectValue);
         ['dg_s1', 'dg_s2', 'dg_s3'].forEach((key) => { gui_controls_funs[key] = numericValue; });
     }
+    if (changed) VRODOS.ui?.measurements?.sync(target);
     return changed;
 }
 
@@ -1242,7 +1244,7 @@ function commitUndoTransformFromInput(input) {
     const newTRS = captureGuiTransformState(target);
 
     const moved = target.position.distanceToSquared(input._oldTRS.pos) > 0.000001 ||
-                  target.scale.distanceToSquared(input._oldTRS.scale) > 0.000001 ||
+                  !target.scale.equals(input._oldTRS.scale) ||
                   Math.abs(target.rotation.x - input._oldTRS.rot.x) > 0.0001 ||
                   Math.abs(target.rotation.y - input._oldTRS.rot.y) > 0.0001 ||
                   Math.abs(target.rotation.z - input._oldTRS.rot.z) > 0.0001;
@@ -1636,6 +1638,7 @@ function getSelectedTransformObject() {
 
 function syncTransformGuiFromObject(object) {
     const target = object || getSelectedTransformObject();
+    VRODOS.ui?.measurements?.sync(target);
     refreshTransformShortcuts(target);
     if (!target) return;
 
