@@ -24,7 +24,6 @@ VRODOS.editorRender = VRODOS.editorRender || {};
         this.directorGroundGuideTargetCache = new WeakMap();
         this.directorGroundGuideTargetsDirty = true;
         this.directorGroundGuideLastUpdateAt = 0;
-        this.directorGroundGuideLastTargetRefreshAt = 0;
         this.directorGroundGuideRaycaster = new THREE.Raycaster();
         this.directorGroundGuideRayOrigin = new THREE.Vector3();
         this.directorGroundGuideRayDirection = new THREE.Vector3(0, -1, 0);

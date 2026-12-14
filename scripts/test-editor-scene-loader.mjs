@@ -364,6 +364,11 @@ Object.assign(context.VRODOS.utils, {
     normalizeRelativeUploadPath: (value) => value,
     normalizeSceneAssetCategory: (value) => String(value || "").toLowerCase()
 });
+let uploads = 0;
+const sharedMap = { isTexture: true, anisotropy: 1, set needsUpdate(value) { if (value) uploads++; } };
+const textured = { traverse(cb) { cb({ isMesh: true, material: { map: sharedMap } }); } };
+for (const cap of [4, 4, 2]) context.VRODOS.loader.applyTextureAnisotropy(textured, cap);
+assert(uploads === 2, "shared textures require an upload only when their anisotropy changes");
 context.VRODOS.loader.applyTextureAnisotropy = () => {};
 context.VRODOS.loader.getEditorTextureAnisotropy = () => 1;
 
@@ -824,6 +829,27 @@ const dynamicCachedObject = await context.VRODOS.loader.loadGlbAsset({
 }, "treeDynamic", dynamicCachedResource, { treeDynamic: dynamicCachedResource });
 assert(metadataRequests === metadataBeforeCacheHit + 1, "dynamic cache hits must still refresh asset metadata");
 assert(cacheHitLoaderCalls === 0, "a dynamically added placement must reuse an already parsed GLB");
+
+const repeatedResource = () => ({
+    asset_id: 30, category_slug: "decoration", glb_id: 8521, glb_path: "/stale-tree.glb"
+});
+const originalNow = context.performance;
+const originalTimeout = context.setTimeout;
+let placementTime = 0;
+let yields = 0;
+context.performance = { now: () => (placementTime += 10) };
+context.setTimeout = (resolve, ms) => {
+    if (ms !== 0) return originalTimeout(resolve, ms);
+    yields++;
+    queueMicrotask(resolve);
+};
+await new context.VRODOS.loader.LoaderMulti().load(null, {
+    freshA: repeatedResource(), freshB: repeatedResource(), freshC: repeatedResource()
+}, "/plugin");
+context.performance = originalNow;
+context.setTimeout = originalTimeout;
+assert(yields === 2, "slow batches yield between placements");
+assert(metadataRequests === metadataBeforeCacheHit + 2, "missing metadata is fetched once per asset in a new batch");
 
 const animatedLoader = new ControlledGltfLoader();
 const animationClip = { name: "idle" };

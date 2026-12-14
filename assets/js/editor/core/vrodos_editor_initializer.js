@@ -313,6 +313,9 @@ VRODOS.editor.updatePositionsAndControls = function(options) {
     if (isDragging &&
         typeof VRODOS.editor.transforms.syncFromControls === 'function') {
         VRODOS.editor.transforms.syncFromControls();
+        // Keep geometry and pending saves synchronous, but refresh the panel once per frame.
+        VRODOS.editor.transforms.guiPending = true;
+        return;
     }
 
     VRODOS.editor.transforms.syncGui(selectedObject);

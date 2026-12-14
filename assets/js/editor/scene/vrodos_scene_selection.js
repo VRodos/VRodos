@@ -163,7 +163,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             outline.name = CEL_OUTLINE_TAG;
             outline.scale.setScalar(1.04);
             outline.raycast = () => undefined;
-            outline.frustumCulled = false;
+            outline.frustumCulled = child.frustumCulled;
             outline.vrodosCelOutlineOwner = object;
             child.add(outline);
             ownerStore.add(outline);

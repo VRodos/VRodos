@@ -277,12 +277,16 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             const envir = getEnvir();
             if (envir) {
                 envir.selectableMeshesDirty = true;
+                envir.groundGuideRoots = null;
+                envir.directorGroundGuideTargetsDirty = true;
             }
         },
 
         invalidateBounds(object) {
             if (object && this.boundsCache) {
                 this.boundsCache.delete(object);
+                const envir = getEnvir();
+                if (envir) envir.groundGuideDirty = true;
             }
         },
 

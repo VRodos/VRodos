@@ -34,9 +34,9 @@ VRODOS.ui.findIntersectedRaw = function(event) {
     }
 
     // All 3D meshes that can be clicked
-    const activeMeshes = VRODOS.ui.getActiveMeshes();
-
-    return raycasterPick.intersectObjects(activeMeshes, true);
+    const visible = VRODOS.editorRender.isObjectVisible;
+    const activeMeshes = VRODOS.ui.getActiveMeshes().filter(visible);
+    return raycasterPick.intersectObjects(activeMeshes, true).filter((hit) => visible(hit.object));
 }
 
 VRODOS.ui.findIntersected = function(event) {

@@ -62,6 +62,11 @@ VRODOS.ui = VRODOS.ui || {};
         }
     }
 
+    VRODOS.api.hasAvatarMovement = function() {
+        return movementState.forward !== movementState.backward ||
+            movementState.left !== movementState.right || movementState.up !== movementState.down;
+    };
+
     function shouldDeleteSelectedObject(event) {
         const composedPath = typeof event.composedPath === 'function' ? event.composedPath() : [];
         const eventTarget = composedPath[0] || event.target;
@@ -97,12 +102,15 @@ VRODOS.ui = VRODOS.ui || {};
                     }
                 }
                 break;
-            default:
+            default: {
+                const moving = VRODOS.api.hasAvatarMovement();
                 if (isAvatarControlsEnabled() && setMovementFlag(event.keyCode, true)) {
+                    if (!moving) prevTime = performance.now();
                     event.preventDefault();
                     requestKeyboardRender('keyboard-movement-keydown');
                 }
                 break;
+            }
         }
     }
 
@@ -127,7 +135,9 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function keyupHandler(event) {
+        const moving = VRODOS.api.hasAvatarMovement();
         if (setMovementFlag(event.keyCode, false)) {
+            if (!moving) prevTime = performance.now();
             if (isAvatarControlsEnabled()) event.preventDefault();
             requestKeyboardRender('keyboard-movement-keyup');
         }

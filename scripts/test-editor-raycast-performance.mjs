@@ -74,4 +74,44 @@ cache.clear();
 assert.equal(geometry.boundsTree, null, 'Cache disposal releases owned trees');
 assert.equal(externalGeometry.boundsTree, externalTree, 'Cache must not release a tree owned elsewhere');
 assert.equal(cache.snapshot().entries, 0);
+
+let jobs = 0;
+let finishJob;
+let disposed = false;
+context.window.VRODOS_COLLISION_BVH = {
+    ...bvh,
+    GenerateMeshBVHWorker: class {
+        generate(target, options) {
+            assert.equal(options.indirect, true);
+            assert.equal(finishJob, undefined, 'only one worker job runs at a time');
+            jobs++;
+            return new Promise(resolve => {
+                finishJob = () => {
+                    finishJob = undefined;
+                    resolve(new bvh.MeshBVH(target, options));
+                };
+            });
+        }
+        dispose() { disposed = true; }
+    }
+};
+const heavy = new THREE.PlaneGeometry(10, 10, 110, 110);
+const other = heavy.clone();
+const repeated = new THREE.Group().add(new THREE.Mesh(heavy), new THREE.Mesh(heavy));
+const loading = cache.load('many.glb', () => ({ scene: repeated }));
+const stale = cache.load('stale.glb', () => ({ scene: new THREE.Mesh(other) }));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(cache.snapshot().pending, 2);
+assert.equal(jobs, 1);
+finishJob();
+await loading;
+assert.equal(cache.instantiate('many.glb').scene.children[0].raycast, bvh.acceleratedRaycast);
+assert.ok(heavy.boundsTree);
+assert.equal(jobs, 2, 'shared geometry builds once');
+cache.clear();
+finishJob();
+await stale;
+assert.ok(!other.boundsTree, 'a late worker result cannot revive disposed geometry');
+assert.equal(heavy.boundsTree, null);
+assert.ok(disposed, 'release the worker once its active job settles');
 console.log('Editor BVH precise picking, ground probe, shared geometry, deformation and disposal tests passed.');

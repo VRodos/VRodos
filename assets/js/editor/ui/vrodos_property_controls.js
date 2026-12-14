@@ -1654,10 +1654,12 @@ function syncTransformGuiFromObject(object) {
     gui_controls_funs.dg_s2 = vrodosFiniteNumber(target.scale.y, 1);
     gui_controls_funs.dg_s3 = vrodosFiniteNumber(target.scale.z, 1);
 
-    for (let c = 0; c < dg_controller.length; c++) {
-        if (dg_controller[c] && typeof dg_controller[c].updateDisplay === 'function') {
-            dg_controller[c].updateDisplay();
-        }
+    const dragging = VRODOS.editor.transforms.isDragging();
+    for (const controller of dg_controller) {
+        const value = gui_controls_funs[controller.property];
+        if (dragging && controller.lastDragValue === value) continue;
+        controller.updateDisplay();
+        controller.lastDragValue = value;
     }
 }
 

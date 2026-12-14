@@ -138,7 +138,7 @@ VRODOS.loader.applyTextureAnisotropy = function(object, maxAniso) {
             if (!mat) continue;
 
             for (const slot of VRODOS_LOADER_TEXTURE_MAP_SLOTS) {
-                if (mat[slot] && mat[slot].isTexture) {
+                if (mat[slot]?.isTexture && mat[slot].anisotropy !== safeMaxAniso) {
                     mat[slot].anisotropy = safeMaxAniso;
                     mat[slot].needsUpdate = true;
                 }

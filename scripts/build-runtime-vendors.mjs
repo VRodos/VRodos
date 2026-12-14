@@ -163,14 +163,23 @@ async function buildTakramCloudsBundle() {
 }
 
 async function buildCollisionBvhBundle() {
+  const virtualModules = { three: { globalExpression: 'window.THREE || {}' } };
   await buildBrowserBundle({
     entryPoint: entry('collision-bvh'),
     outfile: artifactPath('collisionBvh'),
-    virtualModules: {
-      three: {
-        globalExpression: 'window.THREE || {}'
-      }
-    }
+    virtualModules
+  });
+  await buildBrowserBundle({
+    entryPoint: entry('editor-bvh'),
+    outfile: fromPluginRoot('assets/vendor/three-mesh-bvh/editor-bvh.js'),
+    virtualModules,
+    define: { 'import.meta.url': 'location.href' },
+    minify: true
+  });
+  await buildBrowserBundle({
+    entryPoint: fromPluginRoot('node_modules/three-mesh-bvh/src/workers/generateMeshBVH.worker.js'),
+    outfile: fromPluginRoot('assets/vendor/three-mesh-bvh/generateMeshBVH.worker.js'),
+    minify: true
   });
 }
 

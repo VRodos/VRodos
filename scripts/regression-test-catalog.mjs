@@ -33,6 +33,7 @@ export const testGroups = Object.freeze({
     "scripts/test-editor-camera-navigation.mjs",
     "scripts/test-editor-director-marker.mjs",
     "scripts/test-editor-raycast-performance.mjs",
+    "scripts/test-editor-render-performance.mjs",
     "scripts/test-editor-first-person-preview.mjs",
     "scripts/test-editor-asset-preparation.mjs",
     "scripts/test-shared-behavior.mjs",

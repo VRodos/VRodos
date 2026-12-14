@@ -49,11 +49,16 @@ VRODOS.api = VRODOS.api || {};
     }
 
     function hasAutoRotate(envir) {
-        return Boolean(envir.orbitControls && envir.orbitControls.autoRotate);
+        return !isAvatarControlsEnabled() && !envir.is2d && Boolean(envir.orbitControls?.autoRotate);
+    }
+
+    function mixerIsActive(mixer) {
+        const root = mixer.getRoot();
+        return mixer.timeScale !== 0 && root.parent && VRODOS.editorRender.isObjectVisible(root);
     }
 
     function hasActiveAnimation(envir) {
-        return Boolean(envir.flagPlayAnimation && envir.animationMixers && envir.animationMixers.length > 0);
+        return envir.flagPlayAnimation && envir.animationMixers.some(mixerIsActive);
     }
 
     function isCameraInteractionActiveForLoop(loop, timestamp) {
@@ -61,10 +66,7 @@ VRODOS.api = VRODOS.api || {};
             return false;
         }
 
-        if (loop.cameraInteractionActive) {
-            return true;
-        }
-
+        // A held pointer can be stationary. Orbit changes wake the loop again.
         const lastInteractionAt = Number(loop.cameraInteractionLastAt || 0);
         if (!lastInteractionAt) {
             return false;
@@ -83,13 +85,13 @@ VRODOS.api = VRODOS.api || {};
         );
     }
 
-    function updateOrbitControls(envir) {
+    function updateOrbitControls(envir, deltaSeconds) {
         const orbitControls = envir.orbitControls || null;
-        if (isAvatarControlsEnabled() || !orbitControls || (!orbitControls.enableDamping && !orbitControls.autoRotate)) {
+        if (isAvatarControlsEnabled() || !orbitControls || (!orbitControls.enableDamping && !hasAutoRotate(envir))) {
             return;
         }
 
-        orbitControls.update();
+        orbitControls.update(deltaSeconds);
     }
 
     function updatePointerLockControls() {
@@ -105,27 +107,31 @@ VRODOS.api = VRODOS.api || {};
     }
 
     function updateAnimationMixers(envir, timestamp) {
-        if (!hasActiveAnimation(envir) || !envir.clock || typeof envir.clock.getDelta !== 'function') {
-            return;
+        if (!envir.flagPlayAnimation || !envir.animationMixers.length || !envir.clock) {
+            return false;
         }
 
         if (typeof envir.clock.update === 'function') {
             envir.clock.update(timestamp);
         }
 
-        const delta = envir.clock.getDelta();
-        for (let i = 0; i < envir.animationMixers.length; i++) {
-            envir.animationMixers[i].update(delta);
+        const delta = Math.min(0.1, Math.max(0, envir.clock.getDelta()));
+        let animated = false;
+        for (const mixer of envir.animationMixers) {
+            if (!mixerIsActive(mixer)) continue;
+            mixer.update(delta);
+            animated = true;
         }
+        return animated;
     }
 
-    function updateDirectorGroundGuide(envir, isCameraInteraction) {
+    function updateDirectorGroundGuide(envir, isCameraInteraction, animated) {
         if (isCameraInteraction && !isAvatarControlsEnabled() && !isTransformDragging()) {
             return;
         }
 
         if (typeof envir.updateDirectorGroundGuide === 'function') {
-            envir.updateDirectorGroundGuide();
+            envir.updateDirectorGroundGuide(animated);
         }
     }
 
@@ -149,6 +155,10 @@ VRODOS.api = VRODOS.api || {};
             return false;
         }
 
+        if (envir.hasEditorLabels === undefined) {
+            envir.hasEditorLabels = Boolean(envir.scene.getObjectByProperty('isCSS2DObject', true));
+        }
+        if (!envir.hasEditorLabels) return false;
         const loop = getRenderLoop() || {};
         const strideKey = isCameraInteraction ? 'cameraInteractiveLabelFrameStride' : 'labelFrameStride';
         const labelStride = Math.max(1, Number(loop[strideKey] || loop.labelFrameStride || 1));
@@ -182,15 +192,6 @@ VRODOS.api = VRODOS.api || {};
             }
         }
         VRODOS.editor.id_animation_frame = null;
-    }
-
-    function shouldThrottleContinuousFrame(loop, timestamp, isContinuous) {
-        if (!isContinuous || !loop.lastFrameAt) {
-            return false;
-        }
-
-        const targetFps = Math.max(1, Number(loop.targetFps || 45));
-        return (timestamp - loop.lastFrameAt) < (1000 / targetFps);
     }
 
     function scheduleNextFrame(step) {
@@ -297,14 +298,14 @@ VRODOS.api = VRODOS.api || {};
 
         const loop = getRenderLoop();
 
-        return isAvatarControlsEnabled() ||
+        return (isAvatarControlsEnabled() && VRODOS.api.hasAvatarMovement()) ||
             isTransformDragging() ||
-            isCameraInteractionActiveForLoop(loop) ||
+            (loop.cameraInteractionNeedsFinalFrame && isCameraInteractionActiveForLoop(loop)) ||
             hasAutoRotate(envir) ||
             hasActiveAnimation(envir);
     };
 
-    VRODOS.editor.renderFrame = function(timestamp, isContinuous) {
+    VRODOS.editor.renderFrame = function(timestamp, isContinuous, deltaSeconds = 0) {
         const envir = getEnvir();
         if (!envir) return;
 
@@ -314,14 +315,15 @@ VRODOS.api = VRODOS.api || {};
         const camera = getActiveCameraForEnvir(envir);
 
         try {
-            updateOrbitControls(envir);
+            updateOrbitControls(envir, deltaSeconds);
             updatePointerLockControls();
             syncTransformCamera(camera);
-            updateAnimationMixers(envir, timestamp);
+            VRODOS.editor.transforms?.flushDragGui();
+            const animated = updateAnimationMixers(envir, timestamp);
             envir.syncDirectorVisualOrientation();
             envir.updateDirectorMarkerOpacity(camera);
-            updateDirectorGroundGuide(envir, isCameraInteraction);
-            envir.updateTeleportGroundGuides();
+            updateDirectorGroundGuide(envir, isCameraInteraction, animated);
+            envir.updateTeleportGroundGuides(animated);
             renderEditorScene(envir, camera);
             renderLabels(envir, camera, isContinuous, isCameraInteraction);
             updateCompassUi(envir);
@@ -340,6 +342,8 @@ VRODOS.api = VRODOS.api || {};
         }
 
         loop.isRunning = true;
+        let nextFrameAt;
+        let previousTime;
 
         const step = (timestamp) => {
             if (VRODOS.editor.isPaused || !getEnvir()) {
@@ -357,15 +361,20 @@ VRODOS.api = VRODOS.api || {};
                 }
             }
 
-            if (shouldThrottleContinuousFrame(loop, timestamp, isContinuous)) {
+            // Carry fractional refresh intervals forward. A small tolerance absorbs rAF rounding.
+            const interval = 1000 / Math.max(1, loop.targetFps);
+            if (isContinuous && nextFrameAt !== undefined && timestamp + 1 < nextFrameAt) {
                 scheduleNextFrame(step);
                 return;
             }
 
+            nextFrameAt = (nextFrameAt && timestamp - nextFrameAt < interval ? nextFrameAt : timestamp) + interval;
+            const deltaSeconds = previousTime === undefined ? 0 : Math.min(0.1, (timestamp - previousTime) / 1000);
+            previousTime = timestamp;
             loop.lastFrameAt = timestamp;
             loop.needsRender = false;
             loop.frameIndex = (loop.frameIndex || 0) + 1;
-            VRODOS.editor.renderFrame(timestamp, isContinuous);
+            VRODOS.editor.renderFrame(timestamp, isContinuous, deltaSeconds);
 
             if (isContinuous || loop.needsRender) {
                 scheduleNextFrame(step);

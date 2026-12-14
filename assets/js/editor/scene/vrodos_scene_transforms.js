@@ -318,6 +318,12 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         }
     };
 
+    transforms.flushDragGui = function() {
+        if (!transforms.guiPending) return;
+        transforms.guiPending = false;
+        transforms.syncGui(transforms.getRealObject());
+    };
+
     transforms.finishObjectChange = function(target, options = {}) {
         if (!target) return;
         target.updateMatrix();
@@ -505,6 +511,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             transforms.captureDragStart();
             render.request('transform-drag-started');
         } else {
+            transforms.flushDragGui();
             transforms.commitDragEnd();
         }
     };

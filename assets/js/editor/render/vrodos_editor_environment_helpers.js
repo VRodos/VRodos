@@ -32,7 +32,6 @@ VRODOS.utils = VRODOS.utils || {};
 
     const directorGroundGuide = Object.freeze({
         updateIntervalMs: 50,
-        targetRefreshIntervalMs: 1000,
         maxDistance: 1000000,
         radius: 0.45,
         ringTubeRadius: 0.018,
@@ -142,7 +141,7 @@ VRODOS.utils = VRODOS.utils || {};
         return false;
     }
 
-    function directorGroundGuideObjectVisible(object) {
+    function isObjectVisible(object) {
         let current = object || null;
 
         while (current) {
@@ -202,7 +201,7 @@ VRODOS.utils = VRODOS.utils || {};
         directorSafeVector,
         directorIsInternalHelper,
         directorGroundGuideObjectExcluded,
-        directorGroundGuideObjectVisible,
+        isObjectVisible,
         getPointerLockObject,
         hardwareProfile,
         resolveBaseUrl,

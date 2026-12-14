@@ -112,29 +112,69 @@ VRODOS.loader = VRODOS.loader || {};
         });
     }
 
-    function prepareInstanceRaycasts(object) {
-        const bvh = window.VRODOS_COLLISION_BVH;
-        object.traverse((mesh) => {
-            const geometry = mesh.geometry;
-            // Static trees cannot follow skinning, morphs, or instance transforms.
-            if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.isInstancedMesh || !geometry ||
-                mesh.raycast !== THREE.Mesh.prototype.raycast ||
-                geometry.attributes.skinIndex || geometry.attributes.skinWeight ||
-                Object.keys(geometry.morphAttributes || {}).length) return;
-            const triangles = (geometry.index?.count || geometry.attributes.position?.count || 0) / 3;
-            if (triangles < 2000) return;
+    let worker;
+    let buildQueue = Promise.resolve();
 
-            if (!geometry.boundsTree) {
-                // Placements share geometry: build once, preserving face indices and material groups.
-                bvh.computeBoundsTree.call(geometry, { indirect: true });
-                const tree = geometry.boundsTree;
-                const onDispose = () => {
-                    if (geometry.boundsTree === tree) bvh.disposeBoundsTree.call(geometry);
-                    geometry.removeEventListener('dispose', onDispose);
-                };
-                geometry.addEventListener('dispose', onDispose);
+    function staticTriangleCount(mesh) {
+        const geometry = mesh.geometry;
+        // Static trees cannot follow skinning, morphs, or instance transforms.
+        if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.isInstancedMesh || !geometry ||
+            mesh.raycast !== THREE.Mesh.prototype.raycast ||
+            geometry.attributes.skinIndex || geometry.attributes.skinWeight ||
+            Object.keys(geometry.morphAttributes || {}).length) return 0;
+        return (geometry.index?.count || geometry.attributes.position?.count || 0) / 3;
+    }
+
+    function ownTree(geometry, tree) {
+        geometry.boundsTree = tree;
+        const onDispose = () => {
+            if (geometry.boundsTree === tree) window.VRODOS_COLLISION_BVH.disposeBoundsTree.call(geometry);
+            geometry.removeEventListener('dispose', onDispose);
+        };
+        geometry.addEventListener('dispose', onDispose);
+    }
+
+    async function preparePickingTrees(entry) {
+        const bvh = window.VRODOS_COLLISION_BVH;
+        const geometries = new Set();
+        let triangles = 0;
+        entry.template.scene.traverse((mesh) => {
+            const count = staticTriangleCount(mesh);
+            if (count < 2000 || mesh.geometry.boundsTree || geometries.has(mesh.geometry)) return;
+            geometries.add(mesh.geometry);
+            triangles += count;
+        });
+
+        // Avoid worker startup and round trips for small templates.
+        if (triangles < 20000) {
+            for (const geometry of geometries) {
+                ownTree(geometry, bvh.computeBoundsTree.call(geometry, { indirect: true }));
             }
-            mesh.raycast = bvh.acceleratedRaycast;
+            return;
+        }
+
+        // One job at a time bounds peak memory. Keep the original buffers and face order.
+        buildQueue = buildQueue.then(async () => {
+            for (const geometry of geometries) {
+                if (entries.get(entry.key) !== entry) return;
+                if (geometry.boundsTree) continue;
+                worker ??= new bvh.GenerateMeshBVHWorker();
+                const tree = await worker.generate(geometry, { indirect: true });
+                if (entries.get(entry.key) === entry && !geometry.boundsTree) ownTree(geometry, tree);
+            }
+        }).catch((error) => {
+            worker?.dispose();
+            worker = null;
+            console.warn('Editor picking acceleration unavailable for this model.', error);
+        });
+        await buildQueue;
+    }
+
+    function prepareInstanceRaycasts(object) {
+        object.traverse((mesh) => {
+            if (mesh.geometry?.boundsTree && staticTriangleCount(mesh) >= 2000) {
+                mesh.raycast = window.VRODOS_COLLISION_BVH.acceleratedRaycast;
+            }
         });
     }
 
@@ -205,7 +245,7 @@ VRODOS.loader = VRODOS.loader || {};
 
             entry.promise = Promise.resolve()
                 .then(() => loadFactory())
-                .then((gltf) => {
+                .then(async (gltf) => {
                     if (!gltf || !gltf.scene || typeof gltf.scene.traverse !== 'function') {
                         throw new Error(`GLB loader returned no scene for ${key}`);
                     }
@@ -216,12 +256,15 @@ VRODOS.loader = VRODOS.loader || {};
                         scene: gltf.scene,
                         animations: Array.isArray(gltf.animations) ? gltf.animations : []
                     };
-                    entry.status = 'ready';
-                    registerTemplateResources(entry.template);
+                    if (entries.get(key) === entry) {
+                        registerTemplateResources(entry.template);
+                        await preparePickingTrees(entry);
+                        entry.status = 'ready';
+                    }
                     return entry.template;
                 })
                 .catch((error) => {
-                    entries.delete(key);
+                    if (entries.get(key) === entry) entries.delete(key);
                     throw error;
                 });
 
@@ -301,6 +344,11 @@ VRODOS.loader = VRODOS.loader || {};
             }
 
             entries.clear();
+            // Terminating a running worker would leave its promise unsettled.
+            buildQueue = buildQueue.then(() => {
+                worker?.dispose();
+                worker = null;
+            });
             instanceRoots = new WeakSet();
             sharedGeometries = new WeakSet();
             sharedMaterials = new WeakSet();

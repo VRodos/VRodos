@@ -10,7 +10,7 @@ VRODOS.utils = VRODOS.utils || {};
     const directorSafeVector = VRODOS.editorRender.directorSafeVector;
     const directorIsInternalHelper = VRODOS.editorRender.directorIsInternalHelper;
     const directorGroundGuideObjectExcluded = VRODOS.editorRender.directorGroundGuideObjectExcluded;
-    const directorGroundGuideObjectVisible = VRODOS.editorRender.directorGroundGuideObjectVisible;
+    const isObjectVisible = VRODOS.editorRender.isObjectVisible;
     const getPointerLockObject = VRODOS.editorRender.getPointerLockObject;
     const directorUpAxis = new THREE.Vector3(0, 1, 0);
 
@@ -358,6 +358,11 @@ VRODOS.utils = VRODOS.utils || {};
     }
 
     function markDirectorGroundGuideTargetsDirty() {
+        this.hasEditorLabels = undefined;
+        this.groundGuideRoots = null;
+        this.teleportGroundSurfaces = null;
+        this.teleportGroundTargets = null;
+        this.teleportPointMatrices = null;
         this.directorGroundGuideTargetsDirty = true;
         this.directorGroundGuideTargetCache = new WeakMap();
         this.selectableMeshesDirty = true;
@@ -493,7 +498,15 @@ VRODOS.utils = VRODOS.utils || {};
         return targets;
     }
 
-    function refreshDirectorGroundGuideTargets(now) {
+    function groundGuideCandidates(env) {
+        if (!env.groundGuideRoots) {
+            const roots = env.getDirectorGroundGuideTargetRoots();
+            env.groundGuideRoots = { roots, points: roots.filter(root => root.category_slug === 'teleport-point') };
+        }
+        return env.groundGuideRoots;
+    }
+
+    function refreshDirectorGroundGuideTargets() {
         const targets = [];
 
         if (!this.scene) {
@@ -502,7 +515,7 @@ VRODOS.utils = VRODOS.utils || {};
             return;
         }
 
-        this.getDirectorGroundGuideTargetRoots().forEach((root) => {
+        groundGuideCandidates(this).roots.forEach((root) => {
             this.getDirectorGroundGuideRootTargets(root).forEach((target) => {
                 targets.push(target);
             });
@@ -510,7 +523,6 @@ VRODOS.utils = VRODOS.utils || {};
 
         this.directorGroundGuideTargets = targets;
         this.directorGroundGuideTargetsDirty = false;
-        this.directorGroundGuideLastTargetRefreshAt = now;
     }
 
     function hideDirectorGroundGuide() {
@@ -519,29 +531,30 @@ VRODOS.utils = VRODOS.utils || {};
         }
     }
 
-    function updateTeleportGroundGuides() {
-        const roots = this.getDirectorGroundGuideTargetRoots();
-        const points = roots.filter(root => root.category_slug === 'teleport-point');
+    function updateTeleportGroundGuides(animated) {
+        const { roots, points } = groundGuideCandidates(this);
         if (!points.length) return;
         if (!this.teleportGroundProbe) this.teleportGroundProbe = window.VRODOSTeleport.createGroundProbe();
-        this.scene.updateMatrixWorld(true);
-        const targets = [];
-        for (const root of roots) {
-            if (VRODOS.utils.resolveScenePhysicalCategory(root) !== 'walkable-surface') continue;
-            targets.push(...this.getDirectorGroundGuideRootTargets(root));
-        }
+        const surfaces = roots.filter(root => VRODOS.utils.resolveScenePhysicalCategory(root) === 'walkable-surface');
         const previous = this.teleportGroundSurfaces || [];
-        const surfacesChanged = targets.length !== previous.length || targets.some((mesh, index) => {
+        const movingSurface = animated && this.animationMixers.some(mixer =>
+            mixer.timeScale !== 0 && surfaces.includes(mixer.getRoot()) && isObjectVisible(mixer.getRoot()));
+        const surfacesChanged = movingSurface || surfaces.length !== previous.length || surfaces.some((root, index) => {
             const cached = previous[index];
-            return mesh !== cached.mesh || mesh.geometry !== cached.geometry ||
-                !mesh.matrixWorld.equals(cached.matrix) || directorGroundGuideObjectVisible(mesh) !== cached.visible;
+            root.updateWorldMatrix(true, false);
+            return root !== cached.root || root.geometry !== cached.geometry ||
+                !root.matrixWorld.equals(cached.matrix) || isObjectVisible(root) !== cached.visible;
         });
         if (surfacesChanged || !this.teleportPointMatrices) {
-            this.teleportGroundSurfaces = targets.map(mesh => ({ mesh, geometry: mesh.geometry,
-                matrix: mesh.matrixWorld.clone(), visible: directorGroundGuideObjectVisible(mesh) }));
+            this.teleportGroundSurfaces = surfaces.map(root => {
+                root.updateWorldMatrix(true, true);
+                return { root, geometry: root.geometry, matrix: root.matrixWorld.clone(), visible: isObjectVisible(root) };
+            });
+            this.teleportGroundTargets = surfaces.flatMap(root => this.getDirectorGroundGuideRootTargets(root));
             this.teleportPointMatrices = new WeakMap();
         }
         for (const point of points) {
+            point.updateWorldMatrix(true, false);
             const cached = this.teleportPointMatrices.get(point);
             if (cached && cached.mode === this.scene.aframeNavigationMode && cached.matrix.equals(point.matrixWorld)) continue;
             this.teleportPointMatrices.set(point, { mode: this.scene.aframeNavigationMode, matrix: point.matrixWorld.clone() });
@@ -549,14 +562,14 @@ VRODOS.utils = VRODOS.utils || {};
             if (this.scene.aframeNavigationMode !== 'fly') {
                 point.getWorldPosition(this.teleportGroundProbe.origin);
                 const hit = window.VRODOSTeleport.findGroundBelow(this.teleportGroundProbe.origin,
-                    targets, this.teleportGroundProbe);
+                    this.teleportGroundTargets, this.teleportGroundProbe);
                 ground = hit?.point;
             }
             window.VRODOSTeleport.setMarkerGroundPosition(point, ground);
         }
     }
 
-    function updateDirectorGroundGuide() {
+    function updateDirectorGroundGuide(animated) {
         if (!this.scene) {
             return;
         }
@@ -565,7 +578,8 @@ VRODOS.utils = VRODOS.utils || {};
             ? performance.now()
             : Date.now();
 
-        if ((now - this.directorGroundGuideLastUpdateAt) < directorGroundGuide.updateIntervalMs) {
+        if (!this.directorGroundGuideTargetsDirty && !this.groundGuideDirty &&
+            (now - this.directorGroundGuideLastUpdateAt) < directorGroundGuide.updateIntervalMs) {
             return;
         }
         this.directorGroundGuideLastUpdateAt = now;
@@ -576,18 +590,25 @@ VRODOS.utils = VRODOS.utils || {};
             return;
         }
 
-        if (this.directorGroundGuideTargetsDirty ||
-            (now - this.directorGroundGuideLastTargetRefreshAt) > directorGroundGuide.targetRefreshIntervalMs) {
-            this.refreshDirectorGroundGuideTargets(now);
+        const origin = this.directorGroundGuideOffsetPosition;
+        director.getWorldPosition(origin);
+        if (!animated && !this.groundGuideDirty && !this.directorGroundGuideTargetsDirty &&
+            this.directorGroundGuideRayOrigin.equals(origin)) return;
+        const updateTargets = this.directorGroundGuideTargetsDirty || this.groundGuideDirty || animated;
+        if (this.directorGroundGuideTargetsDirty) {
+            this.refreshDirectorGroundGuideTargets();
         }
+        this.groundGuideDirty = false;
 
         if (this.directorGroundGuideTargets.length === 0) {
             this.hideDirectorGroundGuide();
             return;
         }
 
-        this.scene.updateMatrixWorld(false);
-        director.getWorldPosition(this.directorGroundGuideRayOrigin);
+        if (updateTargets) {
+            for (const root of groundGuideCandidates(this).roots) root.updateWorldMatrix(true, true);
+        }
+        this.directorGroundGuideRayOrigin.copy(origin);
 
         if (!Number.isFinite(this.directorGroundGuideRayOrigin.y)) {
             this.hideDirectorGroundGuide();
@@ -604,7 +625,7 @@ VRODOS.utils = VRODOS.utils || {};
         );
 
         const intersections = this.directorGroundGuideRaycaster.intersectObjects(
-            this.directorGroundGuideTargets.filter(directorGroundGuideObjectVisible), false
+            this.directorGroundGuideTargets.filter(isObjectVisible), false
         );
         for (let i = 0; i < intersections.length; i++) {
             const hit = intersections[i];
@@ -612,7 +633,7 @@ VRODOS.utils = VRODOS.utils || {};
                 continue;
             }
 
-            if (!directorGroundGuideObjectVisible(hit.object) ||
+            if (!isObjectVisible(hit.object) ||
                 directorGroundGuideObjectExcluded(hit.object)) {
                 continue;
             }

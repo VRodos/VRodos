@@ -164,6 +164,7 @@ function vrodosLoaderAddGlbSceneObject(object, name, resources3D, loadInfo) {
         finalObject.vrodosCollisionBounds = resource.vrodosCollisionBounds;
         if (sceneRoot.vrodosAssetOriginCenter) finalObject.vrodosAssetOriginCenter = sceneRoot.vrodosAssetOriginCenter;
         VRODOS.editor.sceneRegistry.invalidateBounds(finalObject);
+        VRODOS.editor.envir.markDirectorGroundGuideTargetsDirty?.();
     }
     finalObject.isSelectableMesh = true;
     if (replacingPlaceholder) {
@@ -265,23 +266,30 @@ function vrodosLoaderRecordGlbMetadataCache(result) {
     }
 }
 
-async function vrodosLoaderResolveGlbMetadata(name, resource) {
+async function vrodosLoaderResolveGlbMetadata(name, resource, metadataByAsset) {
     if (vrodosLoaderHasLocalGlbMetadata(resource)) {
         vrodosLoaderRecordGlbMetadataCache('hit');
         return {};
     }
 
+    const key = String(resource.asset_id || '');
+    if (key && metadataByAsset?.has(key)) {
+        vrodosLoaderRecordGlbMetadataCache('hit');
+        return metadataByAsset.get(key);
+    }
     vrodosLoaderRecordGlbMetadataCache('miss');
-    return VRODOS.loader.fetchGlbMetadata(name, resource);
+    const request = VRODOS.loader.fetchGlbMetadata(name, resource);
+    if (key) metadataByAsset?.set(key, request);
+    return request;
 }
 
-VRODOS.loader.resolveGlbAssetRequest = async function(name, resource) {
+VRODOS.loader.resolveGlbAssetRequest = async function(name, resource, metadataByAsset) {
     const generation = VRODOS.loader.editorGlbGeneration || 0;
     const placementRoot = VRODOS.editor.sceneRegistry.get(name);
     const placementRevision = placementRoot ? (placementRoot.userData.vrodosEditorLoadRevision || 0) : 0;
     let resourcesGLB;
     try {
-        resourcesGLB = await vrodosLoaderResolveGlbMetadata(name, resource);
+        resourcesGLB = await vrodosLoaderResolveGlbMetadata(name, resource, metadataByAsset);
     } catch (_error) {
         return {
             name, resource, generation, placementRoot, placementRevision,
@@ -725,6 +733,7 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 		VRODOS.api.setSceneLoadingProgressText(label);
     }
 
+    const results = [];
 	try {
 		const placeholders = group.filter((request) => request.placementRoot && request.placementRoot.userData.vrodosEditorPlaceholder);
 		if (placeholders.length) {
@@ -742,10 +751,16 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 			VRODOS.api.setSceneLoadingProgressText('Preparing first frame');
 		}
 
-        const results = group.map((request) => {
+        let sliceStarted = performance.now();
+        for (const request of group) {
+            if (results.length && performance.now() - sliceStarted >= 8) {
+                await new Promise(resolve => window.setTimeout(resolve, 0));
+                sliceStarted = performance.now();
+            }
 			if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
 				vrodosLoaderTrackManagerEnd(manager, request, false);
-				return null;
+                results.push(null);
+                continue;
 			}
             const object = VRODOS.loader.glbAssetCache.instantiate(request.loadInfo.loadUrl);
             const finalObject = vrodosLoaderAddGlbSceneObject(
@@ -765,8 +780,8 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
             }
 
             vrodosLoaderTrackManagerEnd(manager, request, false);
-            return finalObject;
-        });
+            results.push(finalObject);
+        }
 		if (results.some(Boolean)) vrodosLoaderRemovePreviewActions(group);
 		return results;
     } catch (error) {
@@ -775,14 +790,15 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
             url: loadUrl,
             placements: group.map((request) => request.name)
         });
-		const currentGroup = group.filter((request) => vrodosLoaderPendingRequestIsCurrent(request, resources3D));
+        const remaining = group.slice(results.length);
+		const currentGroup = remaining.filter((request) => vrodosLoaderPendingRequestIsCurrent(request, resources3D));
 		currentGroup.forEach((request) => {
 			request.loadInfo = Object.assign({}, request.loadInfo, { status: 'failed', loadUrl: '', canRetry: request.loadInfo.canRetry || request.loadInfo.canRetryLoad, readiness: { status: 'failed', label: 'Preparation failed' }, message: 'The editor model could not be loaded. Please retry.' });
 			vrodosLoaderEnsurePlaceholder(request, resources3D);
 		});
 		if (currentGroup.length) vrodosLoaderShowPreviewActions(currentGroup, resources3D);
-		group.forEach((request) => vrodosLoaderTrackManagerEnd(manager, request, true));
-        return group.map(() => null);
+		remaining.forEach((request) => vrodosLoaderTrackManagerEnd(manager, request, true));
+        return results.concat(remaining.map(() => null));
     }
 };
 

@@ -75,9 +75,10 @@ VRODOS.loader.LoaderMulti = class {
         let reusedGlbPlacementCount = 0;
         if (glbLoadEntries.length > 0) {
             const gltfLoader = getLoader();
+            const metadataByAsset = new Map();
             const resolvedRequests = await Promise.all(glbLoadEntries.map(async (entry) => {
                 try {
-                    return await VRODOS.loader.resolveGlbAssetRequest(entry.name, entry.resource);
+                    return await VRODOS.loader.resolveGlbAssetRequest(entry.name, entry.resource, metadataByAsset);
                 } catch (error) {
                     alert(`Could not fetch GLB asset. Probably deleted? ${entry.name}`);
                     console.error(`Ajax Fetch Asset ERROR: ${error}`);

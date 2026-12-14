@@ -289,7 +289,7 @@ assert.equal(progressWrapper.style.visibility, 'hidden', 'an invalid model must 
 VRODOS.loader.LoaderMulti = class {
     load(manager, resources) {
         const [name, record] = Object.entries(resources)[0];
-        VRODOS.loader.loadGlbAsset(manager, loader, name, record, records);
+        return VRODOS.loader.loadGlbAsset(manager, loader, name, record, records);
     }
 };
 VRODOS.loader.applyTRSToSceneObject = (object, trs) => VRODOS.utils.applyTRSToObject(object, trs);

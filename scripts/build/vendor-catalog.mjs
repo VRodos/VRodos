@@ -137,6 +137,14 @@ export const takramAssetCopies = Object.freeze([
 
 export const requiredStaticAssets = Object.freeze([
   {
+    label: 'Editor picking library',
+    path: 'assets/vendor/three-mesh-bvh/editor-bvh.js'
+  },
+  {
+    label: 'Editor picking worker',
+    path: 'assets/vendor/three-mesh-bvh/generateMeshBVH.worker.js'
+  },
+  {
     label: 'NASA CGI Moon Kit 1K color asset',
     path: 'assets/vendor/nasa-moon/lroc_color_poles_1k.jpg'
   },

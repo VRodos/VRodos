@@ -601,6 +601,7 @@
             if (!visibility.size) return;
             for (const [model, visible] of visibility) model.visible = visible;
             visibility.clear();
+            window.VRODOS.editor.envir.groundGuideDirty = true;
             window.VRODOS.editor.requestRender?.('diary-preview');
         }
 
@@ -610,7 +611,9 @@
                 const object = modelAt(id);
                 if (!object) continue;
                 if (!visibility.has(object)) visibility.set(object, object.visible);
-                object.visible = visible.has(id);
+                const nextVisible = visible.has(id);
+                if (object.visible !== nextVisible) window.VRODOS.editor.envir.groundGuideDirty = true;
+                object.visible = nextVisible;
             }
             window.VRODOS.editor.requestRender?.('diary-preview');
         }
@@ -718,12 +721,7 @@
             if (!pick || event.button !== 0 || !event.target.closest('#vr_editor_main_div canvas')) return;
             const ray = window.VRODOS.ui.raycasterSetter(event);
             const hits = pick.model && ray ? ray.intersectObject(pick.model, true) : window.VRODOS.ui.findIntersectedRaw(event);
-            const hit = hits.find(({ object }) => {
-                for (let node = object; node; node = node.parent) {
-                    if (!node.visible) return false;
-                }
-                return true;
-            });
+            const hit = hits.find(({ object }) => window.VRODOS.editorRender.isObjectVisible(object));
             if (!hit) return;
             event.stopImmediatePropagation();
             event.preventDefault();
