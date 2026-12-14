@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1–8 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–9 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -176,13 +176,34 @@ Overlapping smaller builds cut total time by 35%. The largest build took 50 ms l
 
 12638 now appears before 12647. The benchmark centers all models at the origin, and their overlapping surfaces produced a different combined pixel checksum in completion order. Individual model checksums and the combined checksum with the same draw order matched across all six runs. No WebGL errors were reported.
 
+## Phase 9 — Large GPU buffer uploads
+
+- [x] Start uploads for visible vertex and index buffers larger than 8 MiB while the BVH worker builds picking trees. Transfer at most 8 MiB per call directly from the source array, with a browser yield before each chunk. Interleaved attributes share one upload. Small buffers and textures keep the existing shader preparation path.
+- [x] Keep unfinished buffers private. Rebind after each yield and check cache ownership, placement identity, source version and context. Only completed buffers enter Three's attribute cache. Cancelled or superseded uploads release the temporary buffer.
+- [x] Rebuild the editor Three bundle. Verify cancellation, cache reuse, byte offsets, a short final chunk, partial updates and disposal. A separate Edge test read back both ends of a vertex and an index buffer, then verified an index update. It released all three buffers, including one cancelled transfer. The renderer's geometry count returned to its starting value.
+
+The Phase 8 baseline and Phase 9 each ran three times in alternating fresh headless Edge sessions on the RTX 2060 with the same three local models, two loader groups and 45 ms stagger. The measurements below are medians. Buffer timings measure main-thread time in WebGL calls, excluding yields. They do not measure GPU execution time.
+
+| Metric | Phase 8 | Phase 9 |
+| --- | ---: | ---: |
+| Longest vertex buffer call on 12647 | 39.6 ms | 13.2 ms |
+| Longest index buffer call on 12647 | 20.3 ms | 1.4 ms |
+| Longest call across both buffers per run | 40.1 ms | 13.2 ms |
+| Total CPU time in allocation and upload calls for both buffers | 62.8 ms | 23.9 ms |
+| 95th percentile keydown delay | 32.7 ms | 24.0 ms |
+| Worst keydown delay | 36.9 ms | 38.1 ms |
+| Time through all three first draws | 1.404 s | 1.371 s |
+
+Asset 12647 transferred the same 64,405,876 bytes in nine data submissions across two allocations. All six runs retained the same combined and individual image checksums, ray-grid face checksums, 432 draw calls and 55,630,980 triangles. No WebGL errors occurred. The 8 MiB size limits bytes per chunk, not its duration. The small change in overall loading time falls within run-to-run variation. Peak memory remains unmeasured, and buffers can become resident earlier during the BVH build.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
 - [x] Profile GLB parsing and first-frame uploads on the RTX 2060.
 - [ ] Measure peak GPU memory and input delay on integrated graphics and a browser without native parallel shader compilation. Include placements outside the camera view, since early uploads can make those buffers resident sooner.
 - [x] Profile and optimize the picking-tree queue while preserving face IDs and shared geometry.
-- [ ] Profile the largest GPU buffer submissions. Measure peak worker memory with overlapping builds on a memory-constrained device before raising concurrency or the helper size limits.
+- [x] Profile and split large individual GPU buffer submissions.
+- [ ] Measure peak CPU, worker and GPU memory while BVH builds and uploads overlap. Compare visible, off-camera and repeated placements before changing residency or concurrency limits.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
 - [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together, and deploy the classic Three bundle with the editor loaders and asset manager. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.

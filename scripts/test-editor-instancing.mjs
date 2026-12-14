@@ -135,6 +135,47 @@ await ctx.vrodosLoaderUploadResources({
 assert.deepEqual(uploaded, [interleaved], 'removal after a costly buffer stops index and texture uploads');
 ctx.performance = performance;
 ctx.setTimeout = setTimeout;
+
+// Use a nonzero view offset and a short last chunk. Only complete buffers
+// become visible to Three, even when a new frame binds a different VAO.
+const chunk = 8 * 1024 * 1024;
+const words = new Uint32Array(new ArrayBuffer(chunk + 20), 8);
+const large = new THREE.BufferAttribute(words, 1);
+const calls = [];
+const buffer = {};
+const gl = {
+    createBuffer() { return buffer; },
+    bufferData(target, size, usage) { calls.push(['allocate', target, size, usage]); },
+    flush() {},
+    isContextLost() { return false; },
+    bufferSubData(target, offset, array, start, count) {
+        assert.equal(array, words, 'upload directly from the source view');
+        calls.push(['write', target, offset, start, count]);
+    },
+    deleteBuffer(value) { assert.equal(value, buffer); calls.push('delete'); }
+};
+const stage = current => ctx.vrodosLoaderStageAttribute(current, large, gl, 42,
+    value => { assert.equal(value, buffer); calls.push('bind'); return true; },
+    value => { assert.equal(value, buffer); calls.push('adopt'); });
+await stage(() => true);
+assert.deepEqual(calls, [
+    'bind', ['allocate', 42, chunk + 12, large.usage],
+    'bind', ['write', 42, 0, 0, chunk / 4],
+    'bind', ['write', 42, chunk, chunk / 4, 3], 'adopt'
+]);
+for (const reason of ['removed', 'modified', 'context lost']) {
+    calls.length = 0;
+    let turns = 0;
+    ctx.setTimeout = resolve => {
+        if (++turns === 2 && reason === 'modified') large.needsUpdate = true;
+        queueMicrotask(resolve);
+    };
+    gl.isContextLost = () => turns === 2 && reason === 'context lost';
+    await stage(() => turns < 2 || reason !== 'removed');
+    assert.equal(calls.length, 5);
+    assert.equal(calls.at(-1), 'delete', reason + ' must release the unfinished buffer');
+}
+ctx.setTimeout = setTimeout;
 assert.ok(compiled.every(mesh => !mesh.vrodosBatchSource));
 assert.equal(compiled.length, 19, 'prepare two batches, the parent and 16 unbatched meshes');
 assert.equal(compiled.filter(mesh => mesh.material === parentMesh.material).length, 1);

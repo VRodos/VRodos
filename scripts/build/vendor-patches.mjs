@@ -356,14 +356,39 @@ export function createThreeClassicPatchPlugin() {
       buildContext.onLoad({ filter: /three[\\/]build[\\/]three\.module\.js$/ }, async ({ path }) => {
         // Use Three's own version cache and geometry disposal listener. Index
         // binding belongs to the active VAO, so first leave the last draw's VAO.
-        const source = await readFile(path, 'utf8');
+        let source = await readFile(path, 'utf8');
+        // Share Three's type inference, upload callback and version metadata
+        // between normal uploads and completed editor transfers.
+        const upload = 'gl.bufferData( bufferType, array, usage );';
+        source = patchEditorThree(source, upload, `${upload}
+          return describeBuffer(attribute, buffer, size);
+        }
+        function describeBuffer(attribute, buffer, size) {
+          const array = attribute.array;`);
+        const methods = 'get: get,\n\t\tremove: remove,\n\t\tupdate: update\n';
+        source = patchEditorThree(source.replaceAll('\r\n', '\n'), methods, `
+          adopt(attribute, buffer) { buffers.set(attribute, describeBuffer(attribute, buffer, attribute.array.byteLength)); },
+          ${methods}`);
         const marker = 'this.initTexture = function ( texture ) {';
         return { contents: patchEditorThree(source, marker, `
-          this.vrodosInitAttribute = function (geometry, attribute) {
-            geometries.get(null, geometry);
+          this.vrodosInitAttribute = function (geometry, attribute, stage) {
             const index = attribute === geometry.index;
+            const target = index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER;
+            if (stage && !attributes.get(attribute)) {
+              const cache = attributes;
+              return stage(attribute, _gl, target, buffer => {
+                if (cache !== attributes || cache.get(attribute)) return false;
+                if (index) bindingStates.reset();
+                _gl.bindBuffer(target, buffer);
+                return true;
+              }, buffer => {
+                geometries.get(null, geometry);
+                cache.adopt(attribute, buffer);
+              });
+            }
+            geometries.get(null, geometry);
             if (index) bindingStates.reset();
-            attributes.update(attribute, index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER);
+            attributes.update(attribute, target);
           };
           ${marker}`) };
       });

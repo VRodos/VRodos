@@ -705,18 +705,67 @@ function vrodosLoaderWarnMissingPath(request) {
 }
 
 const VRODOS_GLB_SLICE_MS = 8;
+const VRODOS_GLB_CHUNK_BYTES = 8 * 1024 * 1024;
 const vrodosLoaderYield = () => new Promise(resolve => window.setTimeout(resolve, 0));
+
+async function vrodosLoaderStageAttribute(isCurrent, attribute, gl, target, bind, adopt) {
+    const { array, version } = attribute;
+    const step = VRODOS_GLB_CHUNK_BYTES / array.BYTES_PER_ELEMENT;
+    const buffer = gl.createBuffer();
+    if (!buffer) return;
+    let adopted = false;
+    try {
+        if (!bind(buffer)) return;
+        gl.bufferData(target, array.byteLength, attribute.usage);
+        for (let offset = 0; offset < array.length; offset += step) {
+            gl.flush();
+            await vrodosLoaderYield();
+            if (!isCurrent() || gl.isContextLost() || attribute.version !== version || attribute.array !== array) return;
+            // A draw may have changed both the active VAO and the buffer binding.
+            if (!bind(buffer)) return;
+            gl.bufferSubData(target, offset * array.BYTES_PER_ELEMENT, array, offset, Math.min(step, array.length - offset));
+        }
+        // Only a complete buffer may enter Three's version and disposal caches.
+        adopt(buffer);
+        adopted = true;
+    } finally {
+        if (!adopted) gl.deleteBuffer(buffer);
+    }
+}
+
+function vrodosLoaderCollectBuffers(resources, geometry) {
+    for (const attribute of Object.values(geometry.attributes)) {
+        resources.set(attribute.isInterleavedBufferAttribute ? attribute.data : attribute, geometry);
+    }
+    if (geometry.index) resources.set(geometry.index, geometry);
+}
+
+async function vrodosLoaderPrepareLargeBuffers(scene, isCurrent) {
+    try {
+        const geometries = new Set();
+        scene.traverseVisible(node => {
+            if (node.geometry) geometries.add(node.geometry);
+        });
+        const buffers = new Map();
+        for (const geometry of geometries) vrodosLoaderCollectBuffers(buffers, geometry);
+        const renderer = VRODOS.editor.envir.renderer;
+        const stage = vrodosLoaderStageAttribute.bind(null, isCurrent);
+        for (const [resource, geometry] of buffers) {
+            if (resource.array.byteLength <= VRODOS_GLB_CHUNK_BYTES) continue;
+            if (!isCurrent()) return;
+            await renderer.vrodosInitAttribute(geometry, resource, stage);
+        }
+    } catch (error) {
+        console.warn('Could not prepare large editor buffers before the first frame.', error);
+    }
+}
 
 async function vrodosLoaderUploadResources(renderer, subject, isCurrent, started) {
     // Keep each buffer paired with its owning geometry for Three's disposal hook.
     const resources = new Map();
     subject.traverseVisible(node => {
         if (!node.geometry || node.vrodosBatchSource) return;
-        const geometry = node.geometry;
-        for (const attribute of Object.values(geometry.attributes)) {
-            resources.set(attribute.isInterleavedBufferAttribute ? attribute.data : attribute, geometry);
-        }
-        if (geometry.index) resources.set(geometry.index, geometry);
+        vrodosLoaderCollectBuffers(resources, node.geometry);
         for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
             for (const slot of VRODOS.loader.textureMapSlots) {
                 const texture = material?.[slot];
@@ -805,7 +854,9 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 		}
 		await VRODOS.loader.glbAssetCache.load(
             loadUrl,
-            () => vrodosLoaderCreateTemplatePromise(gltfLoader, group)
+            () => vrodosLoaderCreateTemplatePromise(gltfLoader, group),
+            (scene, cached) => vrodosLoaderPrepareLargeBuffers(scene, () =>
+                cached() && group.some(request => vrodosLoaderPendingRequestIsCurrent(request, resources3D)))
 		);
 		if (typeof VRODOS.api.setSceneLoadingProgressText === 'function') {
 			VRODOS.api.setSceneLoadingProgressText('Preparing first frame');

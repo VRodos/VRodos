@@ -32091,6 +32091,10 @@
       const buffer = gl.createBuffer();
       gl.bindBuffer(bufferType, buffer);
       gl.bufferData(bufferType, array, usage);
+      return describeBuffer(attribute, buffer, size2);
+    }
+    function describeBuffer(attribute, buffer, size2) {
+      const array = attribute.array;
       attribute.onUploadCallback();
       let type;
       if (array instanceof Float32Array) {
@@ -32201,6 +32205,9 @@
       }
     }
     return {
+      adopt(attribute, buffer) {
+        buffers.set(attribute, describeBuffer(attribute, buffer, attribute.array.byteLength));
+      },
       get,
       remove,
       update
@@ -43736,11 +43743,24 @@ void main() {
           textures.setupRenderTarget(target);
         }
       };
-      this.vrodosInitAttribute = function(geometry, attribute) {
-        geometries.get(null, geometry);
+      this.vrodosInitAttribute = function(geometry, attribute, stage) {
         const index = attribute === geometry.index;
+        const target = index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER;
+        if (stage && !attributes.get(attribute)) {
+          const cache = attributes;
+          return stage(attribute, _gl, target, (buffer) => {
+            if (cache !== attributes || cache.get(attribute)) return false;
+            if (index) bindingStates.reset();
+            _gl.bindBuffer(target, buffer);
+            return true;
+          }, (buffer) => {
+            geometries.get(null, geometry);
+            cache.adopt(attribute, buffer);
+          });
+        }
+        geometries.get(null, geometry);
         if (index) bindingStates.reset();
-        attributes.update(attribute, index ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER);
+        attributes.update(attribute, target);
       };
       this.initTexture = function(texture) {
         if (texture.isCubeTexture) {

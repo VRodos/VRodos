@@ -351,7 +351,7 @@ VRODOS.loader = VRODOS.loader || {};
             return normalizeKey(url);
         },
 
-        load(url, loadFactory) {
+        load(url, loadFactory, prepareBuffers) {
             const key = normalizeKey(url);
             if (!key) {
                 return Promise.reject(new Error('Cannot cache a GLB without a load URL.'));
@@ -395,7 +395,12 @@ VRODOS.loader = VRODOS.loader || {};
                     if (entries.get(key) === entry) {
                         registerTemplateResources(entry.template);
                         entry.batches = planStaticBatches(entry.template);
-                        await preparePickingTrees(entry);
+                        // The worker copies its inputs. GPU preparation can read
+                        // the same arrays while the picking trees are built.
+                        await Promise.all([
+                            preparePickingTrees(entry),
+                            prepareBuffers?.(gltf.scene, () => entries.get(key) === entry)
+                        ]);
                         entry.status = 'ready';
                     }
                     return entry.template;

@@ -271,6 +271,7 @@ Template rules:
 - Static editor decorations and walkable surfaces can batch repeated opaque meshes within a placement. Keep the original leaves for bounds and precise BVH hits, cull individual instances and their outlines, and keep draw batches out of saved scene data. See `documentation/editor-performance.md` for measurements and pending checks.
 - Editor lighting uses the prefiltered `assets/images/hdr/spot1Lux-r185.pmrem.bin`. Regenerate it with `scripts/build-editor-lighting.mjs` when the source HDR or Three PMREM layout changes. Compile GLB shaders before insertion and recheck placement identity after compilation.
 - The classic editor Three bundle uses `scripts/build/vendor-patches.mjs` for direct GLB buffer views and `renderer.vrodosInitAttribute`. Keep uploads in Three's own version and disposal caches. Recheck both hooks when upgrading Three, regenerate the bundle and deploy it alongside the editor loaders.
+- Large GLB vertex and index uploads overlap BVH construction, which requires the worker to copy its inputs. Keep the original arrays attached. Rebind after each yield and register only completed buffers with Three. Release partial uploads when the scene, placement, source data or context changes.
 - Use the cel-shaded back-face hull highlight helpers instead of `OutlinePass`.
 - Use `lil-gui`, not `dat.gui`.
 - Add null guards when accessing `transform_controls.object`.
