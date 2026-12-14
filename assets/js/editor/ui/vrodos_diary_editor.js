@@ -47,8 +47,15 @@
             areas: () => diary?.gridAreas || emptyGrid,
             available: () => Boolean(diary && !busy && viewport.hidden),
             previewAvailable: () => viewport.hidden,
-            validate: gridPreview,
-            commit: (areas) => { diary.gridAreas = areas; changed(); },
+            save: async (gridAreas) => {
+                // Save only the grid against the last persisted revision. Keep other diary edits local.
+                const submitted = { ...JSON.parse(savedDraft), gridAreas };
+                const saved = await request('save', { diary: JSON.stringify(submitted) });
+                savedDraft = JSON.stringify(saved);
+                diary.revision = saved.revision;
+                diary.gridAreas = saved.gridAreas;
+                changed();
+            },
             open: () => { setWorkspaceOpen(false); },
             newId: () => newId('area', diary.gridAreas.map((area) => area.id))
         });

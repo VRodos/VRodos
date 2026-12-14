@@ -156,16 +156,16 @@ extract( $data );
 					<svg id="excavation-grid-overlay" aria-hidden="true"></svg>
 					<section id="excavation-grid-panel" aria-label="Excavation Grid" hidden>
 						<header>
-							<strong id="excavation-grid-mode" aria-live="polite">Grid edit mode</strong>
+							<strong id="excavation-grid-mode" aria-live="polite"><i data-lucide="pen-tool" class="diary-icon" aria-hidden="true"></i> <span>Draw area</span></strong>
+							<p role="status"></p>
 							<button type="button" id="excavation-grid-cancel" aria-label="Close grid editor" title="Close grid editor">
 								<i data-lucide="x" class="diary-icon" aria-hidden="true"></i>
 							</button>
 						</header>
 						<label>Grid area <select id="excavation-grid-area"><option value="">New area</option></select></label>
 						<label>Name <input id="excavation-grid-name" type="text" autocomplete="off"></label>
-						<button type="button" id="excavation-grid-apply"><i data-lucide="pen-tool" class="diary-icon" aria-hidden="true"></i><span>Draw area</span></button>
+						<button type="button" id="excavation-grid-undo">Undo vertex</button>
 						<button type="button" id="excavation-grid-delete" hidden>Delete</button>
-						<p role="status"></p>
 					</section>
 				<?php endif; ?>
 				<!--Compile Dialogue html-->

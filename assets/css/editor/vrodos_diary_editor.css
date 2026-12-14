@@ -52,21 +52,20 @@
     display: flex;
     align-items: end;
     flex-wrap: wrap;
-    gap: .5rem;
-    width: max-content;
-    max-width: 90%;
+    gap: .25rem .5rem;
+    width: min(29rem, 90%);
     border: 1px solid #475569;
     border-radius: .6rem;
-    padding: .75rem;
+    padding: .5rem .65rem .65rem;
     background: #1e293b;
     color: #f8fafc;
     font-size: .85rem;
 }
-#excavation-grid-panel label { display: grid; gap: .2rem; }
-#excavation-grid-apply { display: inline-flex; align-items: center; gap: .35rem; }
-#excavation-grid-panel > header { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; }
-#excavation-grid-mode { color: #5eead4; }
-#excavation-grid-cancel { display: grid; place-items: center; width: 2rem; height: 2rem; }
+#excavation-grid-panel label { display: grid; flex: 1 1 7rem; min-width: 0; gap: .1rem; }
+#excavation-grid-panel :is(input, select) { min-width: 0; width: 100%; }
+#excavation-grid-panel > header { flex-basis: 100%; display: flex; align-items: center; gap: .6rem; }
+#excavation-grid-mode { color: #5eead4; white-space: nowrap; }
+#excavation-grid-cancel { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; }
 #excavation-grid-panel[data-drawing] #excavation-grid-mode { color: #fbbf24; }
 #excavation-grid-panel :is(input, select, button) {
     border: 1px solid #64748b;
@@ -75,8 +74,8 @@
     background: #0f172a;
     color: inherit;
 }
-#excavation-grid-panel p { flex-basis: 100%; }
-#excavation-grid-panel p:empty { display: none; }
+#excavation-grid-panel p { flex: 1; margin: 0; color: #cbd5e1; font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
+#excavation-grid-undo:disabled { opacity: .5; }
 
 #vrodos-diary-edit {
     position: absolute;
