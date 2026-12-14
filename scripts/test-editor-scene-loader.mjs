@@ -301,11 +301,14 @@ const context = {
                     this.parsedCacheResults.push(result);
                 }
             },
+            getActiveCamera() { return this.envir.cameraOrbit; },
             envir: {
+                cameraOrbit: {},
+                scene: {},
                 animationMixers: [],
                 isSceneLoading: true,
                 loadedObjectsCount: 0,
-                renderer: {}
+                renderer: { async compileAsync() {} }
             },
             objectFactory: {
                 added: [],
@@ -775,9 +778,19 @@ assert(duplicateLoader.calls.includes("/building.glb"), "an unrelated unique GLB
 
 const treeTemplate = createGlbTemplate("tree");
 const buildingTemplate = createGlbTemplate("building");
+const preparations = [];
+const editor = context.VRODOS.editor;
+const renderer = editor.envir.renderer;
+const originalCompile = renderer.compileAsync;
+renderer.compileAsync = async (root, camera, scene) => {
+    assert(camera === editor.envir.cameraOrbit && scene === editor.envir.scene, "compile against the editor camera and lights");
+    preparations.push(root);
+};
 duplicateLoader.resolve("/building.glb", buildingTemplate.gltf);
 duplicateLoader.resolve("/tree.glb", treeTemplate.gltf);
 await duplicateLoad;
+renderer.compileAsync = originalCompile;
+assert(preparations.length === 2, "compile once per model across repeated placements");
 assert(duplicateLoadSettled === true, "scene completion must resolve after every unique GLB settles");
 assert(context.VRODOS.editor.diagnostics.lastUpdate.glbPlacementCount === 4, "diagnostics must count every GLB placement");
 assert(context.VRODOS.editor.diagnostics.lastUpdate.uniqueGlbCount === 2, "diagnostics must count unique GLB URLs");
@@ -971,6 +984,30 @@ sizeOrderedLoader.resolve("/small.glb", createGlbTemplate("small").gltf);
 await sizeOrderedLoad;
 assert(sizeOrderedLoader.calls.join(",") === "/largest.glb,/medium.glb,/small.glb", "unique GLBs must retain largest-first scheduling through completion");
 
+context.VRODOS.editor.renderLoop.loaderConcurrency = 3;
+const preview = (url, mb) => ({
+    category_slug: "decoration", editorMetadataHydrated: true, glb_id: 9400, glb_path: url,
+    editorLoad: { status: "ready", loadUrl: url, loadVariant: "editor-preview", canonicalUrl: url,
+        sourceBytes: 100 * 1024 * 1024, loadBytes: mb * 1024 * 1024 }
+});
+for (const [label, mb, expected] of [["large", 20, 2], ["mixed", 1, 3]]) {
+    const previews = new ControlledGltfLoader();
+    context.VRODOS.loader.createGltfLoader = () => previews;
+    const urls = [1, 2, 3].map(i => `/${label}-${i}.glb`);
+    const load = new context.VRODOS.loader.LoaderMulti().load(null, {
+        first: preview(urls[0], 64), duplicate: preview(urls[0], 64),
+        second: preview(urls[1], 43), third: preview(urls[2], mb)
+    }, "/plugin");
+    await flushTasks();
+    assert(previews.calls.length === expected, "only three distinct large downloads reduce concurrency");
+    assert(editor.diagnostics.lastUpdate.loadConcurrency === expected, "diagnostics report the effective limit");
+    for (const url of urls) {
+        previews.resolve(url, createGlbTemplate(label).gltf);
+        await flushTasks();
+    }
+    await load;
+}
+
 const sharedTreeGeometry = loadedTreeOne.children[0].geometry;
 const sharedTreeTexture = loadedTreeOne.children[0].material.map;
 const reloadInstanceMaterial = dynamicCachedObject.children[0].material;
@@ -1024,7 +1061,6 @@ assert(scenePersistenceSource.includes("'editorMetadataHydrated'"), "the hydrati
 assert(assetManagerSource.includes("vrodos_loader_glb_asset_cache"), "the editor must register and load the parsed GLB cache");
 assert(!assetManagerSource.includes("wp_enqueue_media("), "the scene editor must not enqueue the unused WordPress media graph");
 assert(assetManagerSource.includes("'in_footer' => true") && assetManagerSource.includes("'strategy'  => 'defer'"), "VRodos scripts must load deferred in the footer");
-assert(editorEnvironmentSource.includes(".load('spot1Lux.hdr'"), "the editor must use the lightweight HDR environment");
 assert(!editorEnvironmentSource.includes("Stonewall_Ref.hdr"), "the heavyweight editor HDR must stay off the authoring path");
 assert(assetBrowserSource.includes('loading="lazy" decoding="async"'), "asset thumbnails must decode asynchronously and load lazily");
 assert(editorInitializerSource.indexOf("vrodosScheduleAvailableAssetsFetch();") < editorInitializerSource.indexOf("VRODOS.api.loadEditorSceneResources(initialSceneData"), "the asset browser must begin fetching before the scene GLBs settle");

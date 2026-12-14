@@ -62,7 +62,9 @@ VRODOS.data = VRODOS.data || {};
         this.scene.onBeforeRender = createBatchCuller();
         this.scene.name = "vrodosScene";
         this.bindDirectorGroundGuideSceneMutationHooks();
-        this.loadSceneEnvironmentTexture();
+        this.environmentReady = this.loadSceneEnvironmentTexture().catch(error => {
+            console.warn('Could not load editor lighting.', error);
+        });
     }
 
     function addEditorSceneHelpers() {
@@ -80,16 +82,23 @@ VRODOS.data = VRODOS.data || {};
         this.axesHelper.visible = true;
     }
 
-    function loadSceneEnvironmentTexture() {
+    async function loadSceneEnvironmentTexture() {
         const imageBaseUrl = resolveBaseUrl(VRODOS.data.pluginPath, 'imageBaseUrl', 'assets/images/');
-        const hdrLoader = new THREE.HDRLoader();
-
-        hdrLoader.setPath(`${imageBaseUrl  }hdr/`)
-            .load('spot1Lux.hdr', (texture) => {
-                texture.mapping = THREE.EquirectangularReflectionMapping;
-                this.maintexture = texture;
-                this.scene.environment = this.maintexture;
-            });
+        // Prefiltered once with the editor's Three vendor by scripts/build-editor-lighting.mjs.
+        const response = await fetch(`${imageBaseUrl}hdr/spot1Lux-r185.pmrem.bin`);
+        if (!response.ok) throw new Error(`Editor lighting request failed (${response.status})`);
+        const stream = response.body.pipeThrough(new window.DecompressionStream('gzip'));
+        const data = new Uint16Array(await new window.Response(stream).arrayBuffer());
+        const width = 768;
+        const height = 1024;
+        if (data.length !== width * height * 4) throw new Error('Invalid editor lighting dimensions.');
+        const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType);
+        texture.mapping = THREE.CubeUVReflectionMapping;
+        texture.colorSpace = THREE.LinearSRGBColorSpace;
+        texture.minFilter = texture.magFilter = THREE.LinearFilter;
+        texture.needsUpdate = true;
+        this.scene.environment = texture;
+        VRODOS.editor.requestRender('editor-lighting-ready');
     }
 
     VRODOS.editorRender.installSceneEnvironmentMethods = function(prototype) {

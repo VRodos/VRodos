@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1 and 2, static mesh batching and archaeology optimizations are implemented locally. Remaining checks cover large scene loads, WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–5 are implemented locally. Remaining checks cover input latency, WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -77,10 +77,38 @@ Across these four frame comparisons, at most 0.072% of RGBA channel samples diff
 
 Browser timings use synthetic records and stubbed hierarchy integration. PHP 8.3 CLI medians cover nine runs per size with simple name trimming. WordPress request handling, network and database time are excluded.
 
+## Phase 5 — First draw and memory during loading
+
+- [x] Profile the three preview GLBs from Phase 2. In a 1,422 ms combined first draw, WebGL program status and log queries accounted for about 1,251 ms. Precompiling models alone still left a synchronous lighting preparation step of about 475 ms.
+- [x] Precompute the editor's studio lighting with the existing Three.js r185 vendor. All 3,145,728 half-float channels matched the live conversion on the test GPU. Perspective and orthographic readbacks of asset 14404 with five material samples matched pixel for pixel.
+- [x] Prepare GLB shaders asynchronously against the current camera and scene lights before insertion. Share preparation across repeated placements with the same instancing layout. Retain placeholders during compilation and discard deleted or superseded placements.
+- [x] Cap loading at two concurrent groups when at least three distinct GLB URLs each have a resolved download size of 20 MiB or more. Preserve lower existing limits. Small derivatives and duplicate placements do not count toward three large downloads.
+- [x] Verified the new lighting file's size and checksum over HTTP. Opened and reloaded the signed-in archaeology scene, switched diary stages and entered 2D without browser errors or warnings.
+
+In a separate matched stress test, all three GLBs parsed concurrently from resident buffers and the first draw waited for all models. The combined draw fell from 1,502 to 186 ms. WebGL program log queries fell from 1,295 to 44 ms, buffer uploads took 73 and 66 ms, and texture uploads took about 29 ms in both runs. Preparation before drawing increased from 1.76 to 1.99 seconds including shader warm-up. The third frame took 8.3 and 8.4 ms respectively. The long pauses observed during initial file delivery in Phase 2 included browser automation overhead. With resident inputs the three concurrent parses settled within about 230 ms in the baseline isolation run.
+
+The following medians cover three fresh Edge sessions per configuration on the same RTX 2060. The test read the same 129 MiB of local previews from browser blobs through GLTFLoader, prepared picking trees, checked a center ray and drew each model as it became ready. Timings exclude WordPress and network latency. All final views submitted 55,630,980 triangles in 432 calls.
+
+| Metric | Previous, 3 concurrent | Prepared, 3 concurrent | Prepared, 2 concurrent |
+| --- | ---: | ---: | ---: |
+| Time through all three first draws | 3.24 s | 2.19 s | 2.24 s |
+| Slowest first draw per run | 643 ms | 73 ms | 63 ms |
+| Longest main-thread task | 643 ms | 161 ms | 133 ms |
+| Longest interval between 16 ms timer ticks | 659 ms | 187 ms | 147 ms |
+| Sampled peak renderer and GPU process private memory | 1,492 MiB | 1,539 MiB | 1,408 MiB |
+
+Two concurrent loads traded 45 ms for 131 MiB less peak private memory compared with three prepared loads. The timer checks responsiveness indirectly. Private memory is the sum of the isolated browser's renderer and GPU processes sampled about every 80 ms. Device-wide GPU memory sampled every 100 ms also included other applications. Per-scene VRAM and power savings remain unverified.
+
+### Regenerating the studio lighting
+
+Ship `assets/images/hdr/spot1Lux-r185.pmrem.bin` with the editor scripts. The 38,197-byte binary is a gzip stream containing the 768 × 1024 RGBA16F CubeUV texture. Serve it as binary data. The editor decompresses it once. The original `spot1Lux.hdr` remains in use by published scenes.
+
+When the HDR or Three PMREM layout changes, run `node scripts/build-editor-lighting.mjs` with Playwright available to Node and a WebGL2-capable Chromium browser. For an external Playwright installation, set `NODE_PATH` to its parent `node_modules` directory. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Edge. Review the vendor path, dimensions and asset version when upgrading Three. Recheck lighting parity after regeneration.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
-- [ ] First, isolate GLB parsing, shader compilation, texture and geometry uploads in a cold vs warm load. Compare first draw per ready model against drawing all three together. Track input delay and peak browser and GPU memory.
+- [ ] Trace the remaining 125–168 ms tasks around cloning and shader preparation for asset 13751. Measure actual input latency across desktop GPUs, including browsers without parallel shader compilation.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
 - [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.

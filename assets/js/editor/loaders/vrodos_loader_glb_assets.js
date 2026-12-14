@@ -705,6 +705,29 @@ function vrodosLoaderWarnMissingPath(request) {
     });
 }
 
+async function vrodosLoaderPreparePrograms(root) {
+    const env = VRODOS.editor.envir;
+    await env.environmentReady;
+    // Three compiles every descendant, including the original picking-only leaves.
+    // Give it a read-only list of draw objects without reparenting the model.
+    let subject = root;
+    if (root.vrodosDrawBatches) {
+        subject = new THREE.Group();
+        function collect(node) {
+            if (!node.visible || node.vrodosBatchSource) return;
+            if (node.material || node.isLight) subject.children.push(node);
+            else node.children.forEach(collect);
+        }
+        collect(root);
+    }
+    try {
+        await env.renderer.compileAsync(subject, VRODOS.editor.getActiveCamera(), env.scene);
+    } catch (error) {
+        // A precompile failure should not mark a successfully downloaded GLB as failed.
+        console.warn('Could not prepare editor shaders ahead of the first frame.', error);
+    }
+}
+
 VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, requests, resources3D) {
     const group = Array.isArray(requests) ? requests.filter((request) => request && vrodosLoaderPendingRequestIsCurrent(request, resources3D)) : [];
     if (group.length === 0) {
@@ -752,6 +775,7 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 			VRODOS.api.setSceneLoadingProgressText('Preparing first frame');
 		}
 
+        const prepared = new Set();
         let sliceStarted = performance.now();
         for (const request of group) {
             if (results.length && performance.now() - sliceStarted >= 8) {
@@ -764,6 +788,19 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
                 continue;
 			}
             const object = VRODOS.loader.glbAssetCache.instantiate(request.loadInfo.loadUrl, request.resource.category_slug);
+            // Copies with the same instancing layout share the renderer's program cache.
+            const instanced = Boolean(object.scene.vrodosDrawBatches);
+            if (!prepared.has(instanced)) {
+                await vrodosLoaderPreparePrograms(object.scene);
+                if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
+                    VRODOS.utils.disposeObject(object.scene);
+                    vrodosLoaderTrackManagerEnd(manager, request, false);
+                    results.push(null);
+                    continue;
+                }
+                prepared.add(instanced);
+                sliceStarted = performance.now();
+            }
             const finalObject = vrodosLoaderAddGlbSceneObject(
                 object,
                 request.name,

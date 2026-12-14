@@ -122,6 +122,13 @@ VRODOS.loader.LoaderMulti = class {
                 .sort((left, right) => (
                     right.sourceSizeBytes - left.sourceSizeBytes || left.originalIndex - right.originalIndex
                 ));
+            // Count actual downloads once per URL. Large sources often have tiny previews.
+            const largeGroups = orderedRequestGroups.filter(({ group }) =>
+                group[0].loadInfo.loadUrl && group[0].loadInfo.loadBytes >= 20 * 1024 * 1024
+            );
+            if (largeGroups.length >= 3) {
+                loadProfile.loadConcurrency = Math.min(loadProfile.loadConcurrency, 2);
+            }
             const glbLoadTasks = orderedRequestGroups.map(({ group }) => (
                 () => VRODOS.loader.loadResolvedGlbAssetGroup(manager, gltfLoader, group, resources3D)
             ));

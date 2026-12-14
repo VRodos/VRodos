@@ -5,22 +5,33 @@ import * as THREE from 'three';
 import * as bvh from 'three-mesh-bvh';
 
 const ctx = vm.createContext({
-    THREE, console, document: { getElementById: () => null },
+    THREE, console, Response, DecompressionStream, document: { getElementById: () => null },
     VRODOS_COLLISION_BVH: bvh, VRODOSGlbLighting: { normalize() {} }
 });
 ctx.window = ctx;
 for (const name of ['vrodos_namespace', 'core/vrodos_editor_core_utils',
     'render/vrodos_editor_environment_helpers', 'render/vrodos_editor_scene_environment',
-    'loaders/vrodos_loader_glb_asset_cache', 'scene/vrodos_scene_registry', 'scene/vrodos_scene_selection',
+    'loaders/vrodos_loader_glb_asset_cache', 'loaders/vrodos_loader_glb_assets',
+    'scene/vrodos_scene_registry', 'scene/vrodos_scene_selection',
     'scene/vrodos_scene_disposal', 'scene/vrodos_scene_persistence', 'scene/vrodos_undo_engine']) {
     vm.runInContext(readFileSync(new URL('../assets/js/editor/' + name + '.js', import.meta.url), 'utf8'), ctx);
 }
 const { editor, loader, ui, utils, exporter, editorRender } = ctx.VRODOS;
 const env = editor.envir = { celOutlineMeshes: new Set(), bindDirectorGroundGuideSceneMutationHooks() {} };
 editorRender.installSceneEnvironmentMethods(env);
-env.loadSceneEnvironmentTexture = () => {};
+ctx.fetch = async url => {
+    assert.ok(url.endsWith('/hdr/spot1Lux-r185.pmrem.bin'));
+    return new Response(readFileSync(new URL('../assets/images/hdr/spot1Lux-r185.pmrem.bin', import.meta.url)));
+};
+editor.requestRender = () => {};
 env.createEditorScene();
+await env.environmentReady;
 const { scene } = env;
+assert.equal(scene.environment.mapping, THREE.CubeUVReflectionMapping);
+assert.equal(scene.environment.type, THREE.HalfFloatType);
+assert.equal(scene.environment.colorSpace, THREE.LinearSRGBColorSpace);
+assert.equal(scene.environment.image.data.length, 768 * 1024 * 4);
+assert.ok(scene.environment.image.data.some((value, i) => i % 4 !== 3 && value > 0));
 const cache = loader.glbAssetCache;
 const template = new THREE.Group();
 const geometry = new THREE.TorusGeometry(1, 0.25, 20, 60);
@@ -87,6 +98,13 @@ assert.deepEqual(serialize(), reference);
 const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
 camera.position.z = 20;
 camera.updateMatrixWorld();
+editor.getActiveCamera = () => camera;
+const compiled = [];
+env.renderer = { compileAsync(subject) { subject.traverse(node => { if (node.isMesh) compiled.push(node); }); } };
+await ctx.vrodosLoaderPreparePrograms(model);
+assert.equal(compiled.length, 18, 'prepare two batches and the 16 unbatched meshes');
+assert.ok(compiled.every(mesh => !mesh.vrodosBatchSource));
+assert.ok(model.vrodosDrawBatches.every(draw => draw.parent === model && compiled.includes(draw)));
 ui.addCelOutline(model);
 scene.updateMatrixWorld(true);
 scene.onBeforeRender(null, scene, camera);

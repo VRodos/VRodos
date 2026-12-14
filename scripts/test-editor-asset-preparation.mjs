@@ -54,7 +54,8 @@ const context = {
         editor: {
             requestRender() {},
             transforms: { syncProxyToObject(object) { syncedProxy = object; } },
-            envir: { scene, renderer: {}, animationMixers: [], selectableMeshes: new Set() },
+            getActiveCamera: () => new THREE.PerspectiveCamera(),
+            envir: { scene, renderer: { async compileAsync() {} }, animationMixers: [], selectableMeshes: new Set() },
             selection: { get: () => selected, clear() { selected = null; }, select(object) { selected = object; selections++; } }
         },
         utils: {
@@ -183,6 +184,30 @@ assert.equal(tree.locked, true);
 assert.equal(tree.userData.vrodosEditorPlaceholder, undefined);
 assert.equal(disposals, 4, 'replacement releases the temporary geometries and materials');
 assert.equal(actions.children.length, 0);
+
+// Shader preparation is asynchronous too. A deleted placeholder must stay deleted.
+records.compiling = asset(21);
+const compiling = await VRODOS.loader.loadGlbAsset(null, loader, 'compiling', records.compiling, records);
+const renderer = VRODOS.editor.envir.renderer;
+const compileAsync = renderer.compileAsync;
+let finishCompile;
+let released = false;
+renderer.compileAsync = root => new Promise(resolve => {
+    root.children[0].material.addEventListener('dispose', () => { released = true; });
+    finishCompile = resolve;
+});
+nextMetadata = ready(21);
+const compilingPoll = nextPoll();
+await flush();
+resolveDownload();
+await flush();
+assert.ok(compiling.userData.vrodosEditorPlaceholder, 'keep the placeholder while shaders compile');
+VRODOS.api.deleteAssetFromScene(compiling.uuid);
+finishCompile();
+await compilingPoll;
+renderer.compileAsync = compileAsync;
+assert.ok(released, 'release the detached placement material after cancellation');
+assert.ok(!VRODOS.editor.sceneRegistry.get('compiling'), 'a late compile cannot restore a deleted placement');
 
 records.deleted = asset(12);
 const deleted = await VRODOS.loader.loadGlbAsset(null, loader, 'deleted', records.deleted, records);
