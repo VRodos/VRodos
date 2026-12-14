@@ -131,7 +131,8 @@ VRODOS.loader.applyTextureAnisotropy = function(object, maxAniso) {
     }
 
     object.traverse((node) => {
-        if (!node.isMesh) return;
+        // The draw batch owns the same material as its picking-only leaves.
+        if (!node.isMesh || node.vrodosBatchSource) return;
 
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         for (const mat of mats) {

@@ -369,7 +369,10 @@ Object.assign(context.VRODOS.utils, {
 });
 let uploads = 0;
 const sharedMap = { isTexture: true, anisotropy: 1, set needsUpdate(value) { if (value) uploads++; } };
-const textured = { traverse(cb) { cb({ isMesh: true, material: { map: sharedMap } }); } };
+const textured = { traverse(cb) {
+    cb({ isMesh: true, vrodosBatchSource: true, get material() { throw new Error("picking-only material visited"); } });
+    cb({ isMesh: true, material: { map: sharedMap } });
+} };
 for (const cap of [4, 4, 2]) context.VRODOS.loader.applyTextureAnisotropy(textured, cap);
 assert(uploads === 2, "shared textures require an upload only when their anisotropy changes");
 context.VRODOS.loader.applyTextureAnisotropy = () => {};
@@ -859,10 +862,23 @@ context.setTimeout = (resolve, ms) => {
 await new context.VRODOS.loader.LoaderMulti().load(null, {
     freshA: repeatedResource(), freshB: repeatedResource(), freshC: repeatedResource()
 }, "/plugin");
+assert(yields === 3, "slow batches yield before shader preparation and between placements");
+assert(metadataRequests === metadataBeforeCacheHit + 2, "missing metadata is fetched once per asset in a new batch");
+
+const removedDuringYield = { cancelled: dynamicCachedResource };
+let cancelledCompiles = 0;
+renderer.compileAsync = async () => { cancelledCompiles++; };
+context.setTimeout = resolve => {
+    delete removedDuringYield.cancelled;
+    queueMicrotask(resolve);
+};
+const cancelled = await context.VRODOS.loader.loadGlbAsset(
+    null, duplicateLoader, "cancelled", dynamicCachedResource, removedDuringYield
+);
 context.performance = originalNow;
 context.setTimeout = originalTimeout;
-assert(yields === 2, "slow batches yield between placements");
-assert(metadataRequests === metadataBeforeCacheHit + 2, "missing metadata is fetched once per asset in a new batch");
+renderer.compileAsync = originalCompile;
+assert(cancelled === null && cancelledCompiles === 0, "removal during a yield must skip compilation and insertion");
 
 const animatedLoader = new ControlledGltfLoader();
 const animationClip = { name: "idle" };

@@ -38,7 +38,8 @@ const geometry = new THREE.TorusGeometry(1, 0.25, 20, 60);
 const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
 const glass = new THREE.MeshStandardMaterial({ transparent: true });
 for (let i = 0; i < 80; i++) {
-    const parent = new THREE.Group();
+    // A real GLB can parent both batched and standalone meshes under a drawable.
+    const parent = i === 0 ? new THREE.Mesh(geometry, material) : new THREE.Group();
     parent.position.x = (i - 40) * 4;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'ring' + i;
@@ -51,10 +52,16 @@ for (let i = 0; i < 80; i++) {
         mirrored.position.y = 5;
         const transparent = new THREE.Mesh(geometry, glass);
         transparent.position.y = -5;
-        template.add(mirrored, transparent);
+        template.add(mirrored);
+        (i === 0 ? parent : template).add(transparent);
     }
 }
+let textureScans = 0;
+const texture = new THREE.Texture();
+Object.defineProperty(material, 'map', { enumerable: true, get() { textureScans++; return texture; } });
 await cache.load('rings', () => ({ scene: template }));
+assert.equal(textureScans, 1, 'scan shared material textures once per template');
+assert.ok(cache.isSharedTexture(texture));
 const raw = cache.instantiate('rings').scene;
 const model = cache.instantiate('rings', 'walkable-surface').scene;
 const other = cache.instantiate('rings', 'decoration').scene;
@@ -100,10 +107,15 @@ camera.position.z = 20;
 camera.updateMatrixWorld();
 editor.getActiveCamera = () => camera;
 const compiled = [];
+const parentMesh = model.getObjectByName('ring0').parent;
+const standalone = parentMesh.children[1];
 env.renderer = { compileAsync(subject) { subject.traverse(node => { if (node.isMesh) compiled.push(node); }); } };
 await ctx.vrodosLoaderPreparePrograms(model);
-assert.equal(compiled.length, 18, 'prepare two batches and the 16 unbatched meshes');
 assert.ok(compiled.every(mesh => !mesh.vrodosBatchSource));
+assert.equal(compiled.length, 19, 'prepare two batches, the parent and 16 unbatched meshes');
+assert.equal(compiled.filter(mesh => mesh.material === parentMesh.material).length, 1);
+assert.equal(compiled.filter(mesh => mesh === standalone).length, 1);
+assert.equal(standalone.parent, parentMesh, 'precompilation must leave authored parents intact');
 assert.ok(model.vrodosDrawBatches.every(draw => draw.parent === model && compiled.includes(draw)));
 ui.addCelOutline(model);
 scene.updateMatrixWorld(true);
@@ -143,5 +155,7 @@ batch.addEventListener('dispose', () => disposed++);
 utils.disposeObject(model);
 assert.equal(disposed, 2, 'release instance buffers on placement disposal');
 assert.ok(geometry.boundsTree, 'other placements retain their shared tree');
+textureScans = 0;
 cache.clear();
+assert.equal(textureScans, 1, 'scan the shared material only once during disposal');
 console.log('Editor instancing, visibility, outlines, picking, undo and scene export passed.');

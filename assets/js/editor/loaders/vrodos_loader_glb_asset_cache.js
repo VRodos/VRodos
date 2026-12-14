@@ -65,6 +65,7 @@ VRODOS.loader = VRODOS.loader || {};
             }
 
             forEachMaterial(node.material, (material) => {
+                if (sharedMaterials.has(material)) return;
                 sharedMaterials.add(material);
                 forEachMaterialTexture(material, (texture) => {
                     sharedTextures.add(texture);
@@ -287,6 +288,7 @@ VRODOS.loader = VRODOS.loader || {};
             }
 
             forEachMaterial(node.material, (material) => {
+                if (disposed.has(material)) return;
                 forEachMaterialTexture(material, (texture) => {
                     if (typeof texture.dispose === 'function' && !disposed.has(texture)) {
                         disposed.add(texture);
@@ -294,7 +296,7 @@ VRODOS.loader = VRODOS.loader || {};
                     }
                 });
 
-                if (typeof material.dispose === 'function' && !disposed.has(material)) {
+                if (typeof material.dispose === 'function') {
                     disposed.add(material);
                     material.dispose();
                 }

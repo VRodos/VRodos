@@ -708,17 +708,16 @@ function vrodosLoaderWarnMissingPath(request) {
 async function vrodosLoaderPreparePrograms(root) {
     const env = VRODOS.editor.envir;
     await env.environmentReady;
-    // Three compiles every descendant, including the original picking-only leaves.
-    // Give it a read-only list of draw objects without reparenting the model.
     let subject = root;
     if (root.vrodosDrawBatches) {
+        // Three recursively compiles every child. A drawable can itself parent
+        // thousands of picking-only leaves, so give it a flat list of drawables.
         subject = new THREE.Group();
-        function collect(node) {
-            if (!node.visible || node.vrodosBatchSource) return;
-            if (node.material || node.isLight) subject.children.push(node);
-            else node.children.forEach(collect);
-        }
-        collect(root);
+        root.traverseVisible(node => {
+            if (node.vrodosBatchSource || (!node.material && !node.isLight)) return;
+            // Shallow copies share the original geometry and material. Keep live parents intact.
+            subject.children.push(node.children.length ? node.clone(false) : node);
+        });
     }
     try {
         await env.renderer.compileAsync(subject, VRODOS.editor.getActiveCamera(), env.scene);
@@ -777,9 +776,11 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
 
         const prepared = new Set();
         let sliceStarted = performance.now();
+        const sliceExpired = () => performance.now() - sliceStarted >= 8;
+        const yieldToBrowser = () => new Promise(resolve => window.setTimeout(resolve, 0));
         for (const request of group) {
-            if (results.length && performance.now() - sliceStarted >= 8) {
-                await new Promise(resolve => window.setTimeout(resolve, 0));
+            if (results.length && sliceExpired()) {
+                await yieldToBrowser();
                 sliceStarted = performance.now();
             }
 			if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
@@ -791,7 +792,12 @@ VRODOS.loader.loadResolvedGlbAssetGroup = async function(manager, gltfLoader, re
             // Copies with the same instancing layout share the renderer's program cache.
             const instanced = Boolean(object.scene.vrodosDrawBatches);
             if (!prepared.has(instanced)) {
-                await vrodosLoaderPreparePrograms(object.scene);
+                // compileAsync starts with a synchronous traversal. Let input run
+                // first when cloning a large hierarchy already used the slice.
+                if (sliceExpired()) await yieldToBrowser();
+                if (vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
+                    await vrodosLoaderPreparePrograms(object.scene);
+                }
                 if (!vrodosLoaderPendingRequestIsCurrent(request, resources3D)) {
                     VRODOS.utils.disposeObject(object.scene);
                     vrodosLoaderTrackManagerEnd(manager, request, false);

@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1–5 are implemented locally. Remaining checks cover input latency, WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–6 are implemented locally. Remaining checks cover first draws, WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -105,10 +105,32 @@ Ship `assets/images/hdr/spot1Lux-r185.pmrem.bin` with the editor scripts. The 38
 
 When the HDR or Three PMREM layout changes, run `node scripts/build-editor-lighting.mjs` with Playwright available to Node and a WebGL2-capable Chromium browser. For an external Playwright installation, set `NODE_PATH` to its parent `node_modules` directory. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Edge. Review the vendor path, dimensions and asset version when upgrading Three. Recheck lighting parity after regeneration.
 
+## Phase 6 — Input during model preparation
+
+- [x] Traced the 125–168 ms pause on asset 13751. Its ground mesh has 4,215 direct children. Passing the parent to Three.js for shader compilation brought the entire subtree along, including meshes retained for picking.
+- [x] Pass a flat list of visible drawables and lights to the compiler. A parent uses a shallow copy sharing the same geometry and material. Nested standalone meshes and instanced batches are each prepared once. Authored parents and precise picking remain intact.
+- [x] Give the browser a chance to process input before starting shader work if cloning has spent the 8 ms budget. Check for deletion or replacement again after yielding. Skip texture scans on picking-only leaves and repeated scans of cached shared materials.
+- [x] Added regression checks for mixed nested meshes, shared texture registration and disposal, and removal during the yield.
+
+The comparison uses the same three local GLB blobs, two concurrent loader groups and a fresh headless Edge session on the RTX 2060 for each run. It exercises the editor's group loader with a test scene insertion hook. Browser-generated keydown events were requested every 17 ms while loading. Delay measures the time from the supplied event timestamp to the in-page listener. It excludes device and display latency. Chrome's Long Tasks API records tasks of at least 50 ms.
+
+| Median across three runs with parallel shader compilation | Phase 5 | Phase 6 |
+| --- | ---: | ---: |
+| Meshes visited to prepare asset 13751 | 5,404 | 99 |
+| Synchronous part of shader preparation | 103.8 ms | 18.6 ms |
+| Worst keydown delay during that asset's cloning and preparation | 125.0 ms | 31.8 ms |
+| 95th percentile keydown delay across the full load | 65.8 ms | 36.6 ms |
+| Longest main-thread task across the full load | 142 ms | 86 ms |
+| Time through all three first draws | 2.15 s | 2.16 s |
+
+The original cloning and shader task took 134–151 ms. No task overlapping this stage reached 50 ms in the three updated runs. All final views retained 432 draw calls and 55,630,980 triangles. Overall loading time was effectively unchanged.
+
+One additional run per version hid `KHR_parallel_shader_compile` in the test browser. Shader setup still fell from 90 to 16 ms, but the first draw of asset 13751 took 137 ms before and 142 ms after. The full-load input delay remained high. This simulation does not establish performance on hardware lacking the extension.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
-- [ ] Trace the remaining 125–168 ms tasks around cloning and shader preparation for asset 13751. Measure actual input latency across desktop GPUs, including browsers without parallel shader compilation.
+- [ ] Profile remaining delays during GLB parsing and first-frame uploads. Repeat the input test on other desktop GPUs and a browser without native parallel shader compilation.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
 - [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.
