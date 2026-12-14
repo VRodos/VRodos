@@ -75,24 +75,21 @@ assert.equal(geometry.boundsTree, null, 'Cache disposal releases owned trees');
 assert.equal(externalGeometry.boundsTree, externalTree, 'Cache must not release a tree owned elsewhere');
 assert.equal(cache.snapshot().entries, 0);
 
-let jobs = 0;
-let finishJob;
-let disposed = false;
+const jobs = [];
+const workers = [];
+const flush = () => new Promise(resolve => setImmediate(resolve));
+VRODOS.editor.envir = { editorPerformanceProfile: { loaderConcurrency: 1 } };
 context.window.VRODOS_COLLISION_BVH = {
     ...bvh,
     GenerateMeshBVHWorker: class {
+        constructor() { workers.push(this); }
         generate(target, options) {
-            assert.equal(options.indirect, true);
-            assert.equal(finishJob, undefined, 'only one worker job runs at a time');
-            jobs++;
-            return new Promise(resolve => {
-                finishJob = () => {
-                    finishJob = undefined;
-                    resolve(new bvh.MeshBVH(target, options));
-                };
+            const worker = this;
+            return new Promise((resolve, reject) => {
+                jobs.push({ target, options, worker, resolve, reject });
             });
         }
-        dispose() { disposed = true; }
+        dispose() { this.disposed = true; }
     }
 };
 const heavy = new THREE.PlaneGeometry(10, 10, 110, 110);
@@ -100,18 +97,75 @@ const other = heavy.clone();
 const repeated = new THREE.Group().add(new THREE.Mesh(heavy), new THREE.Mesh(heavy));
 const loading = cache.load('many.glb', () => ({ scene: repeated }));
 const stale = cache.load('stale.glb', () => ({ scene: new THREE.Mesh(other) }));
-await new Promise(resolve => setImmediate(resolve));
+await flush();
 assert.equal(cache.snapshot().pending, 2);
-assert.equal(jobs, 1);
-finishJob();
+assert.equal(jobs.length, 1, 'serial loader profile allows only one job');
+assert.equal(jobs[0].options.indirect, true);
+jobs[0].resolve(new bvh.MeshBVH(heavy, jobs[0].options));
 await loading;
 assert.equal(cache.instantiate('many.glb').scene.children[0].raycast, bvh.acceleratedRaycast);
 assert.ok(heavy.boundsTree);
-assert.equal(jobs, 2, 'shared geometry builds once');
+assert.equal(jobs.length, 2, 'shared geometry builds once');
+assert.equal(workers.length, 1);
 cache.clear();
-finishJob();
+jobs[1].resolve({});
 await stale;
 assert.ok(!other.boundsTree, 'a late worker result cannot revive disposed geometry');
 assert.equal(heavy.boundsTree, null);
-assert.ok(disposed, 'release the worker once its active job settles');
+assert.ok(workers[0].disposed, 'release the worker once its active job settles');
+
+jobs.length = workers.length = 0;
+const profile = VRODOS.editor.envir.editorPerformanceProfile;
+profile.loaderConcurrency = 3;
+const load = (url, target) => cache.load(url, () => ({ scene: new THREE.Mesh(target) }));
+const huge = heavy.clone().setIndex(new THREE.BufferAttribute(new Uint16Array(750003), 1));
+const sparse = heavy.clone().setAttribute('position', new THREE.BufferAttribute(new Float32Array(2100000), 3));
+const main = load('huge', huge);
+const queued = [load('more', huge.clone()), load('sparse', sparse)];
+const shared = heavy.clone();
+const parallel = [load('parallel', shared), load('duplicate', shared)];
+const next = load('next', heavy.clone());
+await flush();
+assert.equal(workers.length, 2);
+assert.deepEqual(jobs.map(job => job.target), [huge, shared], 'helper skips excessive triangle and byte counts');
+assert.notEqual(jobs[0].worker, jobs[1].worker);
+jobs[1].resolve({});
+await Promise.all(parallel);
+assert.equal(jobs.length, 3, 'two templates sharing geometry await the same build');
+assert.equal(jobs[2].worker, jobs[1].worker, 'reuse the helper');
+assert.equal(cache.snapshot().pending, 4);
+cache.clear();
+await Promise.all(queued);
+assert.ok(workers.every(worker => !worker.disposed), 'do not terminate active workers');
+profile.loaderConcurrency = 1;
+const replacement = heavy.clone();
+const reload = load('huge', replacement);
+await flush();
+jobs[2].resolve({});
+await next;
+assert.equal(jobs.length, 3, 'a stale helper must respect the new serial profile');
+jobs[0].resolve({});
+await main;
+assert.ok(!huge.boundsTree && !jobs[2].target.boundsTree);
+assert.ok(workers[0].disposed && workers[1].disposed);
+assert.equal(jobs[3].target, replacement);
+jobs[3].resolve({});
+await reload;
+assert.ok(replacement.boundsTree);
+
+const warnings = [];
+context.console = { warn(message) { warnings.push(message); } };
+const failed = load('failed', heavy.clone());
+const retry = load('retry', heavy.clone());
+await flush();
+jobs[4].reject(new Error('worker failed'));
+await failed;
+assert.equal(warnings.length, 1);
+assert.equal(cache.instantiate('failed').scene.raycast, THREE.Mesh.prototype.raycast);
+assert.ok(jobs[4].worker.disposed);
+assert.notEqual(jobs[5].worker, jobs[4].worker);
+jobs[5].resolve({});
+await retry;
+cache.clear();
+assert.ok(workers.every(worker => worker.disposed));
 console.log('Editor BVH precise picking, ground probe, shared geometry, deformation and disposal tests passed.');

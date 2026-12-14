@@ -205,8 +205,10 @@ VRODOS.loader = VRODOS.loader || {};
         return batches;
     }
 
-    let worker;
-    let buildQueue = Promise.resolve();
+    const buildQueue = [];
+    const pendingTrees = new Map();
+    const primary = { busy: false, worker: null };
+    const helper = { busy: false, worker: null };
 
     function staticTriangleCount(mesh) {
         const geometry = mesh.geometry;
@@ -227,40 +229,80 @@ VRODOS.loader = VRODOS.loader || {};
         geometry.addEventListener('dispose', onDispose);
     }
 
+    function releaseWorker(slot) {
+        slot.worker?.dispose();
+        slot.worker = null;
+    }
+
+    function fitsHelper(geometry, count) {
+        // Bound both the worker's triangle scratch space and the packed inputs.
+        // A sparse index can reference a very large position attribute.
+        const position = geometry.attributes.position;
+        const bytes = position.count * position.itemSize * position.array.BYTES_PER_ELEMENT +
+            (geometry.index?.array.byteLength || 0);
+        return count <= 250000 && bytes <= 8 * 1024 * 1024;
+    }
+
+    async function drainBuildQueue(slot) {
+        if (slot.busy) return;
+        slot.busy = true;
+        while (buildQueue.length) {
+            // Recheck the live profile between jobs, including after a scene reset.
+            if (slot === helper && !(VRODOS.editor.envir?.editorPerformanceProfile?.loaderConcurrency > 1)) break;
+            const index = slot === primary ? 0 : buildQueue.findIndex(job => job.small);
+            if (index < 0) break;
+            const [job] = buildQueue.splice(index, 1);
+            const { entry, geometry } = job;
+            try {
+                if (!geometry.boundsTree && !entry.workerFailed) {
+                    slot.worker ??= new window.VRODOS_COLLISION_BVH.GenerateMeshBVHWorker();
+                    const tree = await slot.worker.generate(geometry, { indirect: true });
+                    if (entries.get(entry.key) === entry && !geometry.boundsTree) ownTree(geometry, tree);
+                }
+            } catch (error) {
+                entry.workerFailed = true;
+                releaseWorker(slot);
+                console.warn('Editor picking acceleration unavailable for this model.', error);
+            } finally {
+                if (entries.get(entry.key) !== entry) releaseWorker(slot);
+                if (pendingTrees.get(geometry) === job) pendingTrees.delete(geometry);
+                job.resolve();
+            }
+        }
+        slot.busy = false;
+    }
+
     async function preparePickingTrees(entry) {
         const bvh = window.VRODOS_COLLISION_BVH;
-        const geometries = new Set();
+        const geometries = new Map();
         let triangles = 0;
         entry.template.scene.traverse((mesh) => {
             const count = staticTriangleCount(mesh);
             if (count < 2000 || mesh.geometry.boundsTree || geometries.has(mesh.geometry)) return;
-            geometries.add(mesh.geometry);
+            geometries.set(mesh.geometry, count);
             triangles += count;
         });
 
-        // Avoid worker startup and round trips for small templates.
-        if (triangles < 20000) {
-            for (const geometry of geometries) {
+        const builds = [];
+        for (const [geometry, count] of geometries) {
+            const pending = pendingTrees.get(geometry);
+            if (pending) {
+                builds.push(pending.promise);
+            } else if (triangles < 20000) {
+                // Avoid worker startup and round trips for small templates.
                 ownTree(geometry, bvh.computeBoundsTree.call(geometry, { indirect: true }));
+            } else {
+                const job = { entry, geometry, small: fitsHelper(geometry, count) };
+                job.promise = new Promise(resolve => { job.resolve = resolve; });
+                pendingTrees.set(geometry, job);
+                buildQueue.push(job);
+                builds.push(job.promise);
             }
-            return;
         }
-
-        // One job at a time bounds peak memory. Keep the original buffers and face order.
-        buildQueue = buildQueue.then(async () => {
-            for (const geometry of geometries) {
-                if (entries.get(entry.key) !== entry) return;
-                if (geometry.boundsTree) continue;
-                worker ??= new bvh.GenerateMeshBVHWorker();
-                const tree = await worker.generate(geometry, { indirect: true });
-                if (entries.get(entry.key) === entry && !geometry.boundsTree) ownTree(geometry, tree);
-            }
-        }).catch((error) => {
-            worker?.dispose();
-            worker = null;
-            console.warn('Editor picking acceleration unavailable for this model.', error);
-        });
-        await buildQueue;
+        if (!builds.length) return;
+        drainBuildQueue(primary);
+        drainBuildQueue(helper);
+        await Promise.all(builds);
     }
 
     function prepareInstanceRaycasts(object) {
@@ -441,11 +483,11 @@ VRODOS.loader = VRODOS.loader || {};
             }
 
             entries.clear();
-            // Terminating a running worker would leave its promise unsettled.
-            buildQueue = buildQueue.then(() => {
-                worker?.dispose();
-                worker = null;
-            });
+            pendingTrees.clear();
+            for (const job of buildQueue.splice(0)) job.resolve();
+            // Running workers must settle before termination. The entry check
+            // discards their results even if the same URL is loaded again.
+            for (const slot of [primary, helper]) if (!slot.busy) releaseWorker(slot);
             instanceRoots = new WeakSet();
             sharedGeometries = new WeakSet();
             sharedMaterials = new WeakSet();

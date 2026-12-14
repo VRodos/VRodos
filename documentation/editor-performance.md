@@ -1,6 +1,6 @@
 # Scene editor performance
 
-Updated 14 December 2026. Phases 1–7 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
+Updated 14 December 2026. Phases 1–8 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 
 ## Phase 1 — Rendering and interaction
 
@@ -154,12 +154,35 @@ All six runs produced the same final pixel checksum, 432 draw calls, 55,630,980 
 
 One additional run per version hid `KHR_parallel_shader_compile`. The 95th percentile keydown delay fell from 81.9 ms to 37.8 ms, but total time rose from 2.235 s to 2.281 s. The last two first draws still took 70 and 68 ms. This simulates the missing extension on the same GPU. A final smoke test with the extension available confirmed the same pixel checksum and picking results after moving the shared texture slot list into the loader namespace.
 
+## Phase 8 — BVH construction and worker scheduling
+
+- [x] Queue individual geometries. Concurrent templates sharing a geometry await one build. Keep the 2,000-triangle mesh threshold, the 20,000-triangle threshold for worker use and indirect indexing.
+- [x] Keep one worker on serial profiles. When the editor allows concurrent loads, a second worker takes jobs of up to 250,000 triangles and 8 MiB of packed positions and indices. Only the primary worker handles larger jobs. These limits bound additional input, not total worker memory.
+- [x] On cache clear, settle queued jobs immediately. Discard active results from the old scene and release those workers after completion. Test same-URL reload, shared jobs, worker failure and recovery, and switching to a serial profile.
+
+The Phase 7 baseline and Phase 8 each ran three times, alternating in fresh headless Edge sessions on the RTX 2060 with 16 logical cores. The same two loader groups consumed the three local blobs with a 45 ms stagger. Times are medians, excluding WordPress and downloads. The interval between parsing and worker submission includes template preparation. Worker time includes startup, input copies and result delivery.
+
+| Metric | Phase 7 | Phase 8 |
+| --- | ---: | ---: |
+| 12638 from parse completion to first worker submission | 908 ms | 2.5 ms |
+| 13751 from parse completion to first worker submission | 259 ms | 14 ms |
+| 12647 single 2.3-million-triangle build | 928 ms | 978 ms |
+| First successful pick on any model | 1.240 s | 0.733 s |
+| First successful pick on 12647 | 1.240 s | 1.272 s |
+| Time through all three first draws | 2.043 s | 1.318 s |
+| 95th percentile keydown delay | 26.7 ms | 28.0 ms |
+
+Overlapping smaller builds cut total time by 35%. The largest build took 50 ms longer and input delay showed no clear improvement. Its input copy and submission took about 17 ms in both versions. All runs built 110 trees and retained 432 draw calls and 55,630,980 triangles. On 12647, a 65 × 65 ray grid gave matching face-index checksums for both nearest and all hits. A separate trial increasing the target leaf size from 10 to 16 changed those checksums, so the original settings remain.
+
+12638 now appears before 12647. The benchmark centers all models at the origin, and their overlapping surfaces produced a different combined pixel checksum in completion order. Individual model checksums and the combined checksum with the same draw order matched across all six runs. No WebGL errors were reported.
+
 ## Next verification
 
 - [x] In a separate signed-in Chrome tab, checked the archaeology scene in perspective, orthographic, first-person and 2D modes. Checked stage changes with the drawer closed, reopening at the selected stage, grid preview, New area / Draw, exiting via X and opening and closing the build dialog. No scene edits or builds were submitted.
 - [x] Profile GLB parsing and first-frame uploads on the RTX 2060.
 - [ ] Measure peak GPU memory and input delay on integrated graphics and a browser without native parallel shader compilation. Include placements outside the camera view, since early uploads can make those buffers resident sooner.
-- [ ] Profile large individual buffer submissions and the serial picking-tree worker before changing buffer layout or worker concurrency.
+- [x] Profile and optimize the picking-tree queue while preserving face IDs and shared geometry.
+- [ ] Profile the largest GPU buffer submissions. Measure peak worker memory with overlapping builds on a memory-constrained device before raising concurrency or the helper size limits.
 - [ ] On a disposable WordPress scene, time grid saves through reload, check transform drags, undo, pending models, labels and save conflicts. Repeat cold and warm opens, 30 seconds idle, mouse look, orbit, tab switching and animation resume.
 - [ ] Check the worker URL and cache version on deployment. Ship both files under `assets/vendor/three-mesh-bvh/` together, and deploy the classic Three bundle with the editor loaders and asset manager. Regenerate with `npm run build:vendor`.
 - [ ] Compare adaptive frame targets, frame pacing and GPU power on 90, 120 and 144 Hz hardware before changing the current targets.
