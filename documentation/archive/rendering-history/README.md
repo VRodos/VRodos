@@ -1,27 +1,12 @@
-# Rendering History Summary
+# Rendering history
 
-This file preserves the useful subject matter from the old rendering-history notes. It is history and debugging context, not the active TODO source of truth.
-
-Current docs:
-
-- `../../../RENDERING_PIPELINE.md`: canonical compiled rendering, post-FX, shadows, collision, reflection, and diagnostics reference.
-- `../../compiled-desktop-roadmap.md`: active desktop acceptance, performance, asset, collision, and rendering research backlog.
-- `../../compiled-headset-roadmap.md`: standalone headset policy and device validation plus parked PC-rendered VR work.
-- `../../vrodos-compiled-scene-framework-integration.md`: A-Frame/Three ownership, WebXR lifecycle, and immersive spatial UI.
-
-## Consolidation Rationale
-
-- The old files mixed shipped behavior, debug history, discarded experiments, and future TODOs. Keeping them as separate current-looking docs made it too easy to follow stale instructions.
-- The active docs now split by responsibility: rendering reference, desktop roadmap, consolidated headset/PCVR roadmap, framework integration, and compiler architecture.
-- This summary keeps the useful evidence from the old notes: accepted/rejected render paths, profiling lessons, asset-derivative constraints, collision decisions, shadow/reflection caveats, and Quest/headset findings.
-- Removed files were historical source notes, not runtime source code. Their subject matter is preserved below, while active implementation details remain in the current docs listed above.
-- Future work should move only the still-actionable item into the relevant active roadmap, then keep any old context here as evidence.
+See the [current rendering guide](../../development/rendering.md), [spatial UI](../../development/spatial-ui.md) and [roadmap](../../roadmap.md) before applying historical findings. Detailed examples and tuning records are in [technical notes](technical-notes.md).
 
 ## Preserved Findings
 
 ### Post-FX And Color
 
-- The legacy post-FX path originally had washout/color-space issues around render-target encoding. The retained runtime workaround is the `isXRRenderTarget`/sRGB target behavior in the legacy pipeline; current details live in `../../../RENDERING_PIPELINE.md`.
+- The legacy post-FX path originally had washout/color-space issues around render-target encoding. The retained runtime workaround is the `isXRRenderTarget`/sRGB target behavior in the legacy pipeline; current details live in [technical notes](technical-notes.md#composer-and-color).
 - The legacy pipeline remains valuable for desktop SSR, TAA, SAO, bloom, color grading, vignette, and FXAA, but Quest testing rejected legacy renderer overrides in immersive XR because they produced black-screen/tiled framebuffer artifacts.
 - PMNDRS became the desktop composer path for AA, native SSAO, bloom, tone mapping, LUTs, color, vignette/noise/chromatic effects, and Takram atmospheric composition. PMNDRS still does not replace legacy SSR/TAA.
 
@@ -39,7 +24,7 @@ Current docs:
 - Draco derivatives reduce transfer/startup size but do not automatically reduce draw calls, material switches, triangle cost after decode, or runtime FPS.
 - The first safe Draco trial validated loader/decoder wiring by substituting a single derivative through profiler resource overrides without changing uploads or compiled HTML.
 - A-Frame loads `meshoptDecoderPath` as a classic script. Generated clients must use `meshopt_decoder.js`, not the ESM `meshopt_decoder.module.js`.
-- Active asset backlog moved to `../../compiled-desktop-roadmap.md`: KTX2/Basis texture derivatives first, then explicit opt-in LOD derivative families.
+- Active asset backlog moved to [desktop validation](../../roadmap.md#desktop): KTX2/Basis texture derivatives first, then explicit opt-in LOD derivative families.
 - Admin derivative storage uses cached files under uploads, metadata on the asset post, and explicit compile-use toggles. Missing/stale derivatives must fall back to the original GLB.
 
 ### Collision And Navigation
@@ -47,7 +32,7 @@ Current docs:
 - The accepted v1 collision path is native static Three.js collision with `three-mesh-bvh`, not Rapier.
 - The scene editor's `compiledCollisionEnabled` value is the source of truth; missing or false metadata compiles without player collision markers.
 - `Walkable Surfaces` compile as both navmesh and collision sources. Hidden `Collision Proxy` assets compile as collision-only geometry through `vrodos-collider-helper`.
-- Remaining hardening moved to `../../compiled-desktop-roadmap.md`: spawn-clearance diagnostics, collision triangle-count/BVH timing diagnostics, traversal presets, tighter corner behavior, and representative smoke scenes.
+- Remaining hardening moved to [desktop validation](../../roadmap.md#desktop): spawn-clearance diagnostics, collision triangle-count/BVH timing diagnostics, traversal presets, tighter corner behavior, and representative smoke scenes.
 
 ### Shadows, Terrain, And Reflections
 
@@ -61,7 +46,7 @@ Current docs:
 - Quest-class headset runtime accepted the A-Frame scene host, HMD/controller tracking, thumbstick locomotion, walkable collision/BVH, capped shadows, native renderer AA, scene-owned Takram visible sky/lights, and HDR env-map reflections.
 - Quest testing rejected PMNDRS composer/cloud ownership and legacy post-FX composer ownership in immersive XR by default because both caused stereo/compositor instability.
 - Public headset work is now the single `headset` profile. Old names such as `baseline`, `safe`, `takram-lights`, `takram-sky`, `hdr-reflections`, `balanced`, and `max` are compatibility inputs/lab history, not active public profiles.
-- Active headset work moved to `../../compiled-headset-roadmap.md`: spatial UI interaction parity, controller ray/hit-dot behavior, movement/yaw smoothness diagnostics, headset shadow caps, and the archived right-stick shadow-yaw caveat.
+- Active headset work moved to [standalone validation](../../roadmap.md#standalone-vr): spatial UI interaction parity, controller ray/hit-dot behavior, movement/yaw smoothness diagnostics, headset shadow caps, and the archived right-stick shadow-yaw caveat.
 
 ## Removed Source Notes
 
@@ -76,6 +61,6 @@ The long historical files that fed this summary were consolidated to avoid paral
 
 The completed or overlapping active-looking trackers removed in the 2026-07-26 documentation consolidation were:
 
-- `TAKRAM_CLOUD_OCCLUSION_PLAN.md`; current cloud behavior moved to `../../../RENDERING_PIPELINE.md` and remaining visual acceptance to `../../compiled-desktop-roadmap.md`.
-- `VR_HEADSET_RUNTIME_HANDOFF.md` and `PC_RENDERED_VR_PLAN.md`; policy, commands, and parked PCVR acceptance moved to `../../compiled-headset-roadmap.md`.
-- `documentation/repo-modernization-regression-plan.md`; its completed aggregate verification flow is now documented in `../../../README.md` and enforced by root package scripts.
+- `TAKRAM_CLOUD_OCCLUSION_PLAN.md`
+- `VR_HEADSET_RUNTIME_HANDOFF.md` and `PC_RENDERED_VR_PLAN.md`
+- `documentation/repo-modernization-regression-plan.md`

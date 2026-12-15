@@ -27,19 +27,13 @@ For uneven terrain, choose **Walkable Surface** and use a ground mesh from **Wal
 
 Use **Add → Teleport point** to create a destination at foot level. Give it a recognizable name and check that the landing has enough clearance. Visitors use numbered buttons on desktop or press the right thumbstick in VR to open **Destinations**.
 
-## Set the background
+The toolbar’s **Undo** and **Redo** retain up to 50 actions. A temporary box marks a model still being prepared. You can move and save that placement while you wait. Check the finished model before building.
 
-Open **Scene options → Background → Style**.
+## Finish the scene
 
-| Style | What to set |
-| --- | --- |
-| **Horizon** | Review the current sky and weather summary. Choose **Configure sky & weather** to edit the settings in Build. |
-| **Color** | Choose a solid background color. |
-| **Presets** | Choose a built-in environment and set **Preset ground**. |
-| **HDRI** | [Upload a panorama](hdri-backgrounds.md), rotate it and adjust visible exposure independently of lighting. |
-| **None** | Leave the scene without an authored background. |
-
-For a scene saved with a JPG or PNG background, upload an HDRI or select another style before rebuilding. You can still use images as scene assets.
+- [Configure assets](assets.md) to add a door, interactive image, text or a point of interest.
+- [Set the background and lighting](backgrounds-and-lighting.md) in **Scene options** and **Build**.
+- [Publish and test](publishing.md) movement, collision and interactions on each intended device.
 
 ## Record an excavation
 
@@ -47,23 +41,6 @@ In an **Archaeological Site** project, calibrate the site first. Draw named exca
 
 Use **Add → Excavation diary** to record stages and **Add → Find diary** to record an object. Drag a find onto the stage where it first appears. Saving keeps the draft for editing. Building publishes it. Use **Single-player static** and choose **Walkable Surface** when entries change collision geometry. See [Spatial diaries](spatial-diaries.md) for timed placements, safe viewpoints, area measurements and CSV imports.
 
-## Build and share
+## Troubleshooting
 
-Open **Build**. The **Save** button inside the dialog saves settings without publishing. To update the public experience, run **Build** after making changes.
-
-| Runtime target | Hosted result |
-| --- | --- |
-| **Automatic** | One link serves desktop, standalone VR and PC VR. Quest Browser selects standalone VR. A desktop browser reporting immersive VR support selects PC VR. Other browsers normally get desktop. |
-| **Desktop** | A desktop client with fixed or adaptive quality. |
-| **VR Headset Full** | A standalone headset client using the selected **Object quality**. |
-| **VR Headset - PC Rendered** | A PC VR client for a computer connected to a headset. |
-
-**Desktop Quality** offers **Custom only** for a fixed configuration and **Adaptive Low/Medium/High** to load one tier based on the device. Custom and Adaptive High default to **Preserve uploaded textures** for GLB images up to 8192 px per dimension. For larger images or a lower texture budget, choose **Optimized**. This setting is separate from the HDRI sky resolution.
-
-Standalone **Object quality** applies across the build. Low, Medium and High cap model textures at 1024, 2048 and 4096 px respectively. HDRI skies use 1K on Low and 2K on Medium or High. Enable **Use prepared baked models for VR headset** if you have [uploaded headset bakes](headset-baked-lighting.md). Check that their textures fit the selected cap.
-
-Choose **Single-player static** for independent playback or **Networked collaboration** for a shared session using the [network service](../services/vrodos-network-runtime/README.md). After a successful build, use **Launch** and test the [published controls](../README.md#desktop-and-vr-headset-controls). Share the experience link for device selection.
-
-**Export ZIP** packages a single-player scene. With Automatic it packages only the desktop client. For a headset or PC VR ZIP, select that target explicitly and rebuild before exporting. A ZIP is a snapshot, so export it again after changing the scene.
-
-Extract the ZIP and serve the whole folder over HTTPS for WebXR. For local testing with Node.js, run `node server.mjs` from the extracted folder or use `start.cmd` on Windows, then open [localhost](http://localhost:8080/). Stop the server with `Ctrl+C`. Opening `index.html` directly from disk can block model loading. WordPress services and collaboration are unavailable in the export.
+If the editor stays blank, check the browser console and confirm that the plugin’s editor scripts and Three.js vendor files loaded. If a visitor walks through an object, check **Collides with player** and rebuild. For concave models, disable the decoration’s box collider and use separate **Collision Proxy** meshes around the opening.

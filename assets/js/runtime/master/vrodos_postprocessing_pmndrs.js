@@ -5,7 +5,7 @@
  * scripts/build-runtime-vendors.mjs) to drive an EffectComposer that fuses
  * compatible effects into as few EffectPasses as possible. This module is
  * selected per-scene via the postFXEngine scene-settings
- * field. See RENDERING_PIPELINE.md for the current rendering contract.
+ * field. See documentation/development/rendering.md for the current rendering contract.
  *
  * Effects merged into one EffectPass when their flags are set:
  *   - BloomEffect          (bloomStrength > 0)

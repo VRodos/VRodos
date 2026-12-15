@@ -23,6 +23,8 @@ flowchart LR
 
 ## Request and plan ownership
 
+Call `VRodos_Compiler_Manager::compile(VRodos_Compile_Request)`. The plan resolver owns policy. The runtime page builder assembles the Master and Simple templates from validated plans.
+
 `VRodos_Compile_Request` owns project-build inputs:
 
 - project ID and selected scene ID
@@ -31,6 +33,7 @@ flowchart LR
 - `buildTarget`: `automatic` (default), `desktop`, `headset`, or `pc-rendered-vr`
 - `vrHeadsetAssetQuality`: `low` (default), `medium`, or `high`
 - `showPawnPositions`
+- build identifier, headset bake selection and desktop GLB texture preservation (`VRodos_Compile_Request` fields `build_id`, `vr_headset_baked_lighting_enabled` and `preserve_uploaded_textures`)
 
 The runtime mode and build target apply to every scene in one project build. The editor persists the selected target as `aframeBuildTarget`. Compile callers post `buildTarget`; `vrRuntimeProfile` is only a concrete emitted runtime setting. Render quality, atmosphere, post-processing, background, hover behavior, and other artistic choices remain scene-specific. Scene ordering must not change project target policy.
 
@@ -39,6 +42,13 @@ The runtime mode and build target apply to every scene in one project build. The
 For the desktop runtime target, scene metadata stores schema v2 `desktopPerformanceProfiles`: `buildMode` (`custom` or `adaptive`), `activeTab`, and the bounded performance overrides plus preset baselines for Low/Medium/High. Ordinary scene metadata remains the canonical Custom/shared source. `assets/desktop-performance-profiles.json` is the shared PHP/browser preset and constraint source. Custom builds plan one Web High capability/chunk set; adaptive builds plan Low, Medium, and High slots using Web Medium assets for Low and Web High assets for Medium/High. Saved defaults follow the current preset; only differences from the saved baseline override it. Headset and PC-rendered-VR use the derivative family but do not consume this desktop settings contract.
 
 ## Settings and capabilities
+
+`VRodos_Compiler_Runtime_Manifest` validates the build manifest. `VRodos_Compiler_Runtime_Script_Planner` selects dependencies for the prototype’s `VRODOS_RUNTIME_SCRIPTS_PLACEHOLDER`. `VRodos_Compiler_Runtime_Page_Builder::apply_scene_core()` configures the scene. The bundle table and globals are in the [library inventory](runtime-library-audit.md).
+
+- Keep `networked-components` out of static clients. Include the optional FPS meter only when enabled.
+- Select `collision-bvh-vendor` for walkable collision and BVH-enabled selection. Check interactive scenes with collision off.
+- Select `legacy-postfx` or `pmndrs-postfx` for the chosen engine. Atmosphere can require the PMNDRS vendor even when the composer is off.
+- Load `takram-atmosphere` for enabled atmosphere and `takram-clouds` only for eligible authored clouds. Keep cloud quality separate from chunk eligibility.
 
 `assets/runtime-settings-contract.json` schema 2 is the shared default/type/enum/wire contract. Every ordinary setting declares its generated `scene-settings` wire key and boolean format. The generated browser contract drives editor defaults; PHP uses the same contract for editor hydration, compile normalization, and wire serialization. A small derived-policy layer still owns project target, camera, fog, celestial presets, renderer policy, and effective post-FX.
 
@@ -54,13 +64,7 @@ Capabilities are derived once after effective scene policy is known. `activation
 
 `VRodos_Compiler_Runtime_Context` resolves the extension filter `vrodos_compiled_runtime_context` once per source scene after target settings are applied, using desktop settings for Automatic. Every variant and adaptive tier reuses that exact context. The immutable scene plan carries this context through capability selection and page assembly. Enabled `immerseResults` delivery (with URL, project, scene and token), recursive assessment content, or a CEFR-gated placement activates `assessment-runtime`. That chunk depends on `scene-components`, which initializes resource registries and the shared overlay first. Assessment code precedes consuming components; POI-only `spatial-ui` has no assessment dependency. The rule applies to Custom, each Adaptive tier, headset, PC-rendered VR, and networked clients. Standalone export collects the assessment bundle only when selected in the generated HTML. Recompile published clients when deploying this chunk split.
 
-When `vrodos_asset3d_glb` becomes active after a normal upload or Immerse import, `VRodos_Asset_Optimization_Manager` makes the private source available for authoring and queues one immutable `web-high` job. High completion queues `web-medium`, and Medium completion queues `web-low`. Import, status, regeneration, and Build join jobs with the same source and options. Desktop Custom/Medium/High and PC-rendered-VR use `web-high`, Desktop Low uses `web-medium`, and standalone headset uses its selected asset quality (default `web-low`). Pending work returns HTTP `202 Accepted` with the build phase, overall percentage, ready/total counts, and per-asset/profile optimizer steps. HTTP `409` is reserved for cancellation or a real state conflict. For optimized textures, sources up to 100 MiB may fall back with a compile warning when a derivative fails. All Web derivatives use safe Draco and preserve the stored source. Web High gently simplifies eligible visuals under the shared geometry error limit. Collision/navigation assets and GLBs containing skins or morph targets bypass simplification in every profile.
-
-Desktop Custom and Adaptive High default to **Preserve uploaded textures** in the Build dialog. That mode verifies the bytes of the source GLB's embedded images in the derivative and allows up to 8192 px per dimension. Authors can choose **Optimized** in the same dialog to use KTX2 encoding with the Web High cap of 4096 px. Adaptive Low/Medium, standalone VR, and PC-rendered VR use KTX2 optimization with their own profile caps.
-
-Production should invoke due WordPress cron events at least once per minute so post-import derivative chaining continues without browser traffic. Request-driven WP-Cron remains functional and Build/status recovery joins or repairs the same immutable jobs, but it does not provide deterministic unattended queue latency. Hosting integrations must verify the scheduler separately from the Node/KTX optimizer preflight.
-
-The version-4 CPU recipe uses UASTC level 2 with Zstd 9 for normal/data textures and ETC1S quality 128 (96 for Low) for color/emissive textures. On the local 413.7 MiB, three-8K-texture regression asset, Zstd 9 was the fastest candidate satisfying the 64 MiB and 80% reduction gates: 31.23 seconds and 38.34 MiB, compared with 32.65 seconds/37.95 MiB for level 12 and 40.36 seconds/36.40 MiB for level 18. With the final pinned glTF-Transform 4.5.0, Sharp 0.35.4, and libvips 8.18.6 toolchain, the protected-geometry pipeline generated High in 28.24 seconds versus 42.11 seconds for the previous CLI pipeline (32.9% faster), and generated High, Medium, and Low serially in 48.22 seconds versus 84.95 seconds (43.2% faster). High was 38.34 MiB (90.7% smaller), peak RSS was about 1.81 GiB, and every output retained the source's 2,300,007 triangles and 1,150,181 vertices. These figures are same-machine recipe comparisons, not production latency guarantees.
+Preflight and publication must use the same [asset recipe and geometry policy](asset-optimization.md). Preparation can return HTTP 202. HTTP 409 indicates cancellation or a real state conflict. For optimized textures, a source up to 100 MiB may be used with a warning after a failed derivative.
 
 Pending compile responses are a bare JSON payload, not a WordPress error envelope:
 
@@ -95,7 +99,7 @@ Pending compile responses are a bare JSON payload, not a WordPress error envelop
 }
 ```
 
-Clients continue polling at `retryAfterMs` until a final HTTP `200` compile payload, user cancellation, an actual error response, or 15 minutes without meaningful optimizer progress. The dialog warns after two minutes without progress and allows the user to stop waiting without discarding reusable derivative work. Matching `queued` records repair missing cron events, while `running` records with no metadata or progress-file activity for 12 minutes are returned to the queue. Profile status is one of `queued`, `running`, `ready`, or `failed`. Optimizer step totals describe work units, not a time estimate.
+Clients continue polling at `retryAfterMs` until a final HTTP `200` compile payload, user cancellation, an actual error response, or 15 minutes without meaningful optimizer progress. The dialog warns after two minutes without progress and allows the user to stop waiting without discarding reusable derivative work. Matching `queued` records repair missing cron events, while `running` records with no metadata or progress-file activity for 12 minutes can be requeued only if they lack a matching active optimizer lease. Profile status is one of `queued`, `running`, `ready`, or `failed`. Optimizer step totals describe work units, not a time estimate.
 
 ## Artifact and target policy
 
@@ -118,10 +122,10 @@ Public integrations must consume `CurrentSceneIndex` (or the project `index`) fr
 
 ## HDRI backgrounds
 
-The [scene settings contract](../assets/runtime-settings-contract.json) maps `backgroundStyleOption` to `selChoice`. Value `3` selects HDRI. The five settings are `hdriRotation`, `hdriExposure`, `hdriLighting`, `hdriIntensity` and `hdriResolution`. The active source and prepared files are [private scene attachments](storage-architecture.md#scene-backgrounds). A missing or invalid source blocks the build with a request to upload an HDRI or change styles. This includes former Image scenes.
+The [scene settings contract](../../assets/runtime-settings-contract.json) maps `backgroundStyleOption` to `selChoice`. Value `3` selects HDRI. The five settings are `hdriRotation`, `hdriExposure`, `hdriLighting`, `hdriIntensity` and `hdriResolution`. The active source and prepared files are [private scene attachments](storage.md#scene-backgrounds). A missing or invalid source blocks the build with a request to upload an HDRI or change styles. This includes former Image scenes.
 
 1. The plan resolver disables procedural atmosphere and clouds. With HDRI lighting enabled, it selects the HDR reflection path.
-2. The resource publisher requests the [sky and lighting widths](hdri-backgrounds.md#playback-sizes) for each concrete target. It publishes the lighting map only if HDRI lighting is selected and at least one included profile allows reflections. Identical files share one published hash.
+2. The resource publisher requests the [sky and lighting widths](../authoring/backgrounds-and-lighting.md#playback-sizes) for each concrete target. It publishes the lighting map only if HDRI lighting is selected and at least one included profile allows reflections. Identical files share one published hash.
 3. The settings writer places the published URLs on `a-scene` as `data-hdri-sky` and optional `data-hdri-light`. The `hdri` capability selects the decoder and sky chunk. The original source stays private.
 4. Single-player ZIP export packages the selected client’s EXRs and runtime dependencies. Automatic exports use the desktop client.
 
@@ -149,7 +153,7 @@ Networking is independent of device selection. `roles_{scene_id}.html` retains A
 
 Preflight prepares the union of derivative requirements, deduplicated by asset, recipe, texture cap, texture encoding and geometry policy. Content-addressed media is shared, including identical target-specific surface textures. All clients, indices and companions use one project artifact transaction; failure restores the previous complete set. The publication inventory is saved while client backups are still available, so a failed inventory update also rolls back publication. Stale media is removed only after a successful commit. Publication inventory schema 2 records `buildTarget`, scene `entrypoints` and concrete `variants`, alongside clients/media/previews. Project launch and the Immerse hub consume entrypoints. Existing publications require recompilation; no legacy device-routing shim is installed.
 
-Automatic applies to hosted experiences. [Export ZIP](scene-editor.md#build-and-share) requires a Single-player static build. With Automatic, export uses only the unsuffixed PC client and strips hosted variant controls. Individual exports keep their selected single client.
+Automatic applies to hosted experiences. [Export ZIP](../authoring/publishing.md#build-and-share) requires a Single-player static build. With Automatic, export uses only the unsuffixed PC client and strips hosted variant controls. Individual exports keep their selected single client.
 
 ## Entity rendering
 
@@ -173,10 +177,6 @@ Compiled virtual-production pages contain only the same-origin WordPress AJAX UR
 
 ## Verification
 
-Run `node scripts/run-compiler-runtime-tests.mjs` with PHP 8.3. The runner checks `PHP_BINARY`, `PHP`, and `PATH` in that order; on Windows it also discovers versioned LocalWP and WampServer PHP installations. The suite covers manifest/capability order, cycles and unsafe paths, DOM target transformations, target uniformity across scenes, settings precedence, light aliases, deterministic IDs, source isolation, rig strategies, unknown-category diagnostics, stale artifact cleanup, and artifact rollback.
+Run `npm run test:compiler` with PHP 8.3. The runner checks `PHP_BINARY`, `PHP`, and `PATH` in that order; on Windows it also discovers versioned LocalWP and WampServer PHP installations. The suite covers manifest/capability order, cycles and unsafe paths, DOM target transformations, target uniformity across scenes, settings precedence, light aliases, deterministic IDs, source isolation, rig strategies, unknown-category diagnostics, stale artifact cleanup, and artifact rollback.
 
 After compiler/runtime source changes, also run `node --check`, PHP syntax checks, `npm run lint`, the direct runtime build fallback when necessary, and `git diff --check`. Recompile representative single-player, networked and Immerse projects before deployment. Verify Custom/Adaptive PC settings, headset object quality, lazy chunks, variant-preserving doors, hub entries and Actor/Director links. Quest routing fixtures cover desktop mode, overrides and WebXR failures/timeouts; verify native rendering on a Quest headset separately. PCVR renderer policy is unchanged and requires separate PC/headset hardware validation.
-
-## Deferred boundaries
-
-Do not mix the next initiatives into compiler policy cleanup: rendering-quality/atmosphere/shadow ownership, navigation/collision/XR-ray ownership, asset-import job stages, async build queues, or service bootstrap registration. Treat those as separate migrations after compiler fixture parity is stable.

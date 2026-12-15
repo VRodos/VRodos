@@ -1,5 +1,5 @@
 // One-off regeneration when the studio HDR or Three's PMREM layout changes.
-// Uses Playwright and a local WebGL2 browser. See documentation/editor-performance.md.
+// Uses Playwright and a local WebGL2 browser. See documentation/development/architecture.md#editor-performance.
 import { createRequire } from 'node:module';
 import { readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';

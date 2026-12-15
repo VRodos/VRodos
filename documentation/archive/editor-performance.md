@@ -1,4 +1,6 @@
-# Scene editor performance
+# Scene editor performance measurements
+
+The following measurements and checklists are historical. See [editor architecture](../development/architecture.md#editor-performance) and [remaining checks](../roadmap.md#scene-editor).
 
 Updated 14 December 2026. Phases 1–10 are implemented locally. Remaining checks cover WordPress persistence, deployment and hardware. Published scenes, source assets and authored transforms are unchanged.
 

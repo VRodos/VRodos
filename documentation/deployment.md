@@ -4,6 +4,10 @@ This guide defines the server contract for a production VRodos WordPress install
 
 The [`vrodos-web`](https://github.com/VRodos/vrodos-web) project is the reference Docker deployment. Other WordPress hosts may satisfy the same contract with systemd, cron, or a managed-host scheduler.
 
+## Local setup
+
+Place the plugin in `wp-content/plugins/VRodos/`. Use non-plain permalinks. Install the requirements below, configure private storage, activate the plugin and check **VRodos → Settings → Deployment Health**. For collaboration, configure the [network service](../services/vrodos-network-runtime/README.md) separately. It normally runs on port 5832.
+
 ## Runtime requirements
 
 Install VRodos on a host that provides:
@@ -30,7 +34,9 @@ Replace `www-data` and the WordPress path with the application user and path use
 
 The `vrodos_prepare_scene_hdri` WP-Cron event runs `scripts/prepare-hdri.mjs` with the configured optimizer Node executable. Install the root development dependencies on the worker, including Three.js. Allow `proc_open` even on installations without Blender. Processing uses CPU, RAM and private disk space. The web and scheduler processes must share the same private storage.
 
-Check the [HDRI file limits and memory guidance](hdri-backgrounds.md#deployment) against the worker’s available memory and the server’s request limits. A 512 MB site upload limit still applies when the importer accepts a larger panorama. Set `post_max_size` above `upload_max_filesize` to allow multipart overhead.
+The [HDRI importer](authoring/backgrounds-and-lighting.md#add-a-panorama) accepts up to 1 GiB for both the upload and extracted panorama. The lowest WordPress, PHP, web server or proxy limit applies. Set `post_max_size` above `upload_max_filesize` for multipart overhead.
+
+The worker generates half-float EXRs without a server GPU. A synthetic 16K Radiance input used about 1.8 GiB peak process memory locally. Allow additional headroom for compressed files and concurrent jobs. Check the scheduler, worker process limits and free disk space if the editor reports a timeout.
 
 ### Optional Blender imports
 
@@ -49,7 +55,7 @@ Set `VRODOS_PRIVATE_STORAGE_DIR` to an absolute directory outside `ABSPATH` and 
 
 Back up the database, uploads, private storage, and runtime-build storage together. Preserve them across application and scheduler replacement. Do not treat `node_modules` as authored data; recreate it with the locked npm install on each release.
 
-Published HTML and content-addressed media keep the cache policy documented in [storage-architecture.md](storage-architecture.md). Apache deployments must honor the generated `.htaccess`; Nginx or restricted Apache deployments must install the equivalent server rules from that document.
+Published HTML and content-addressed media keep the cache policy documented in [development/storage.md](development/storage.md). Apache deployments must honor the generated `.htaccess`; Nginx or restricted Apache deployments must install the equivalent server rules from that document.
 
 ## Deployment health
 
@@ -158,6 +164,6 @@ Before accepting a release:
 4. Import a qualifying GLB, close all VRodos/browser sessions, and observe `web-high → editor-preview → web-medium → web-low` become ready in that order without manually invoking WP-Cron.
 5. Upload a 2:1 EXR or ambientCG ZIP in **Scene options → Background → HDRI**. Confirm that processing finishes, the preview survives a reload and an Automatic build publishes the selected sky sizes without exposing the source.
 6. Recreate or restart the application and scheduler processes, then confirm the database, uploads, private assets, published output, and derivatives remain available.
-7. Verify generated client HTML remains non-cacheable and SHA-256-named published media remains immutable according to [storage-architecture.md](storage-architecture.md).
+7. Verify generated client HTML remains non-cacheable and SHA-256-named published media remains immutable according to [development/storage.md](development/storage.md).
 
 The plugin sentinel proves that WordPress executed a scheduled event. It cannot prove that the host has only one scheduler process; the deployment lock, service state, and host monitoring own that guarantee.

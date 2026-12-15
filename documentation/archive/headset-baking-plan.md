@@ -1,24 +1,6 @@
-# Prepared headset lighting and server baking plan
+# Headset lighting prototype and server baking proposal
 
-## Current workflow
-
-Each GLB asset can have one optional **Baked version for VR headset**, added on its frontend asset editor or WordPress asset edit screen. The original GLB remains the desktop/editor/PCVR source. A separate per-asset enable checkbox is deliberately omitted: an uploaded, valid bake is available for selection.
-
-The frontend **Headset baked lighting** card shows the attached filename and Ready/Needs attention status. Add/Replace selects a file; Remove marks the attachment for removal. Both changes remain pending until Save, with Undo available. Technical model requirements are collapsed below the build instructions. Saving shows a headset-model progress step only for an existing attachment, a new upload or removal; the server reports validation/attachment/removal and includes the result in its completion message. Checking an already stale bake does not block unrelated asset edits, but the card and build validation continue to require a replacement.
-
-The build menu's **Use prepared baked models for VR headset** toggle selects available bakes only for the standalone headset variant. It is off by default and applies project-wide during compilation. Models without a prepared bake retain the normal derivative policy. Automatic builds can therefore publish original desktop/PCVR media and baked headset media in the same transaction.
-
-Prepared bakes must:
-
-- Be self-contained GLB 2 files, at most 100 MiB, with no embedded runtime lights.
-- Keep the source's origin, scale, placement and walking/collision geometry. The current attachment validation does not automatically prove geometric equivalence; the preparation workflow must validate it.
-- Contain embedded PNG/JPEG/KTX2 images within the selected headset texture cap (1024/2048/4096 px). Prepared files are published directly, so compress and validate them before uploading. A high-resolution bake is not silently substituted into a Low headset build.
-
-Attachments are copied to asset-owned private `assets/{asset_id}/headset-baked/` storage and participate in asset-owned cleanup. Source SHA-256 provenance is recorded when a new bake is attached. Replacing the original invalidates the bake: affected builds stop with a rebake/reattach message. Saving unrelated asset fields does not certify the old bake again. Removing/replacing a bake releases its owned attachment when no longer referenced.
-
-Bake attachment failures retain the previous prepared version. Other asset edits may already have saved; a failed bake attachment is not a transaction rollback of the entire asset form. For frontend uploads, save/import the original before attaching a bake.
-
-After deployment, attach the prepared Music Store file to its original asset, save, enable the headset build toggle and recompile. No runtime JavaScript chooses between full and baked models after loading; the compiler publishes the selected media into each concrete client.
+Use the [authoring guide](../authoring/backgrounds-and-lighting.md#prepared-headset-lighting) for supported uploads. The server worker described below is a design proposal.
 
 ## Music Store preparation
 

@@ -1,55 +1,8 @@
-# VRodos Rendering Pipeline - Technical Reference
+# Rendering experiments and calibration notes
 
-Canonical reference for the compiled A-Frame scene rendering stack on the current package-synchronized pinned A-Frame 1.8.0 master artifact + Three r185 runtime. Active desktop work lives in `documentation/compiled-desktop-roadmap.md`; standalone headset policy, device validation, and PC VR hardware validation live in `documentation/compiled-headset-roadmap.md`. Historical rendering plans and debug notes live under `documentation/archive/rendering-history/`.
+This is a historical reference from revision `cd516b5b`. Use [rendering](../../development/rendering.md) for current behavior and the [roadmap](../../roadmap.md) for open checks. Commands below use example paths and scene IDs.
 
-## 1. Runtime Overview
-
-Compiled scenes support two mutually exclusive post-processing engines selected per scene by `scene-settings.postFXEngine`:
-
-- `legacy`: VRodos custom render-target pipeline with SAO, SSR, bloom, color grading, FXAA, and TAA.
-- `pmndrs`: PMNDRS `EffectComposer` path using bundled `postprocessing` and optional Takram atmosphere integration.
-
-The compiled `scene-settings` attribute remains the compatibility data contract. Runtime behavior is split into focused A-Frame components registered before `<a-scene>`:
-
-- `vrodos-render-profile`: renderer quality, static/dynamic shadows, adaptive shadow fit, and FPS updates.
-- `vrodos-postfx-router`: legacy vs PMNDRS ownership and composer enable/disable routing.
-- `vrodos-atmosphere`: owns atmosphere resource state, precomputed generator lifecycle, deferred visual refreshes, and auxiliary sun/haze/gradient/overlay teardown; coordinates Takram sky/sun/moon and day-night ticks through scene-settings.
-- `vrodos-reflections`: HDR environment maps, scene-probe capture, and one-time Takram-sky PMREM capture.
-
-`scene-settings` still owns schema parsing, compatibility helpers, and existing public methods used by those components.
-
-### Desktop Custom and adaptive performance slots
-
-The Custom tab owns canonical shared artistic intent and the exact fixed-build quality. Adaptive desktop Master clients have three reusable runtime slots: Low, Medium, and High. High applies maximum-quality defaults over the authored look. Low and Medium are caps, so they never enable an effect that Custom/High disables. Low defaults to no clouds; Medium defaults to Low-quality clouds without shafts when authored on. Both stay off when authored clouds are off. Cloud and compositor requests share adaptive quality eligibility; the compositor must not reject an enabled adaptive effect because its render quality is below High.
-
-| Slot | Render/assets | Expensive rendering |
-| --- | --- | --- |
-| Custom | Authored render settings, DPR ≤1.5, Web High geometry with preserved GLB images up to 8192px by default | Exact authored fixed-build quality; no hardware selection |
-| Low | `standard`, 3.7 MP / DPR ≤1, Web Medium 2048px KTX2, 192 MiB target, budgeted visual geometry (up to 80%) | Previous Medium preset: static Medium shadows, Medium SMAA, Soft AO/contact, Balanced atmosphere and no clouds by default; no shafts or heavy post-effects |
-| Medium | `high`, 5 MP / DPR ≤1.25, Web High 4096px KTX2, 256 MiB target, conservatively simplified geometry | Static Medium shadows, High SMAA, Soft AO/contact, Quality atmosphere and Low-quality clouds; no bloom/SSR/TAA/flare/noise/chromatic aberration or shafts |
-| High | `high`, DPR ≤2, Web High geometry with preserved GLB images up to 8192px by default, no texture-memory target | High dynamic shadows, Ultra SMAA and High clouds (Ultra selectable), Cinematic atmosphere, enhanced reflections and 256px slow-dynamic probes when authored; shared effect toggles remain authoritative |
-
-Custom and Adaptive High share the **GLB textures** setting. **Optimized** selects 4096px KTX2 instead of preserving embedded images. Adaptive Low and Medium, PC VR and standalone VR always use the device texture policy for ordinary GLBs. [Prepared headset bakes](documentation/headset-baked-lighting.md) and [HDRI panoramas](documentation/hdri-backgrounds.md) follow separate rules.
-
-Editing a tier-controlled field changes only that slot from `Default` to `Modified`; artistic/shared fields do not. Saved values matching their preset baseline follow updated defaults at compile time; actual modifications are retained. Publication validates Low ≤ Medium ≤ High for performance-sensitive settings. Collision/navigation assets and skinned or morph-target GLBs are never simplified. Standalone headset derivative quality is unchanged: Web Low/Medium/High remain 1024/2048/4096px recipes.
-
-With `Adaptive Low/Medium/High` selected at build time, the publication contains all three tier manifests, sharing the Web Medium and Web High derivative families. `vrodos_hardware_capabilities.js` runs before A-Frame, performs a sub-500 ms WebGL2 probe, applies query/saved override precedence, and chooses one tier before heavy scripts or GLBs load. `Custom only` publishes one `desktop-custom` derivative and directly loads its chunks without the hardware selector, adaptive query overrides, or recommendations. The settled 3-second + 8-second FPS sample may recommend another adaptive tier; the client reloads only after the player accepts the recommendation. Runtime diagnostics expose the active slot, Default/Modified state, selection source/reason, benchmark, estimated texture memory, loaded chunk IDs, and recommendation.
-
-Presentation mode is part of the rendering contract:
-
-- Inline desktop and desktop fullscreen use the same eligible post-FX path.
-- Real immersive WebXR is detected through `renderer.xr.isPresenting`.
-- A-Frame `vr-mode` without `renderer.xr.isPresenting` is desktop fullscreen shell state, not immersive XR; desktop movement, fly-pose preservation across Escape/fullscreen exit, shadow fitting, reflections, and post-FX remain on the desktop pipeline.
-- In immersive XR, XR-unsafe screen-space composer passes can fall back to direct stereo rendering while scene-owned visuals remain active: Horizon/Takram sky, scene-owned lights, fog, exposure/tone mapping, environment maps, and material profiles.
-- **Runtime target** selects Automatic or one of Desktop, VR Headset Full and VR Headset - PC Rendered. Automatic publishes three clients. The [device entry](documentation/compiler-architecture.md#device-entries-and-publication-links) chooses a concrete `vrRuntimeProfile` (`desktop`, `headset` or `pc-rendered-vr`) before loading A-Frame.
-- `headset` applies in browser-tab mode and immersive VR. Full headset compilation fixes High rendering, quality Takram atmosphere, ACES Filmic, PMNDRS AA `none`, scale 1.0 and foveation 0.5. Immersive frames render directly into the existing native MSAA layer, skipping intermediate HDR scene targets, depth copies and SMAA/tone-mapping fullscreen passes. Inline frames retain composer ownership. Clouds, scene probes, Takram sky PMREM capture and WebXR layers remain disabled by headset policy; shadow caps remain unchanged.
-- The retained `vrHeadsetStereoPostFxEnabled` contract field enables the full rendering integration, not an author-facing composer toggle. Native presentation preserves dynamic Takram `SkyMaterial`, celestial vectors, lights and quality LUTs. Its raw sky/star shaders apply ACES/sRGB only during direct scene draws, and opaque stars follow the late sky. Unlit mesh tone-mapping opt-ins are restored on exit/removal. Desktop/PCVR and debug-forced stereo rendering retain their previous paths. Do not replace dynamic sky with static palettes, A-Frame fallback skies or lower-haze calibration.
-- `pc-rendered-vr` uses desktop-like rendering on the connected computer. [PC VR device validation](documentation/compiled-headset-roadmap.md#pc-rendered-vr-validation) remains outstanding.
-- Full headset builds override saved `aframeVrFramebufferScale` / `aframeVrFoveationStrength`; developer query overrides remain available for controlled tests. Other runtime targets retain their authored budget policy.
-- Native-path diagnostics are exposed as `postProcessing.nativeHeadset` with owner `native-headset`. Debug-forced stereo composer/SMAA requests bypass native presentation for controlled reference checks; these are not build UI options.
-- The active profile and policy are exposed through `window.VRODOS_RUNTIME_FEATURE_STATE.vrProfile`, and applied WebXR budget details are exposed through `window.VRODOS_RUNTIME_FEATURE_STATE.renderer.vrRenderBudget`, alongside loader reveal readiness, post-FX owner, reflection source, Takram lighting/cloud skip state, shadow diagnostics, navigation/collision state, camera-rig diagnostics, and spatial UI state. The loading gate reports `reveal.ready` and `reveal.pending`; the lighting-only stage reports `takram.lightsOnlyRequested`, `takram.lightsOnlyActive`, `takram.lightOwner`, and `takram.lightsOnlyUnavailableReason`; the visible-sky stage also reports `takram.visibleSkyActive`, `takram.visibleSkyDirectCalibrated`, `takram.visibleSkyDirectExposure`, `takram.visibleSkyDirectShaderPatched`, `takram.visibleSkyDirectPatchFailed`, `takram.visibleSkyDirectCompileError`, `takram.visibleSkyDirectWarmed`, `takram.visibleSkyDirectWarmupRemainingMs`, and `takram.atmosphereProfile`; the HDR reflection stage reports `reflections.hdrEnvMapOnly`, `reflections.effectiveEnvMapPreset`, `reflections.hdrReady`, `reflections.hdrLoading`, `reflections.hdrFailed`, and `reflections.hdrError`.
-
-## 2. File Organization
+## Runtime file map at the time of capture
 
 ### Shared runtime files
 
@@ -112,65 +65,7 @@ Presentation mode is part of the rendering contract:
 | `assets/js/runtime/master/lib/vrodos-runtime-pmndrs-postfx.bundle.js` | Generated compiled-scene PMNDRS post-FX adapter bundle |
 | `assets/vendor/takram-clouds/` | Local cloud assets: `local_weather.png`, `shape.bin`, `shape_detail.bin`, `turbulence.png`, and `stbn.bin` |
 
-## 3. Load Order
-
-`templates/runtime/aframe/Master_Client_prototype.html` contains one `VRODOS_RUNTIME_SCRIPTS_PLACEHOLDER`. The compiler fills it from `assets/runtime-build-manifest.json` according to scene metadata. Rendering-relevant runtime chunks resolve in this order, omitting external networking/UI libraries:
-
-```text
-AFRAME_RUNTIME_URL_PLACEHOLDER
-lib/vrodos-runtime-scene-components.bundle.js
-lib/vrodos-runtime-core.bundle.js
-optional FPS meter inline module
-optional lib/vrodos-collision-bvh.bundle.js
-optional lib/vrodos-runtime-legacy-postfx.bundle.js
-optional lib/vrodos-postprocessing.bundle.js
-optional lib/vrodos-takram-atmosphere.bundle.js
-optional lib/vrodos-takram-clouds.bundle.js
-optional lib/vrodos-runtime-pmndrs-postfx.bundle.js
-lib/vrodos-runtime-aframe-components.bundle.js
-```
-
-The optional runtime bundle set is selected by `VRodos_Compiler_Runtime_Script_Planner`, not by hardcoded template script tags. PMNDRS, Takram, and collision BVH bundles are generated from root `package.json` and `package-lock.json`. They must use A-Frame's `window.THREE`; compiled scenes must not load a second Three instance.
-
-Current A-Frame master builds expose Three through the `super-three` package alias. Treat that as A-Frame's implementation detail, not as permission to load a separate fork or stock Three copy beside A-Frame. VRodos build-time bundles may be produced from the locked root `three` package, but compiled runtime imports for PMNDRS, Takram, spatial UI, and BVH must resolve to the already-loaded A-Frame `window.THREE` object.
-
-`assets/runtime-build-manifest.json` is the compiled-client chunk source of truth. The build and PHP manifest loader validate:
-
-- missing script files
-- script chunks without `src`
-- undeclared dependency ids
-- duplicate order conflicts
-- missing feature coverage declarations
-
-Lazy-loading expectations:
-
-- PMNDRS vendor and PMNDRS runtime load only when PMNDRS post-FX is selected.
-- Takram loads only when PMNDRS atmosphere is enabled.
-- Takram clouds load only for desktop-like profiles when PMNDRS/Takram atmosphere and authored clouds are enabled. Cloud quality (`low`, `medium`, `high`, or `ultra`) controls the runtime profile, not bundle eligibility.
-- Standalone headset stereo PMNDRS keeps Takram clouds disabled even when authored; headset v1 uses the light-source sky/environment path, not Takram CloudsEffect or AerialPerspective relighting.
-- Networked components are pruned from single-player output.
-- The FPS meter remains an optional inline module.
-
-`VRodos_Compiler_Runtime_Page_Builder` owns the common generated-page path for Master and Simple clients. Master/Simple differences should stay as small strategies around player/network UI, not as duplicated template/DOM/rendering code.
-
-### Runtime lifecycle and disposal
-
-The compiled runtime does not add a second `requestAnimationFrame` render loop. Continuous work stays inside A-Frame component `tick()` handlers or the existing A-Frame render path. The post-FX router controls which engine owns post-processing, while the PMNDRS and legacy helpers continue to integrate with A-Frame's renderer instead of running an independent loop.
-
-Runtime helpers should use `window.VRODOSMaster.RuntimeResources` for resources that need explicit cleanup:
-
-- geometries, materials, textures, and render targets
-- PMNDRS composers, passes, and effects
-- PMREM targets and scene-probe/HDR environment targets
-- event listeners registered by runtime helpers
-
-Removing an object from the scene is not cleanup; obsolete GPU resources still need `dispose()` through the owning lifecycle path.
-
-`vrodos-render-profile` owns shadow compatibility counters, per-light presented-transform caches, terrain depth materials, Takram light objects/shadow targets, celestial-clock state, and light interpolation state. Scene-settings exposes read-only state views. Removal restores only depth-material attachments still owned by the component, preserves authored/replacement materials, cancels presentation refresh frames and 80/240 ms timers, and rejects late lighting promises. Atmosphere removal releases its settings binding and ignores later ticks.
-
-The scene-settings resource registry owns its window/document/scene, chat-button and avatar-dialog listeners, including the scene-loaded callback. Teardown detaches them before removing the rendering owners. PMNDRS composers own attached passes and effects; VRodos explicitly disposes only unattached partial-build resources, removing cloud listeners before composer disposal. Do not dispose the same effect both directly and through its EffectPass.
-
-## 3a. Debug And Profiling Hooks
+## Profiling
 
 Use the CDP profiler for repeatable timing and resource captures:
 
@@ -235,84 +130,7 @@ Derivative prototype profiles:
 - `safe-draco`: prune, dedupe, and Draco geometry compression. It preserves source uploads and does not resize textures or simplify geometry.
 - `safe-meshopt`: prune, dedupe, and Meshopt geometry compression. It is for comparison until a regenerated compiled client is visually checked with Meshopt decoder wiring.
 
-Current loader caveat: compressed derivatives must not be substituted into compiled pages until the generated client's root `gltf-model` config is present and visual parity is checked with the relevant decoder.
-
-Future admin-panel optimization should be derivative-based: keep the original uploaded asset, generate one or more cached optimized variants, store metadata about size/profile/validation, and let scene compilation choose a validated derivative by render profile.
-
-### Admin Derivative Storage
-
-Asset optimization uses one shared service and immutable Web derivative queue:
-
-- The asset edit screen's `GLB Optimization` metabox provides `Refresh GLB analysis` and `Regenerate Web High derivative`. Both use signed asset-specific admin actions. Analysis refresh updates saved diagnostics without scheduling derivative generation.
-- Settings > Assets provides library-level GLB analysis and Web High derivative diagnostics for GLB-referenced assets. Background Jobs shows import/preview/Web preparation progress and failures. The dashboard shows Active Projects without scanning GLBs.
-- New or updated `vrodos_asset3d_glb` metadata triggers GLB benefit analysis and stores `_vrodos_asset3d_glb_analysis`. Qualifying sources begin the ordered Web High -> Medium -> Low background family.
-- Manual regeneration and compiler preparation use the same `ensure_derivative()` queue. Web recipes apply the selected texture policy, safe Draco and guarded geometry optimization. Uploaded sources stay unchanged.
-- Derivatives live in the asset-owned private `assets/{asset_id}/derivatives/{profile}/` directories documented in `documentation/storage-architecture.md`. Metadata lives in `_vrodos_asset3d_glb_derivatives`.
-- Permanent asset deletion removes its derivative cache and optimization metadata. Project deletion inherits this cleanup by deleting associated asset posts.
-- Compilation prepares and selects validated Web derivatives automatically for the target/profile through the shared asset policy and resource publisher. No manual compile-use switch is required. Required assets are copied into the project's public publication directory.
-- Compiler validation owns source/job identity, pipeline version, recipe, texture cap, geometry protection, and file readiness. Existing failure/publication policy remains on the compiler path; the metabox is an inspection and recovery surface.
-
-LOD should follow the same derivative contract: generated alternatives are stored beside the source asset, compile-time scene output chooses them only after explicit opt-in, and runtime switching should be validated with Spector/CDP because LOD targets submitted geometry and repeated pass cost rather than transfer size alone.
-
-### Compressed Asset Decoder Paths
-
-The compiler now writes A-Frame decoder paths onto the root scene:
-
-```html
-<a-scene gltf-model="dracoDecoderPath: /wp-content/plugins/VRodos/assets/vendor/three-r185/draco/gltf/; basisTranscoderPath: /wp-content/plugins/VRodos/assets/vendor/three-r185/basis/; meshoptDecoderPath: /wp-content/plugins/VRodos/assets/vendor/three-r185/meshopt/meshopt_decoder.js;">
-```
-
-Decoder files are copied by `npm run build:vendor` and recorded in `assets/runtime-version-manifest.json` under `three.decoders`.
-Use the browser-global Meshopt decoder file, `meshopt_decoder.js`, in generated clients. A-Frame loads `meshoptDecoderPath` as a classic script, so the ESM `meshopt_decoder.module.js` form is not valid there. The vendor build no longer publishes a `.module.js` compatibility copy; regenerate compiled scenes into the current pipeline instead of relying on older generated-client shims.
-
-A short smoke profile on `Master_Client_766.html` confirmed the generated root scene attribute points at `meshopt_decoder.js` and no longer throws the previous Meshopt `Unexpected token 'export'` / `MeshoptDecoder.ready` errors. For future captures, inspect `scene.gltfModel` in `scripts/profile-master-client.mjs` output to confirm the root scene attribute and decoder globals.
-
-The first compiled-scene safe Draco trial substituted only `asphalt_injection8_-_monacoazure_coast.glb` through `--resource-override`. It reduced transfer/encoded/decoded resource bytes by about `11.2MB`, kept object/material/texture counts unchanged, and produced no loader exceptions. This validates the compressed-geometry loader path, but it does not reduce draw calls or material switches by itself.
-
-### Static Navigation And Collision Runtime
-
-Compiled walkable mode uses a native static player/world collision layer owned by `custom-movement`, not a general rigid-body physics engine.
-
-Authoring and compile contract:
-
-- Geometry-bearing compiled objects are player-collidable by default.
-- The editor stores a per-object `compiledCollisionEnabled` flag through the `Collides with player` checkbox.
-- Objects with missing collision metadata are treated as non-colliding during compile; the editor checkbox is the source of truth.
-- The compiler emits `.vrodos-collider` plus `data-vrodos-collision-*` metadata for enabled geometry sources.
-- `Walkable Surfaces` compile as both `.vrodos-navmesh` and `.vrodos-collider`: upward faces feed ground sampling, while steep/vertical faces can block horizontal movement.
-- `Collision Proxy` assets compile as hidden collision-only geometry through `vrodos-collider-helper`. New scenes should use the current `collision-proxy` category slug; the old `blocking-obstacles` alias is no longer normalized by the editor/compiler.
-
-Runtime behavior:
-
-- `custom-movement` rebuilds static collision targets when relevant models load, attach, detach, or become dirty.
-- `three-mesh-bvh` is bundled into `vrodos-collision-bvh.bundle.js` and exposed as `window.VRODOS_COLLISION_BVH`.
-- The runtime patches Three mesh raycasts with BVH acceleration when available. Standalone headset collision requires BVH and fails closed with diagnostics if BVH support is unavailable; desktop can continue with standard Three.js raycasts.
-- Desktop and immersive XR use the same navmesh/collider target sets and ground/blocker resolver. Desktop applies navigation by moving the camera rig; immersive XR stores a virtual authored navigation position and transforms the generated `#vrodos-authored-world` container, converting collision query rays and hit points between authored and rendered spaces.
-- Grounded movement uses downward navmesh sampling, slope filtering, max-step handling, and a `0.35m` ground-snap distance so ordinary descending stairs remain smooth.
-- Space on desktop and A/X on immersive controllers trigger a grounded-only kinematic jump. The fixed runtime profile targets a `0.8m` apex with `12m/s²` gravity, `18m/s` terminal fall speed, and `65%` air control; there is no double jump or general rigid-body physics dependency.
-- Drops beyond the ground-snap distance transition to continuous gravity-driven falling, even without movement input. Landing uses swept downward tests so lower walkable steps and platforms cannot be skipped between frames.
-- Airborne capsule sweeps use the current foot height, upward sweeps stop the player below ceilings, and only upward slope-valid `Walkable Surface` geometry can become landing ground. Ordinary colliders remain blocking geometry but are not landable.
-- Jump/drop entry and every airborne horizontal candidate must retain physical walkable support beneath the capsule footprint inside the collision bounds. The footprint sweep tolerates small center-ray holes in rough meshes, while unsupported exits cannot start an unlandable fall; if previously validated support disappears, vertical motion fails closed to the last grounded position.
-- Walkable surfaces with `data-vrodos-walk-behavior="auto"` add rough-terrain support probes around the player footprint only after the direct ground sample fails or detects a small pit. These probes can bridge photogrammetry holes and prefer nearby stable upper support over scan pits, but only when surrounding hits are valid walkable ground.
-- Horizontal movement performs multi-height capsule sweep raycasts against blocker meshes before committing a candidate position.
-- When a blocker is hit, movement tries axis sliding and rejects the movement if sliding would leave valid walkable ground or hit another blocker.
-- For validated `auto` terrain steps/recovery, low riser-height steep hits from the walkable mesh itself can be treated as scan detail so stair risers and pit lips do not snag the capsule. Body/head-height walkable-mesh wall hits and explicit solid/collision-proxy blockers still block.
-- Immersive right-stick yaw smooths input by default, using real A-Frame frame delta. Yaw-only authored-world rotation must not clear authored-space ground caches; doing so makes move+yaw pay unnecessary ground sampling and can feel like collision friction.
-- Rough-terrain support probing and hole bridging remain internal stability tools. The old nearest-ground recovery teleport is removed; Space/A/X now belong exclusively to jump.
-- Fly mode remains non-colliding in v1.
-
-Collision is CPU-side Three.js geometry work. It is independent of the post-processing engine, Takram atmosphere, scene probes, shadow profiles, and material overrides. PMNDRS/Takram settings can change the rendered scene, but they do not change which mesh geometry participates in player blocking.
-
-Performance notes:
-
-- BVH construction has an upfront load-time and memory cost.
-- Per-frame collision cost is paid only while movement is being resolved.
-- Grounded idle scenes add no jump/gravity raycast loop. Vertical support and clearance queries run only while airborne, beginning a supported drop, or revalidating changed collision geometry.
-- Default-collidable high-poly art is the main risk; use `Collision Proxy` assets for cheaper blocker geometry around complex models.
-- `scripts/profile-master-client.mjs --nav-profile` reports navmesh and blocker target counts while simulating movement without adding runtime debug UI.
-- Historical collision roadmap findings are summarized in `documentation/archive/rendering-history/README.md`.
-
-## 4. Authored Primitive Planes And PBR Surfaces
+## Plane shader and map import
 
 The editor can create ground directly instead of requiring every walkable surface to come from a GLB. A new primitive plane starts at `100 x 100 m`, is a precise walkable surface with compiled collision enabled, receives shadows, and uses the `authored-pbr` material role. Width and depth are independent authoring properties and may be changed up to the existing bounded scene limits.
 
@@ -352,52 +170,7 @@ The same offsets and blend weights are used coherently for albedo, normal, rough
 
 This remains a `MeshStandardMaterial`/A-Frame standard material. Direct and ambient lights, Takram sun/moon lighting, cached shadows, AO, HDR or global Takram PMREM environments, tone mapping, and either compiled post-processing route continue to work normally. The technique keeps one plane mesh and one draw call, but active PBR maps require three texture samples per fragment instead of one. It reduces obvious repetition; it does not make a finite texture mathematically non-repeating.
 
-## 5. Legacy Pipeline
-
-The legacy engine uses a custom `renderer.render` override to render into VRodos-owned targets before the final screen output.
-
-Full legacy path when all effects are active:
-
-```text
-Scene render
-  -> postProcessingTarget
-  -> SAO, optional half-res
-  -> SSR, optional half-res
-  -> Bloom, optional half-res
-  -> Composite shader
-  -> TAA, optional full-res ping-pong
-  -> Final blit, FXAA if enabled and TAA is off
-```
-
-Disabled legacy effects do not allocate their render targets or compile their shader materials.
-
-Quest 2 headset testing on 2026-06-15 showed that this legacy `renderer.render` override is not compatible with real immersive XR presentation: an FXAA-only trial corrupted the stereo framebuffer, causing black-screen/tiled artifacts during head movement. Keep the legacy pipeline as a desktop/inline path. VR Headset should use direct stereo rendering unless a future XR-native post-processing path is built and validated.
-
-The legacy path still uses the `isXRRenderTarget` color-encoding workaround on its main post target so Three applies tone mapping and output color-space conversion when rendering to the target:
-
-```javascript
-this.postProcessingTarget = new THREE.WebGLRenderTarget(width, height, targetOptions);
-this.postProcessingTarget.isXRRenderTarget = true;
-this.postProcessingTarget.texture.colorSpace = THREE.SRGBColorSpace;
-```
-
-This behavior is retained for the pinned r185 stack.
-
-## 6. Static Shadows And Shadow Roles
-
-Compiled desktop scenes default to cached static shadow updates through the `scene-settings.shadowUpdateMode` field:
-
-- `static`: render shadow maps on load/reveal and explicit dirty events, then keep `renderer.shadowMap.autoUpdate = false` for steady frames.
-- `dynamic`: keep per-frame shadow-map updates for authored scenes that genuinely need moving shadow casters.
-
-Runtime dirty events call `markShadowDirty(reason)` and are flushed through a debounced `flushShadowUpdate()` path. Current dirty sources include model load, delayed scene reveal, resize, material profile changes, photoreal/Takram helper light changes, forced adaptive shadow refits, and desktop fullscreen navigation refits. In static shadow mode, desktop fullscreen movement requests a throttled camera-focused adaptive shadow fit plus a short settle refresh after movement; this keeps `renderer.shadowMap.autoUpdate = false` for steady frames instead of switching the whole scene to dynamic shadows. `?vrodos_debug_shadow_perf=1` shows shadow mode, update count, dirty reason, navigation refresh counts/skips, caster/receiver counts, and shadow-light counts.
-
-The compiler emits semantic shadow roles so runtime profiles can exclude non-visual helpers while keeping visible authored content realistic:
-
-- GLB world/solid geometry: `data-vrodos-shadow-role="caster-receiver"` by default.
-- Walkable GLBs expose a placement-owned **Surface Type: Terrain / Building** setting (`walkableSurfaceType`). Terrain remains the default: `receiver` plus `data-vrodos-shadow-receiver-only`, so large ground surfaces receive shadows without self-shadow banding. Building emits `data-vrodos-walkable-type="building"` and defaults to `caster-receiver`, allowing opaque ceilings and walls to block direct sun/moon light. Explicit Shadow Role overrides still win. Buildings retain authored PBR materials under Material Role Auto and do not receive terrain depth offsets. Walking collision is unchanged. Save and recompile after changing the type.
-- Image planes, video planes, audio markers, 3D text/POI panels, and POI trigger buttons: `caster-receiver` by default.
-- Collision proxies and hidden blockers: `none`.
+## Shadow precision
 
 Receiver-only shadows are an explicit optimization path for surfaces that should not self-cast. Legacy compiled non-navmesh entities that still carry `data-vrodos-shadow-role="receiver"` are upgraded to caster/receivers at runtime unless they also carry `data-vrodos-shadow-receiver-only`.
 
@@ -436,66 +209,19 @@ Large authored terrain can legitimately need to cast shadows from steep peaks wh
 - Self-shadowing terrain receives a custom `MeshDepthMaterial` with polygon offset. Defaults are factor `4`, units `8`.
 - The terrain material shader lifts only near-depth directional self-shadow samples. Real mountain-cast hard shadows remain intact, while soft triangle/band patterns from shallow terrain self-shadow are suppressed.
 
-Terrain shadow debug flags:
+## Composer and color
 
-- `vrodos_debug_disable_terrain_normal_map=1`
-- `vrodos_debug_terrain_normal_scale=VALUE`
-- `vrodos_debug_disable_terrain_shadow_depth_offset=1`
-- `vrodos_debug_terrain_shadow_depth_offset_factor=VALUE`
-- `vrodos_debug_terrain_shadow_depth_offset_units=VALUE`
-- `vrodos_debug_disable_terrain_soft_shadow_lift=1`
-- `vrodos_debug_terrain_soft_shadow_lift_strength=VALUE`
-- `vrodos_debug_terrain_soft_shadow_target=VALUE`
-- `vrodos_debug_terrain_soft_shadow_gap_start=VALUE`
-- `vrodos_debug_terrain_soft_shadow_gap_end=VALUE`
+Quest 2 headset testing on 2026-06-15 showed that this legacy `renderer.render` override is not compatible with real immersive XR presentation: an FXAA-only trial corrupted the stereo framebuffer, causing black-screen/tiled artifacts during head movement. Keep the legacy pipeline as a desktop/inline path. VR Headset should use direct stereo rendering unless a future XR-native post-processing path is built and validated.
 
-## 7. PMNDRS Pipeline
+The legacy path still uses the `isXRRenderTarget` color-encoding workaround on its main post target so Three applies tone mapping and output color-space conversion when rendering to the target:
 
-The PMNDRS engine uses `POSTPROCESSING.EffectComposer` and builds a scene-specific composer lazily on the first valid render frame.
-
-PMNDRS composer ownership is a desktop/inline rendering feature by default. In immersive WebXR, VRodos intentionally bypasses screen-space composer ownership and keeps direct A-Frame stereo rendering unless an explicit Quest-validated experiment proves safe. Super-three includes WebXR/postprocessing helper patches, but they do not by themselves make the full VRodos PMNDRS stack production-safe in stereo XR.
-
-Current PMNDRS ordering:
-
-```text
-RenderPass
-  -> optional shared full-resolution NormalPass (matching geometry depth/normals)
-  -> optional VRodosGTAO pass (AO, denoise, depth-aware composite)
-  -> optional standalone Takram sun LensFlareEffect pass
-  -> optional atmosphere EffectPass:
-       optional Takram CloudsEffect before AerialPerspectiveEffect
-       optional Takram AerialPerspectiveEffect for non-Horizon or Horizon aerial-haze path
-  -> primary EffectPass:
-       optional moon cloud light shafts
-       BloomEffect
-       selectable ToneMappingEffect
-       BrightnessContrastEffect
-       HueSaturationEffect
-       LUT3DEffect
-       VignetteEffect
-       NoiseEffect
-  -> optional standalone ChromaticAberrationEffect pass
-  -> optional standalone SMAAEffect pass
-  -> screen
+```javascript
+this.postProcessingTarget = new THREE.WebGLRenderTarget(width, height, targetOptions);
+this.postProcessingTarget.isXRRenderTarget = true;
+this.postProcessingTarget.texture.colorSpace = THREE.SRGBColorSpace;
 ```
 
-Composer multisampling stays enabled with AO when PMNDRS AA mode is `msaa`, WebGL2 supports it, and debug flags have not disabled it. Report applied samples from the composer, rather than assuming the requested Ultra sample count is supported. SMAA remains a separately selected final pass.
-
-Desktop AO uses the locked Three.js `GTAOPass` through `vrodos_gtao_pass.js`, exported as `window.VRODOSAmbientOcclusion` by the existing PMNDRS vendor bundle. It replaces the former native SSAO backend; there is no author-facing algorithm selector or additional package dependency.
-
-- Reuse the cloud-owned `NormalPass` at full resolution and attach one owned float depth texture to that target. GTAO consumes matching depth and normals, independently of resolved MSAA beauty depth, without another scene prepass.
-- Unlit glTF may legally omit vertex normals. When the shared normal pass is created, prepare missing geometry normals once; prepare subsequently attached models through owned `model-loaded`/`object3dset` listeners. Keep authored normals, materials, positions, and index order intact. Do not traverse the scene for geometry preparation every frame; normal-pass teardown releases listeners and leaves geometry disposal to its owner.
-- The shared pass excludes registered Takram sky/background helper meshes. AO composition leaves the sky untouched, uses depth/normal-aware upsampling, and suppresses AO across silhouette depth breaks to preserve mixed MSAA coverage.
-- Keep beauty output full resolution and HDR. GTAO runs before atmosphere, tone mapping, color grading, and the independently selected final SMAA pass.
-- `soft`: half-resolution AO, 8 AO/8 denoise samples, intensity 0.65.
-- `balanced`: half-resolution AO, 12 AO/12 denoise samples, intensity 1.
-- `strong`: 0.75-resolution AO, 20 AO/16 denoise samples, intensity 1.35.
-- All presets use a 0.75 m radius. The geometry buffer remains full resolution. AO-off allocates no GTAO resources; clouds may still require their normal pass.
-- Composer teardown owns the AO pass. It releases its own targets, noise, and materials, retaining borrowed normal/depth textures and Three's shared fullscreen geometry for their owners. Camera changes update both geometry and AO cameras.
-- Runtime diagnostics expose `postProcessing.antialiasing` and `postProcessing.ambientOcclusion`; the debug overlay reports `ao: gtao` or `off`.
-- Baked material AO strength and UV selection remain authored across quality tiers, independently of screen-space AO. Standalone immersive rendering keeps native MSAA and no screen-space AO.
-
-See [AO modernization measurements and standalone assessment](documentation/ambient-occlusion-modernization.md) for comparison methodology, limitations, and device-validation status.
+This behavior is retained for the pinned r185 stack.
 
 The Horizon alpha-cutout overlay copies the composer's resolved scene depth into its own depth attachment before rendering selected meshes. Clear only its color buffer so opaque scene geometry continues to occlude media and foliage. The pass owns its copied depth texture; the composer owns the source depth texture.
 
@@ -512,7 +238,7 @@ Composer lifecycle:
 - Resize flows through the PMNDRS composer/update helpers instead of direct target mutation.
 - Composer, passes, effects, lookup textures, and render targets are disposed through their own lifecycle and the shared runtime resource helper.
 
-## 8. PMNDRS Built-In LUT Looks
+### PMNDRS Built-In LUT Looks
 
 PMNDRS LUT v1 uses generated built-in 3D lookup textures. It does not load uploaded `.cube` or `.3dl` assets.
 
@@ -538,7 +264,7 @@ Runtime behavior:
 - Strength is applied through the effect blend opacity.
 - LUT failure logs once and falls back to the rest of the PMNDRS pipeline.
 
-## 9. PMNDRS/Takram Atmosphere and Horizon Lighting
+## Sky calibration
 
 Takram controls are author-facing artistic presets today, not full geospatial solar simulation. Horizon scenes use Takram `SkyMaterial` for the sky and the default native sun disk; high/ultra desktop clouds let Takram's accurate phase-function path veil that native disk behind cloud composition, while lower/debug fallback paths can temporarily replace only that disk with the VRodos cloud-driven sun sprite when the projected sun-disk sample is actually covered. A-Frame default lights are disabled for Takram Horizon scenes.
 
@@ -574,7 +300,7 @@ Runtime behavior:
 - The old helper-light debug mode is not exposed as a runtime option. If Takram light-source classes are unavailable, the runtime can use an internal safety fallback only to avoid a black scene.
 - Horizon `AerialPerspectiveEffect` is constrained to cloud overlay/haze/transmittance in the baseline PBR path. High/ultra cloud light shafts temporarily enable Aerial `sky`, `sunLight`, and `skyLight` only when the masked Aerial path is ready and the profile/sun/desktop gates pass; authored meshes stay on the Takram/VRodos light-source path through the lighting mask. The Takram `SkyMaterial` remains available for baseline sky ownership and reflections.
 - Optional Takram clouds synchronize every frame with the active Takram atmosphere, camera, sun direction, world-to-ECEF matrix, correct-altitude mode, precomputed atmosphere textures, local cloud textures, quality profile, authored coverage, effective coverage diagnostics, Horizon cloud haze ownership, masked Aerial lighting state, and weather-UV projection state.
-- The future Takram-vanilla target remains an explicit `post-process-albedo` lighting mode. Historical Takram findings are summarized in `documentation/archive/rendering-history/README.md`.
+- The future Takram-vanilla target remains an explicit `post-process-albedo` lighting mode. Historical Takram findings are summarized in [rendering history](README.md).
 
 Takram cloud v1 behavior:
 
@@ -618,20 +344,11 @@ Takram cloud integration lessons:
 - Every material/pass that samples the patched shader path must get the same define. Takram cloud color, cloud shadow, sun-occlusion, and light-shaft routing depend on cloud and shadow materials sharing the same weather UV mode.
 - Diagnostics are part of the fix, not cleanup. `cloudWeatherUvMode`, `cloudWeatherUvPatchApplied`, `cloudWorldToEcefFrame`, `cloudCoverageMapperShared`, and the cloud UV debug flags make the runtime state testable without adding public author controls.
 
-Cloud performance profiles follow Takram's documented presets, with VRodos profile overlays:
-
-| VRodos setting | Takram preset | Resolution scale | Temporal upscale | Shape detail | Turbulence | Haze | Accurate phase | Cloud shadow far | Notes |
-| --- | --- | ---: | --- | --- | --- | --- | --- | --- | --- |
-| `low` | `low` | `0.62` | on | off | off | Horizon off | off | `farScale=0.25` | Conservative desktop baseline; Takram default layers |
-| `medium` | `medium` | `0.82` | on | on | off | Horizon off | off | `farScale=0.25` | Balanced preview profile; Takram default layers |
-| `high` | `high` | `1.0` | on | on | on | Horizon off | on | `maxFar=100000` | Basic-demo-aligned phase profile with default layers |
-| `ultra` | `ultra` | `1.0` | on | on | on | Horizon off | on | `maxFar=100000` | Reference phase profile using Takram ultra shadow/raymarch settings and default layers |
-
 Light shafts are reserved for high/ultra desktop profiles because they are a documented cloud visual feature with extra GPU cost. Horizon uses the masked Aerial sky path instead of the older debug-only shadow-length route. The `Haze` column means Takram cloud haze is still a profile feature, but Horizon mode disables it at runtime because SkyMaterial/AerialPerspective already own sky haze there. Accurate phase is enabled only on high/ultra because it is the cloud/sun visual quality path we want authors to use when evaluating final desktop output.
 
 Cloud style presets are intentionally separate from quality. Quality controls Takram preset, resolution scale, temporal upscaling, turbulence, accurate phase, and shadow far limits. Style controls the layer profile reported through diagnostics as `layerProfile`: `takram-default`, `style-scattered`, `style-broken`, `style-overcast`, or `style-storm`.
 
-## 10. Shadow-Aware Lighting And Reflections
+### Shadow-Aware Lighting And Reflections
 
 Compiled scenes share lighting-participation rules from `vrodos_shadow_runtime.js` across shadow and material profiles, assembled by `vrodos_quality_profiles.js`, with material shader hooks from `vrodos_master_rendering.js`.
 
@@ -680,104 +397,3 @@ Diagnostics:
 - Use `?vrodos_debug_pmndrs_horizon_verbose=1` for info-level diagnostic lines.
 - Expanded diagnostic fields include `shadowCasters`, `shadowReceivers`, `shadowReceiverOnly`, `dirShadowLights`, `fittedDirLights`, and `shadowFit`.
 - PMNDRS cloud diagnostics include `cloudsActive`, `cloudsSkippedReason`, quality/profile/weather/coverage fields, the existing solar sampling and light-shaft fields, and lunar fields including `cloudMoonDiskOcclusion`, `cloudMoonDiskSampleReason`, `cloudMoonDiskSampleAgeMs`, `cloudMoonOcclusionStrength`, `cloudMoonDirectFactor`, `cloudMoonIndirectFactor`, `cloudMoonReflectionFactor`, `cloudMoonShadowIntensityFactor`, `cloudMoonShadowRadiusScale`, `cloudMoonDiscVisibility`, `cloudMoonStarRecoveryFactor`, `cloudMoonShaftsPrepared`, `cloudMoonShaftsActive`, `cloudMoonShaftsStrength`, `cloudMoonShaftsSkippedReason`, and `cloudCelestialShadowOwner`. Texture readiness/counts and XR skip state remain exposed.
-
-Debug query flags:
-
-- `vrodos_debug_disable_fps_meter=1`: prevents StatsGL/FPS meter initialization before it can wrap `renderer.render`; use for timing captures.
-- `vrodos_debug_disable_pmndrs_cloud_moon_interaction=1`: disables moon sampling, lunar attenuation/star recovery, and lunar shafts for A/B comparison while leaving daytime cloud/sun behavior unchanged.
-- `vrodos_debug_shadow_perf=1`: shows static-shadow mode, `autoUpdate`, dirty reason, shadow update count, caster/receiver counts, and shadow-light counts.
-- `vrodos_debug_dynamic_shadows=1`: forces dynamic shadow-map updates for comparison against cached static shadows.
-- `vrodos_debug_disable_shadows=1`: disables shadows to isolate total shadow cost.
-- `vrodos_debug_day_night_shadow_radius=VALUE`: overrides directional day/night PCF shadow softness for sun/helper lights.
-- `vrodos_debug_disable_terrain_shadow_depth_offset=1`: disables terrain custom depth-material polygon offset.
-- `vrodos_debug_terrain_shadow_depth_offset_factor=VALUE`: overrides terrain depth polygon offset factor.
-- `vrodos_debug_terrain_shadow_depth_offset_units=VALUE`: overrides terrain depth polygon offset units.
-- `vrodos_debug_disable_terrain_soft_shadow_lift=1`: disables the terrain shader lift that suppresses shallow self-shadow bands.
-- `vrodos_debug_terrain_soft_shadow_lift_strength=VALUE`: scales terrain soft-shadow lift strength.
-- `vrodos_debug_terrain_soft_shadow_target=VALUE`: adjusts the target visibility for lifted terrain self-shadow samples.
-- `vrodos_debug_terrain_soft_shadow_gap_start=VALUE`: adjusts the near-depth terrain self-shadow mask start.
-- `vrodos_debug_terrain_soft_shadow_gap_end=VALUE`: adjusts the near-depth terrain self-shadow mask end.
-- `vrodos_debug_pmndrs_horizon=1`: logs PMNDRS/Takram horizon diagnostics when the diagnostic signature changes.
-- `vrodos_debug_pmndrs_horizon_verbose=1`: logs verbose PMNDRS/Takram horizon diagnostics.
-- `vrodos_debug_enable_pmndrs_horizon_aerial=1`: enables the experimental Horizon aerial perspective path for visual checks.
-- `vrodos_debug_disable_pmndrs_sun=1`: hides the PMNDRS/Takram visible sun helper path for sun/flare isolation, including the desktop cloud sun-disk sprite.
-- `vrodos_debug_show_pmndrs_cloud_uv=1`: shows Takram cloud weather UVs for projection diagnostics.
-- `vrodos_debug_disable_pmndrs_cloud_local_weather_uv=1`: forces native Takram cube-sphere weather UVs in Horizon desktop scenes for A/B comparison.
-- `vrodos_debug_force_pmndrs_cloud_local_weather_uv=1`: forces the VRodos local tangent weather UV define for shader validation.
-- `vrodos_debug_disable_pmndrs_composer=1`: bypasses the PMNDRS composer.
-- `vrodos_debug_disable_pmndrs_ao=1`: disables PMNDRS AO.
-- `vrodos_debug_disable_pmndrs_aa=1`: disables PMNDRS AA selection.
-- `vrodos_debug_disable_pmndrs_smaa=1`: disables SMAA specifically.
-- `vrodos_debug_disable_pmndrs_msaa=1`: disables MSAA specifically.
-- `vrodos_debug_pmndrs_aa=1`: shows the PMNDRS AA debug overlay.
-- `vrodos_debug_disable_pmndrs_lens_flare=1`: disables Takram/PMNDRS lens flare.
-- `vrodos_debug_cast_flat_media_shadows=1`: forces flat media shadow casting for older scenes or scene settings where it was disabled. New compiled scenes cast flat media shadows by default.
-- `vrodos_spector=1`: enables the runtime Spector capture hook when the Spector debug helper is present. Prefer `scripts/profile-master-client.mjs --spector` for repeatable captures.
-
-## 11. Legacy Effect Notes
-
-### TAA
-
-Legacy TAA uses a 16-sample Halton jitter sequence, same-UV history sampling, Catmull-Rom history reconstruction, and neighborhood clipping. FXAA is skipped when TAA is active.
-
-### SSR
-
-Legacy SSR is half-resolution screen-space ray marching using the shared depth texture from the main render target. PMNDRS does not currently support SSR; scenes that require SSR should stay on `legacy`.
-
-### SAO
-
-Legacy SAO is half-resolution, depth-only ambient occlusion with bilateral blur and optional adaptive half-rate updates under low FPS.
-
-## 12. HDR, Takram Sky, And Scene-Probe Environment Maps
-
-### Uploaded HDRI backgrounds
-
-For **HDRI**, the editor and compiled client share [the sky shader and EXR loader](scripts/build/entries/hdri.mjs). The sphere uses the rotation portion of each eye’s model-view matrix and projects at the far plane. It samples the equirectangular panorama directly, avoiding a full-size cubemap. Sky exposure multiplies linear radiance by `2^EV` before tone mapping. The sky is excluded from picking and the normal pass.
-
-When **Use for lighting & reflections** and **Global Reflections** are enabled, the existing reflection path filters the smaller EXR through Three.js PMREM. The sky and environment share horizontal rotation. Lighting intensity affects the environment independently of visible exposure. With panorama lighting disabled, the configured reflection policy applies. The panorama supplies no directional light or shadow map.
-
-See [HDRI playback sizes](documentation/hdri-backgrounds.md#playback-sizes) and [compiler selection](documentation/compiler-architecture.md#hdri-backgrounds). HDRI scenes skip the procedural atmosphere and clouds described in section 9.
-
-### Built-in environments and probes
-
-HDR environment presets are loaded through the runtime HDR loader and processed through `PMREMGenerator` for `scene.environment` and PBR material `envMap`.
-
-Current presets:
-
-- `studio`
-- `quarry`
-- `venice`
-
-`takram-sky` is the dynamic-sky-compatible global environment option. After the Takram sky textures are ready, VRodos captures the active sky once, filters it through PMREM, and reuses that one environment for scene PBR materials. The capture is once per environment-target lifetime: it may run again after the target is explicitly cleared or recreated, but there is no timer, movement threshold, day/night polling, or periodic cube-camera refresh. Takram's visible sky, clouds, celestial lights, shadows, and exposure may continue changing without rebuilding this environment. This global rule avoids recurring six-face cube captures and PMREM filtering spikes during play.
-
-Scene probe capture is an alternate environment source when render quality and presentation mode allow it. It is disabled on mobile and immersive VR, and it still requires high render quality.
-
-Scene-probe capture is intentionally smooth-first by default:
-
-- `sceneProbeUpdateMode=static` captures once after scene/model settle and then keeps that PMREM environment stable during camera/player movement.
-- `sceneProbeUpdateMode=slow-dynamic` refreshes only after a larger anchor movement threshold, a larger yaw threshold, and a multi-second cooldown.
-- `sceneProbeResolution=128` is the default cubemap size. `64` is available for heavier scenes, and `256` is available for sharper reflections on stronger machines.
-
-If `reflectionsEnabled` is off, `getEffectiveReflectionSource()` returns `none`, scene environment maps are cleared, material `envMapIntensity` becomes zero, and direct specular/glint output is suppressed by the material shader hook.
-
-## 13. Version Source of Truth
-
-- Root `package.json` and `package-lock.json` define runtime package intent.
-- `npm run build:vendor` generates `assets/runtime-version-manifest.json`.
-- `npm run build:runtime` generates the compiled-scene runtime bundles, the browser settings-contract script from `assets/runtime-settings-contract.json`, and validates/writes `assets/runtime-build-manifest.json`.
-- `assets/runtime-build-manifest.json` defines compiled runtime chunks, dependency order, lazy feature coverage, and generated script URLs consumed by `VRodos_Compiler_Runtime_Script_Planner`.
-- `VRodos_Render_Runtime_Manager` reads the generated manifest for A-Frame, Three, PMNDRS, Takram, and collision BVH metadata.
-- The current live vendor bundle is Three.js r185.
-- The classic compiled A-Frame runtime must not load a second Three instance. VRodos follows A-Frame's `super-three@0.185.0` substrate rather than a VRodos-only Three fork.
-- WebGPU remains an experimental renderer mode after r185, with separate validation for PMNDRS post-processing, GLSL/onBeforeCompile material hooks, Takram integration, and XR behavior.
-
-## 14. Roadmap Ownership
-
-This file records current rendering behavior. Desktop acceptance and rendering research live only in `documentation/compiled-desktop-roadmap.md`; standalone headset, immersive experiments, and PC VR hardware validation live only in `documentation/compiled-headset-roadmap.md`.
-
-## References
-
-- `documentation/compiled-desktop-roadmap.md` - active desktop acceptance, performance, asset, collision, and rendering research backlog.
-- `documentation/compiled-headset-roadmap.md` - standalone headset policy and device validation plus PC VR hardware validation.
-- `documentation/vrodos-compiled-scene-framework-integration.md` - A-Frame/Three ownership, lazy feature chunks, WebXR lifecycle, and immersive spatial UI.
-- `documentation/archive/rendering-history/README.md` - consolidated historical rendering, performance, Takram, collision, and VR-platform findings.

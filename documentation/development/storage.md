@@ -6,7 +6,7 @@ VRodos separates private authoring files from public compiled experiences. Mutab
 
 The default private base is `vrodos-private` beside the WordPress public directory. `VRODOS_PRIVATE_STORAGE_DIR` may override that absolute base. Every site is isolated below `site-{blog_id}`:
 
-Server prerequisites, scheduler ownership, backup requirements, and deployment checks are documented in [deployment.md](deployment.md).
+Server prerequisites, scheduler ownership, backup requirements, and deployment checks are documented in [Deployment](../deployment.md).
 
 ```text
 site-{blog_id}/
@@ -35,7 +35,7 @@ Compilation resolves current attachment IDs, automatically selects the validated
 
 The authenticated `vrodos_scene_hdri` AJAX action checks the scene mutation nonce and project/scene edit permission for upload, status and removal. Uploads send the binary `panorama` field.
 
-[HDRI uploads](hdri-backgrounds.md) belong to the scene’s private `backgrounds/` directory. For ZIP uploads the stored source is the selected panorama. The archive and unrelated files are discarded. The scene’s `vrodos_scene_bg_image` metadata references the active source attachment. Its `_vrodos_hdri_files` manifest identifies the prepared EXR attachments by width.
+[HDRI uploads](../authoring/backgrounds-and-lighting.md) belong to the scene’s private `backgrounds/` directory. For ZIP uploads the stored source is the selected panorama. The archive and unrelated files are discarded. The scene’s `vrodos_scene_bg_image` metadata references the active source attachment. Its `_vrodos_hdri_files` manifest identifies the prepared EXR attachments by width.
 
 `_vrodos_hdri_job` tracks a pending replacement. The worker switches the reference only after preparing all sizes successfully. Failure cleans up the candidate and leaves the previous source active. Removing the HDRI also removes its owned maps. The compiler publishes selected derivatives through the project media inventory. Rebuild to update previously published clients.
 
@@ -82,6 +82,16 @@ admin-ajax.php?action=vrodos_private_media&id={attachment_id}
 ```
 
 GET and HEAD are supported, including single byte ranges. Access requires permission to edit the owning asset or scene. Shared assets additionally allow logged-in editors. Scene documents store stable `asset_id` references and artistic state; the editor and compiler hydrate mutable media from attachment metadata.
+
+## Asset sharing and cleanup
+
+Asset sharing is one-way: `_vrodos_asset_is_shared` owns existing-asset visibility, and `VRodos_Shared_Repository_Manager::make_shared()` promotes without moving files or changing identity/project associations. Frontend/admin saves and REST requests must never demote Shared assets. Project and Immerse-import cleanup excludes Shared assets before batch limits and counting. Immerse Users can promote editable local assets but Shared assets remain read-only for them.
+
+The connector's `vrodos_immerse_environments` capability grants Immerse Users access to both VR Environments tabs and environment uploads, including thumbnail generation for their own uploads. Replacement, deletion, mappings, and scene sync remain administrator-only. Environment-library uploads and existing-library repair use the shared promotion/cache API.
+
+POI title/text are placement-owned. Optional `poiImageAttachmentId` selects a private scene-owned `poi-images` attachment; `0` explicitly removes the photo. Hydrate authoring/published URLs from the ID after asset metadata, and retain images referenced by undo history. Scene deletion removes owned photos; later saves collect unreferenced photos after a one-hour upload grace period.
+
+Cached derivative files and their attachment records are owned by the asset post. Permanent `vrodos_asset3d` deletion must remove its private derivative profiles and optimization metadata; project deletion should get this by deleting associated asset posts.
 
 ## Rollout
 

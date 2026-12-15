@@ -995,7 +995,7 @@ final class VRodos_Storage_Manager {
 		$cache_policy_error = get_option( self::PUBLISHED_CACHE_POLICY_ERROR_OPTION, [] );
 		if ( is_array( $cache_policy_error ) && ! empty( $cache_policy_error['message'] ) ) {
 			printf(
-				'<div class="notice notice-warning"><p><strong>VRodos published-asset caching needs server configuration:</strong> %s See <code>documentation/storage-architecture.md</code>.</p></div>',
+				'<div class="notice notice-warning"><p><strong>VRodos published-asset caching needs server configuration:</strong> %s See <code>documentation/development/storage.md</code>.</p></div>',
 				esc_html( (string) $cache_policy_error['message'] )
 			);
 		}

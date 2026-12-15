@@ -1,4 +1,6 @@
-# VRodos cleanup and refactoring roadmap
+# Refactor and integration log
+
+This is a historical record. The original task statuses and implementation notes below refer to their respective releases. Use the [roadmap](../roadmap.md) for current priorities.
 
 Status: **runtime resource ownership audited; automated integration and browser teardown verified; live workflow acceptance remains open** (2026-09-22). Preserve current compiler, storage, and connector contracts. Checked items are complete; unchecked items remain in the approved roadmap.
 
@@ -369,7 +371,6 @@ Behavior tests execute the extracted module and cover multiple cycles, duration/
 
 All 54 regression scripts pass (26 runtime, 28 compiler). JS syntax, build configuration, and diff checks pass; changed browser source lint has zero errors and the quality helper's nine existing warnings. Explicitly regenerated the core bundle and manifest. Published-scene recompilation and browser/headset acceptance remain outstanding. No server was started and no commit/push was performed.
 
-
 ### Moon phase module extraction (2026-09-11)
 
 Moved phase normalization, illumination, anti-sun direction, and lunar orientation into `vrodos_moon_phase.js`. The existing `VRODOSMaster.MoonPhase` API retains its properties and now exposes direction and configuration application. Quality profiles use the module, loaded after settings helpers and before quality profiles. All seven moved function bodies were mechanically compared with the prior Git revision and are unchanged. No lighting constants, astronomical position policy, shaders, resource ownership, or vendor patches changed.
@@ -444,7 +445,6 @@ Separately, material quality enhancement was setting `generateMipmaps=true` on K
 
 The new regression uses real Three textures and covers embedded mip preservation, single-level filtering, repeated refresh, color-space/anisotropy behavior, ordinary images, and videos. All 33 runtime scripts, runtime syntax and build configuration pass; changed-source lint has zero errors and nine existing warnings. Diff checks pass. A browser-only correction of 15 compressed textures in the published headset/Horizon page yielded zero invalid-generation flags and a subsequent WebGL NO_ERROR sample with no context loss. This is not a deployed-code or physical Quest acceptance test; deploy the updated core bundle and recompile for the planner cache-busting URL. The production page was not modified on disk by this browser test. No commit or push performed.
 
-
 ### Render and material quality extraction (2026-09-11)
 
 Moved the three renderer-quality, material-profile, and reflection-intensity component methods (roughly 275 lines) into `vrodos_render_quality.js`. Quality profiles assembles the required `VRODOSMaster.RenderQuality` module with explicit shadow, celestial-lighting, and sky/cloud host interfaces. The public methods remain on `SceneSettingsHelpers`; component state, material tracking, shadow invalidation, and lifecycle ownership remain unchanged. The low-level texture/material utilities and compressed-texture mipmap fix remain in `vrodos_master_rendering.js`.
@@ -454,7 +454,6 @@ AST comparison against HEAD verified all three moved methods and all 175 retaine
 All 62 regression scripts pass (34 runtime, 28 compiler). Runtime and generated-core syntax, build configuration, catalog coverage, and diff checks pass. Full browser-source lint has zero errors and 242 existing warnings; the new module has no warnings. Runtime artifacts were explicitly rebuilt using the direct Node entrypoint; only the core bundle and runtime manifest changed among generated outputs.
 
 No rendering constants, navigation math, library versions, vendor patches, or texture filtering policies changed. Sky/cloud extraction, component lifecycle migration, and resource-ownership auditing remain open. Published scenes were not recompiled, and browser/physical Quest visual acceptance was not performed. No server was started and no commit or push was performed.
-
 
 ### Cloud light occlusion extraction (2026-09-11)
 
@@ -466,7 +465,6 @@ All 62 regression scripts pass (34 runtime, 28 compiler), together with runtime/
 
 This completes the cloud-light occlusion boundary, not the remaining sky/cloud rendering extraction or resource/lifecycle migration. Rendering constants, navigation math, dependencies, and vendor patches are unchanged. Published scenes were not recompiled; browser and physical Quest visual acceptance remain outstanding. No server was started and no commit or push was performed.
 
-
 ### Scene sun occlusion extraction (2026-09-11)
 
 Moved five functions (roughly 175 lines) into `vrodos_sun_occlusion.js`. The required `VRODOSMaster.SunOcclusion` module owns scene blocker selection, target caching, triangle-count eligibility, raycast sampling, and application to native sun, sprite/haze visibility, and lens flare. Quality profiles supplies the existing shadow classification interface and native-sun setter. All call sites, component-owned caches, and cleanup ownership remain unchanged.
@@ -477,7 +475,6 @@ All 63 regression scripts pass (35 runtime, 28 compiler), plus runtime/generated
 
 Rendering constants, navigation math, dependencies, and vendor patches are unchanged. Remaining sky/cloud rendering extraction, component lifecycle migration, and resource auditing are still open. Published scenes were not recompiled, and browser/physical Quest visual acceptance was not performed. No server was started and no commit or push was performed.
 
-
 ### Desktop walking direction fix (2026-09-11)
 
 The published virtual-production project 9406 / scene 9407 was running walkable navigation. Its runtime used the A-Frame camera entity Group's +Z direction for desktop walking while the actual Three camera looked along -Z. W therefore moved backward and S forward. Desktop walking now uses the actual camera through the existing camera resolver, renamed `getNavigationCameraObject` for its shared walking/flying use. Removed the desktop-only right-vector negation so A/D remain correct with the camera basis. Immersive movement transforms, collision handling, and flight calculations are unchanged.
@@ -485,7 +482,6 @@ The published virtual-production project 9406 / scene 9407 was running walkable 
 The new regression fails against the previous implementation and passes with the fix. It uses real nested Three Groups and a PerspectiveCamera, exercising keyboard/arrow input across four yaw angles and three pitch angles, forward/backward/strafe direction, and pitch-independent walking speed. All 63 runtime/compiler scripts pass, along with runtime/generated-bundle syntax, build configuration, and diff checks. Changed-source lint has zero errors and five existing warnings. Explicit runtime rebuilding changed only the A-Frame components bundle.
 
 Deploy the updated source/bundle and recompile the published scene for a fresh cache-busting URL; the live server has not been patched by this task. Browser/physical Quest acceptance of the deployed fix remains outstanding. No development server was started and no commit or push was performed.
-
 
 ### Sun sprite texture and preset extraction (2026-09-11)
 
@@ -497,7 +493,6 @@ All 64 regression scripts pass (36 runtime, 28 compiler), with catalog coverage,
 
 Remaining sky/cloud rendering extraction, component lifecycle migration, and resource auditing remain open. Published scenes were not recompiled; browser and physical Quest visual acceptance were not performed. No development server was started and no commit or push was performed.
 
-
 ### Lights-only gradient sky extraction (2026-09-11)
 
 Moved three functions (roughly 100 lines) into the required `VRODOSMaster.GradientSky` module in `vrodos_gradient_sky.js`: lights-only gradient color presets, mesh creation/update, and removal. Quality profiles retains policy, call sites, and scene-owned state. Lower-haze colors and direct Takram sky calibration remain in quality profiles. Core build ordering and assembled lighting/shadow fixtures load the new dependency before quality profiles.
@@ -507,7 +502,6 @@ Mechanical comparison against HEAD verified all moved functions, including GLSL 
 All 65 regression scripts pass (37 runtime, 28 compiler), plus runtime/generated-core syntax, build configuration, catalog coverage, and diff checks. Full browser-source lint has zero errors and 242 existing warnings. Runtime outputs were rebuilt explicitly through the direct Node entrypoint; only the core bundle and runtime manifest changed among generated artifacts.
 
 Remaining sky/cloud extraction, component lifecycle migration, and the full resource-ownership audit remain open. Published scenes were not recompiled; browser/physical Quest acceptance was not performed. No development server was started and no commit or push was performed.
-
 
 ### Complete atmosphere-visual subsystem extraction (2026-09-11)
 
@@ -521,7 +515,6 @@ All 66 regression scripts pass (38 runtime, 28 compiler); runtime/generated-core
 
 Rendering formulas, constants, navigation math, dependencies, and vendor patches are unchanged. Published scenes were not recompiled, and browser/GPU/physical Quest visual acceptance was not performed. No development server was started and no commit or push was performed.
 
-
 ### Atmosphere component resource ownership (2026-09-11)
 
 `vrodos-atmosphere` now owns the atmosphere resource state, precomputed generator creation/disposal, and scheduled visual refresh handles. The existing `ensurePmndrsAtmosphereResources()` and `disposePmndrsAtmosphere()` scene-settings methods delegate to that owner. `_pmndrsAtmosphereState` is a read-only view of the component-owned state after binding, preserving existing visual, lighting, reflection, and diagnostic readers without duplicating ownership. Configuration and resource-profile selection remain in quality profiles.
@@ -533,7 +526,6 @@ Scene-settings teardown removes the atmosphere component after disabling both co
 The new lifecycle regression exercises the actual registered component and assembled quality-profile facade with Three textures and controlled generator/timer doubles. It covers reuse, profile replacement, stale resolve/reject, synchronous/asynchronous failure, half-float policy, disposal exceptions, overlapping handle IDs, canceled callbacks, repeated removal, reattachment, tick ordering, and the authored scene-settings teardown order. The atmosphere-visual fixture now uses the real component scheduler. All 67 regression scripts pass (39 runtime, 28 compiler); syntax, generated build configuration, catalog, and diff checks pass. Full browser-source lint reports zero errors and 242 existing warnings. Runtime rebuilding changed only the core and A-Frame components bundles.
 
 Published clients were not recompiled; browser/GPU/physical Quest checks remain outstanding, especially active precompute removal/re-entry and profile switching. No development server was started and no commit or push was performed.
-
 
 ### Quest report and atmosphere auxiliary resource audit (2026-09-12)
 
@@ -555,7 +547,6 @@ The regression uses real Three sprites, materials, textures, gradient geometry, 
 
 The broader listener/GPU audit and integrated browser/profile-switching matrix remain open. Reflection lifecycle ownership is the next cohesive refactor package. No published clients were recompiled in this task; the new cleanup has not been retested on Quest. No server was started and no commit or push was performed.
 
-
 ### Reflection component lifecycle ownership (2026-09-13)
 
 `vrodos-reflections` now owns HDR request identity/status, HDR and probe render targets, the shared cube camera/PMREM generator, Takram sky PMREM, capture timing/vectors, and reflection-specific interpolation state. The existing scene-settings helper signatures delegate to the component; diagnostic and composer readers use read-only state views. Reflection policy and material traversal remain in their existing modules. Shared scene queries, quality-refresh scheduling/listeners, and atmosphere resources retain their existing owners. Inactive profiles do not allocate a reflection owner through helper calls.
@@ -569,7 +560,6 @@ All 71 regression scripts pass (42 runtime, 29 compiler). Tests exercise the act
 The authenticated development editor recompiled project 13774 / scene 13775 as its existing Custom single-player desktop build. A fresh editor session recovered from a stale-tab save failure. Chrome rendered the model, textured plane, and Takram atmosphere. Live diagnostics verified the bound reflection owner, read-only settings view, and installed Takram PMREM. Temporary in-memory switches through the existing settings/profile API successfully loaded HDR and captured scene-probe PMREM. Removing the actual A-Frame reflection component released cube/PMREM targets exactly once, detached the camera, cleared its environment/settings reference, and reattachment captured a fresh environment. No JavaScript errors were observed; the compile-performance warning remained. The validation tab was reloaded to restore authored settings, then closed. These checks do not establish performance or full visual parity across devices; physical Quest and the wider build/profile matrix were not tested.
 
 Remaining lighting/render ownership, the complete GPU/listener audit, and the full Custom/Adaptive/networked/headset and physical Quest matrix remain open. No development server was started and no commit or push was performed.
-
 
 ### FPS meter render-profile ownership (2026-09-14)
 
@@ -585,7 +575,6 @@ The user questioned the growing test count. Count alone is not evidence of value
 
 Remaining lighting/render ownership, the complete GPU/listener audit, and integrated browser/Quest/profile coverage remain open. Published scenes were not recompiled and no browser/GPU/physical Quest acceptance is claimed for this package. No development server was started and no commit or push was performed.
 
-
 ### Quality-refresh scheduling ownership (2026-09-14)
 
 The working tree was clean before this package. The render-profile component now owns the quality-refresh timer and pending model-settle flag. Scene-settings retains its queueQualityRefresh() entrypoint and shares getRenderProfileOwner() with the FPS delegates. The scheduler was removed from the reflection helper module; scene-settings no longer initializes or disposes its timer. Scene mutation/model listeners, shared query caches, and quality application policy remain on scene-settings.
@@ -595,7 +584,6 @@ The existing 50 ms delay, coalescing semantics, settle-request precedence, and q
 Extended the existing FPS/render-profile lifecycle fixture rather than adding a regression script. Coverage includes independent scenes, repeated requests, default/explicit settle flags, reentrant batches, removal, stale callback delivery, reattachment, and actual scene-settings teardown. All 78 existing scripts pass (46 runtime, 32 compiler), plus runtime syntax, build configuration, catalog coverage, and diff checks. Full browser-source lint reports zero errors and 249 warnings; comparing edited files with HEAD shows unchanged warning counts (ten in scene-settings, zero in the other two sources). npm run build:runtime succeeded; only the core and A-Frame components bundles changed among generated outputs.
 
 Remaining lighting/shadow lifecycle ownership and the full GPU/listener audit stay open. Published clients were not recompiled; browser/GPU/physical Quest visual acceptance was not performed. No development server was started and no commit or push was performed.
-
 
 ### Shadow-flush scheduling ownership (2026-09-15)
 
