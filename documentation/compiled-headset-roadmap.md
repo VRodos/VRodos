@@ -1,14 +1,14 @@
 # VRodos Compiled Headset Roadmap
 
-Status date: 2026-10-23.
+Build policy updated 15 December 2026. Device results retain their original test dates.
 
-This is the single active policy, validation, and backlog document for both standalone headset rendering and the parked PC-rendered VR profile. Current renderer mechanics belong in `../RENDERING_PIPELINE.md`; immersive dialog ownership belongs in `vrodos-compiled-scene-framework-integration.md`.
+This is the single active policy, validation, and backlog document for both standalone headset rendering and PC-rendered VR. Current renderer mechanics belong in `../RENDERING_PIPELINE.md`; immersive dialog ownership belongs in `vrodos-compiled-scene-framework-integration.md`.
 
 ## Supported Profiles
 
 - `desktop`: full desktop/browser rendering.
 - `headset`: standalone Quest-class rendering, lean by default and expanded only through explicit device-validated work.
-- `pc-rendered-vr`: desktop-rendered WebXR through a PCVR/OpenXR runtime. It remains parked until compatible hardware is available.
+- `pc-rendered-vr`: desktop-rendered WebXR through a PCVR/OpenXR runtime. Automatic and individual builds publish this client. Hardware validation is pending.
 
 Legacy names such as `baseline`, `safe`, `takram-lights`, `takram-sky`, `hdr-reflections`, `balanced`, and `max` are compatibility inputs only and normalize to `headset`. Do not add behavior behind those aliases.
 
@@ -17,6 +17,8 @@ Legacy names such as `baseline`, `safe`, `takram-lights`, `takram-sky`, `hdr-ref
 AO assessment (2026-10-16): keep authored baked material AO and native MSAA as the standalone production path. Desktop GTAO does not enable immersive AO. Per-eye resource/camera tests are not device acceptance; no headset was attached during this work. See [AO modernization](ambient-occlusion-modernization.md) for techniques, timings, and remaining Quest 2/3 validation.
 
 - “VR Headset Full” exposes project-build GLB object quality through `vrHeadsetAssetQuality`: Low (default, `web-low`, 1024px), Medium (`web-medium`, 2048px), or High (`web-high`, 4096px, fine geometry detail). The selected scene remembers the choice; the compile request applies it to every scene in the project. All levels apply guarded eligible decoration simplification and all collision/protected-geometry rules. High is optimized quality, not original-source quality, and requires headset GPU/memory and visual validation. This choice does not change headset renderer, lighting, or post-FX policy.
+- **Object quality** also caps [HDRI skies](hdri-backgrounds.md#playback-sizes) at 1K on Low and 2K on Medium or High. The lighting map is capped at 512 px. Confirm horizon alignment in both eyes, reflection direction after rotation and memory recovery on exit on a real device.
+- The [prepared baked model](headset-baked-lighting.md) switch affects only this target. Validate the selected texture cap before testing on device.
 - A-Frame/WebXR owns the XR session, HMD and controller poses, controller raycasters, and stereo render loop.
 - `#player` remains an unpositioned tracking rig. Authored camera placement remains on `#cameraA`.
 - `custom-movement` owns only virtual navigation and moves/rotates `#vrodos-authored-world` in immersive XR.
@@ -139,11 +141,13 @@ Required checks:
 - Frame time, shadow dirty count, transformed root count, and repeated log noise.
 - Manual interaction and comfort acceptance.
 
-## Parked PC-Rendered VR
+## PC-rendered VR validation
+
+The compiler emits a separate PC VR client under **Automatic** or **VR Headset - PC Rendered**. It uses the desktop HDRI sky setting (4K or 8K) and a lighting map up to 1K. Standalone **Object quality** and baked-model selection do not apply.
 
 The target is a desktop browser rendering stereo frames while a headset supplies display, tracking, and controller input through Meta Quest Link/Air Link, SteamVR/OpenXR, Steam Link, Virtual Desktop, or a native PCVR runtime.
 
-Current blocker: the available desktop PC is not compatible with Meta Quest Link/Air Link. Do not implement profile-specific fixes until a known-good PCVR/OpenXR session can be run. Desktop mirroring, Remote Desktop, HDMI capture, and Quest HDMI Link do not validate WebXR tracking or input.
+The previous test PC could not run Meta Quest Link/Air Link. Validate profile-specific changes in a working PCVR/OpenXR session. Desktop mirroring, Remote Desktop, HDMI capture, and Quest HDMI Link do not validate WebXR tracking or input.
 
 Required setup:
 

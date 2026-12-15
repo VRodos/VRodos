@@ -1,52 +1,38 @@
 # VRodos: WordPress 3D Authoring with Compiled A-Frame Scenes
 
-VRodos turns WordPress into a browser-based 3D scene authoring system with a compiled A-Frame runtime for interactive desktop, VR, and immersive web experiences.
+VRodos lets you build 3D scenes in WordPress and publish them as A-Frame experiences for desktop browsers, standalone VR headsets and PC VR. Authors work in a Three.js editor. Visitors open a published link and can enter immersive VR on supported devices.
 
-It combines:
+## From project to published experience
 
-- a Three.js-based editor and asset workflow inside WordPress
-- a compiled A-Frame runtime for published scenes
-- dual compiled-scene rendering paths for different visual goals
-- built-in controls for environment, reflections, movement, and post-processing
+1. **Create a project and a scene.** Choose **Archaeological Site** if you need excavation timelines, grid areas or find diaries.
+2. **Place assets.** Drag a GLB from the Asset Library into the scene. One unit equals one metre. Use **Dimensions → Calibrate scale** on a selected model if you know a real distance in the scan.
+3. **Set navigation and lighting.** In **Scene options**, choose how visitors move. Use **Horizon** for a procedural sky or **HDRI** for a panoramic background with optional lighting and reflections. Save the scene.
+4. **Build.** Choose **Automatic** for one hosted link covering all three device types, or choose a specific target. Select **Single-player static** or **Networked collaboration**, then build and test with **Launch**. Diaries require single-player mode.
+5. **Share the experience link** or use **Export ZIP** after a single-player build. An Automatic ZIP contains the desktop client. To export for a headset, build that target individually.
 
-## Documentation Map
+See the [scene editor guide](documentation/scene-editor.md) for placement, navigation, backgrounds and build choices. For installation, start with [local development](#local-development) or the [deployment guide](documentation/deployment.md).
 
-Each current concern has one canonical owner:
+## Documentation map
 
-- [`RENDERING_PIPELINE.md`](RENDERING_PIPELINE.md): compiled rendering, PMNDRS/Takram, lighting, clouds, shadows, collision, reflections, diagnostics, and profiling.
-- [`documentation/compiler-architecture.md`](documentation/compiler-architecture.md): compiler requests, settings, plan resolution, target assembly, artifact publication, and security boundaries.
-- [`documentation/deployment.md`](documentation/deployment.md): portable WordPress/server requirements, dedicated scheduler recipes, health checks, persistence, and rollout verification.
-- [`documentation/vrodos-compiled-scene-framework-integration.md`](documentation/vrodos-compiled-scene-framework-integration.md): A-Frame/Three ownership, lazy runtime chunks, WebXR lifecycle, and immersive PMNDRS UIKit/Horizon UI.
-- [`documentation/compiled-desktop-roadmap.md`](documentation/compiled-desktop-roadmap.md): active desktop acceptance, performance, asset, collision, and rendering research backlog.
-- [`documentation/compiled-headset-roadmap.md`](documentation/compiled-headset-roadmap.md): standalone headset policy and device validation plus the parked PC-rendered VR profile.
-- [`documentation/runtime-library-audit.md`](documentation/runtime-library-audit.md): test-enforced locked runtime, browser, build, and service dependency inventory.
-- [`documentation/archive/rendering-history/README.md`](documentation/archive/rendering-history/README.md): consolidated historical evidence; it is not an active TODO list.
+| Task | Guide |
+| --- | --- |
+| Author a scene and choose a build target | [Scene editor](documentation/scene-editor.md) |
+| Upload a panorama, set exposure and choose playback resolution | [HDRI backgrounds](documentation/hdri-backgrounds.md) |
+| Record excavations, measure areas and publish finds | [Spatial diaries](documentation/spatial-diaries.md) |
+| Prepare models for different devices | [Geometry optimization](documentation/automatic-geometry-optimization.md) · [Headset baked lighting](documentation/headset-baked-lighting.md) |
+| Install, operate and back up a site | [Deployment](documentation/deployment.md) · [Storage and publication](documentation/storage-architecture.md) · [Network service](services/vrodos-network-runtime/README.md) |
+| Trace compilation and rendering | [Compiler](documentation/compiler-architecture.md) · [Rendering pipeline](RENDERING_PIPELINE.md) · [Framework integration](documentation/vrodos-compiled-scene-framework-integration.md) |
+| Profile and validate changes | [Editor performance](documentation/editor-performance.md) · [Desktop roadmap](documentation/compiled-desktop-roadmap.md) · [Headset and PC VR roadmap](documentation/compiled-headset-roadmap.md) |
+| Maintain dependencies and review past work | [Runtime library audit](documentation/runtime-library-audit.md) · [Networked-Aframe patches](patches/networked-aframe/README.md) · [Rendering history](documentation/archive/rendering-history/README.md) |
 
-Component-specific setup stays beside the component: [`services/vrodos-network-runtime/README.md`](services/vrodos-network-runtime/README.md) for the network service and [`patches/networked-aframe/README.md`](patches/networked-aframe/README.md) for the Networked-Aframe patch queue.
+## Authoring features
 
-## What VRodos Supports Today
-
-### Scene authoring
-
-- In-browser 3D scene editor built on the VRodos Three.js vendor stack
-- Scene save/load through JSON-based persistence
-- Client-side Undo/Redo engine (50-action history) for transformations, additions, deletions, and light properties
-- Transform editing, hierarchy management, lighting placement, and scene-level options
-- Editor-created primitive planes with a 100 x 100 m default footprint, editable dimensions, and walkable/collision behavior without requiring an imported ground mesh
-- Physically scaled PBR plane surfaces whose texture repeat follows the authored tile size instead of stretching when the plane dimensions change
-- Background authoring for Horizon, solid color, preset environments, and image skies
-- Fog and environment settings authored in the editor and carried into compiled output
-
-### Asset workflows
-
-- On-the-fly 3D asset conversion: Built-in server-side Blender CLI pipeline that automatically converts uploaded 3D files of various formats (such as OBJ, FBX, etc.) into highly optimized Web-ready `.glb` format during upload
-- 3D asset workflows for GLB content
-- Image, video, audio, light, and helper asset usage inside scenes
-- Taxonomy-driven asset organization inside WordPress
-- Dedicated `Walkable Surfaces` helper category for compiled navigation meshes
-- Optional `Collision Proxy` helper category for hidden/inexpensive compiled-scene blockers
-- Drag/drop placement from the scene-side asset browser
-- One-click PBR ZIP import for albedo, OpenGL/DirectX normal, roughness, ambient-occlusion, metalness, and displacement maps, with individual map controls retained for corrections
+- Search and filter the hierarchy, switch between a north-up 2D plan and 3D, and use **Focus** (`Shift+F`) to clear the workspace. Move, rotate and scale placements with contextual controls and undo or redo up to 50 actions.
+- Upload GLBs directly. Optional Blender conversion supports Blend, FBX, OBJ, DAE and glTF. Background jobs prepare editor previews and device-specific models while keeping source assets intact.
+- Create planes with physically scaled materials. Import a PBR ZIP or assign individual maps. Set the tile size independently of the plane dimensions.
+- Combine models with images, audio, video, lights, points of interest and teleport destinations. TXT, RTF and DOCX attachments become 3D text panels with a 2,000-character limit.
+- Set up walkable ground and invisible collision proxies. Choose **None**, **Horizon**, **Color**, **Presets** or **HDRI** for the background. Scenes with a former JPG or PNG background require a replacement choice before rebuilding.
+- In archaeological projects, link models and finds to dated excavation stages. Visitors can explore the published timeline and inspect finds on desktop or in VR.
 
 ## Scene Editor Architecture
 
@@ -72,44 +58,17 @@ Important ownership rules:
 - The render loop is request-driven and diagnostics expose RAF/timer state, renderer memory, object counts, and related profiling signals.
 - UI modules own event binding with idempotent guards; new template inline handlers should be avoided.
 
-### Compiled A-Frame output
+## Compiled runtime
 
-- One-click scene compilation to A-Frame HTML output
-- Scene startup loader to reduce visible object pop-in
-- Desktop-oriented high-quality rendering path for compiled scenes
-- Runtime support for interactive desktop, VR, and immersive-web experiences
-- Local/networked collaboration support through the bundled VRodos network runtime server
+VRodos publishes device-specific HTML clients and shared media. The hosted entry point selects a client before downloading heavy assets. Desktop builds can use a fixed **Custom** configuration or choose an adaptive tier. Standalone VR has its own object quality and optional prepared baked models. PC VR renders on the computer.
 
-## Compiled Runtime Summary
+- **Rendering** uses one shared Three.js instance. Legacy supports SSR and TAA. PMNDRS provides composer effects and Takram atmosphere for Horizon. Standalone immersive VR uses native stereo rendering and MSAA.
+- **Lighting** supports authored lights, shadows, HDRI environments, built-in HDR presets and eligible scene probes. A panorama can supply the visible sky alone or also light reflective and rough materials.
+- **Movement** uses `three-mesh-bvh` for static walkable surfaces and blockers. Teleport destinations, media, diaries and spatial panels appear when the scene includes them.
+- **Learning activities** include CEFR prompts and Immerse assessments such as image quizzes and vocabulary bingo. Desktop and VR share assessment logic.
+- **Networking** uses the [VRodos network service](services/vrodos-network-runtime/README.md) for collaboration. Static single-player builds can be exported independently.
 
-Runtime versions are sourced from root [`package.json`](package.json), [`package-lock.json`](package-lock.json), and generated manifests. `npm run build:vendor` writes [`assets/runtime-version-manifest.json`](assets/runtime-version-manifest.json), and [`includes/class-vrodos-render-runtime-manager.php`](includes/class-vrodos-render-runtime-manager.php) reads that manifest at runtime.
-
-Current compiled scenes are A-Frame-hosted clients with one shared Three.js substrate. The runtime can load these feature families as scene metadata requires:
-
-- desktop post-FX through either `Legacy` or `Pmndrs`;
-- Takram atmosphere, day-night lighting, lens flare, stars, and desktop-only volumetric clouds;
-- HDR environment maps, optional scene probes, and reflection controls;
-- authored PBR planes with deterministic three-sample stochastic tiling shared by the editor and compiled A-Frame runtime;
-- cached/static shadows with terrain stabilization;
-- static walkable/player collision through `three-mesh-bvh`;
-- immersive PMNDRS/Horizon spatial UI for CEFR, assessment, and image/text POI panels;
-- direct immersive video trigger playback without a play/pause dialog;
-- networked/collaborative components when the scene selects the networked runtime.
-
-Detailed rendering, collision, performance, diagnostics, and compile-control behavior lives in [`RENDERING_PIPELINE.md`](RENDERING_PIPELINE.md). Active desktop work is tracked in [`documentation/compiled-desktop-roadmap.md`](documentation/compiled-desktop-roadmap.md); standalone headset and parked PCVR work are tracked in [`documentation/compiled-headset-roadmap.md`](documentation/compiled-headset-roadmap.md).
-
-## Compiled Runtime Rules
-
-- Desktop inline and desktop fullscreen share the authored post-FX look.
-- Real immersive WebXR keeps scene-owned visuals but bypasses XR-unsafe screen-space composer passes unless a headset-specific experiment proves safe.
-- `Legacy` remains the custom SAO/SSR/bloom/color/vignette/FXAA/TAA path.
-- `Pmndrs` is the composer path for desktop AA, AO, bloom, tone mapping, LUTs, color, vignette/noise/chromatic controls, and Takram atmospheric composition.
-- PMNDRS does not provide SSR or TAA; use the legacy engine when a scene depends on those.
-- Takram clouds are desktop/inline only in the current public runtime.
-- `takram-sky` reflections capture the active Takram sky once into one global PMREM environment. The day/night runtime does not poll or periodically rebuild that environment.
-- Primitive planes compile as standard PBR materials, receive the normal lighting/shadow/environment pipeline, and use one mesh and one draw call. Stochastic tiling increases texture-sampling cost but does not add geometry or draw calls.
-- Compiled walkable mode uses native static collisions, not Rapier. Geometry-bearing compiled objects can collide with the player, `Walkable Surfaces` define ground/traversal, and `Collision Proxy` assets provide hidden blockers.
-- Draco/Meshopt/KTX2 derivative substitution must stay explicit and per asset; decoded compressed geometry still renders as normal triangles, so transfer savings are not automatically FPS savings.
+The [rendering pipeline](RENDERING_PIPELINE.md) covers lighting, collision, post-processing, XR behavior and profiling. The [compiler guide](documentation/compiler-architecture.md) describes target selection and publication.
 
 ## Compiled Diagnostics
 
@@ -134,20 +93,6 @@ VRodos uses custom post types and taxonomies for its content model:
 
 The plugin follows a manager-class architecture, with dedicated managers for assets, scenes, AJAX, uploads, compilation, defaults, roles, menus, settings, and pages.
 
-## Typical Workflow
-
-1. Create a project.
-2. Create one or more scenes.
-3. Upload or edit assets.
-4. Add assets to the scene editor and configure transforms, lights, background, and movement helpers.
-5. Create a plane when the experience needs simple ground. Set its dimensions and the material's real-world tile size independently; new planes start at 100 x 100 m with a 2 m tile size.
-6. Import a conventional PBR texture ZIP or assign maps individually. Keep `Break up repetition` enabled for large repeated surfaces.
-7. Add helper meshes to the `Walkable Surfaces` category if the compiled scene needs more complex guided ground traversal.
-8. Leave default object collision enabled, or turn off `Collides with player` for pass-through visuals.
-9. Add `Collision Proxy` assets when a scene needs hidden walls or cheaper blockers than the visible art.
-10. Open the compile dialog and choose the rendering engine and quality settings.
-11. Build the project to generate compiled A-Frame output.
-
 ## Desktop and VR headset controls
 
 Use these controls in a published VRodos scene. For headset controls, open the scene in a WebXR-capable browser and enter immersive VR.
@@ -164,86 +109,53 @@ Use these controls in a published VRodos scene. For headset controls, open the s
 | Choose a teleport destination | Click a numbered button at the top of the scene | Click the right thumbstick to open **Destinations**, then select a destination with the right trigger |
 | Open the spatial diary | Use the on-screen diary controls | Click the left thumbstick |
 
-Jumping and desktop crouching require **Walkable** navigation with collisions enabled and the player on the ground. When crouched, press `C` to stand or `Space` to stand and jump once you have enough headroom. Teleport destinations and diary controls appear in scenes that include those features.
+Jumping and desktop crouching require **Walkable Surface** navigation with collisions enabled and the player on the ground. When crouched, press `C` to stand or `Space` to stand and jump once you have enough headroom. Teleport destinations and diary controls appear in scenes that include those features.
 
 ## Technology Stack
 
-- WordPress 6.x
+- WordPress 6.8+
 - PHP 8.3+
 - Vanilla JavaScript
 - Three.js vendor stack from root `three`
 - Pinned A-Frame runtime metadata from root `package.json`
-- `pmndrs/postprocessing` bundled into the compiled-scene postprocessing runtime bundle
+- `postprocessing` bundled into the compiled-scene postprocessing runtime bundle
 - Takram atmosphere runtime bundle built from root `@takram/*` package versions
 - Takram clouds runtime bundle and local cloud assets for opt-in desktop PMNDRS scenes
 - `three-mesh-bvh` bundled into the compiled-scene static collision runtime
 - `@pmndrs/uikit`, `@pmndrs/uikit-horizon`, and `@pmndrs/pointer-events` bundled into the compiled-scene spatial UI runtime for CEFR, assessment, and image/text POI immersive panels
 - Noto Sans plus Zappar MSDF worker/WASM assets vendored for Greek spatial UI glyph coverage
-- Node.js server for networked and collaborative features
+- Node.js 26+ for asset processing, HDRI preparation, runtime builds and the optional network service
 
 ## Local Development
 
-### WordPress
+### WordPress and background jobs
 
-- Install WordPress locally.
-- Place the plugin in `wp-content/plugins/VRodos/`.
-- Activate the plugin from the WordPress admin.
-- Use a non-plain permalink structure.
+1. Install the plugin in `wp-content/plugins/VRodos/` on WordPress 6.8+ with PHP 8.3+. Use non-plain permalinks.
+2. Install Node.js 26+, KTX-Software and the [required PHP extensions and process functions](documentation/deployment.md#runtime-requirements). From the plugin directory, install the locked packages and check the optimizer.
 
-### Collaborative/runtime server
+   ```powershell
+   npm ci --include=dev
+   node scripts/check-optimizer-runtime.mjs
+   ```
 
-The bundled server lives in:
+3. Configure writable private storage outside the public WordPress tree, activate VRodos and ensure WordPress runs scheduled events. The scheduler needs the same plugin files, Node packages and storage access as WordPress.
+4. Open **VRodos → Settings → Deployment Health**. Check the scheduler and verify an upload. For production, follow the [deployment guide](documentation/deployment.md).
 
-`services/vrodos-network-runtime/`
+### Collaborative runtime server
 
-Install and run it with:
+For **Networked collaboration**, follow the [network service setup](services/vrodos-network-runtime/README.md) for signaling, published files and ICE/TURN. The default port is `5832`.
 
-```bash
-cd wp-content/plugins/VRodos/services/vrodos-network-runtime/
-npm install
-npm start
-```
+### Updating runtime packages
 
-The local runtime server is commonly used on port `5832`.
+Use the root [package manifest](package.json) and lockfile for pinned runtime versions. After changing packages, update the lockfile with `npm install` and run `npm run build`. Review generated vendor assets, runtime chunks, version and build manifests, settings outputs and CSS together. For runtime source changes alone, run `npm run build:runtime`.
 
-### Updating Runtime Packages
-
-Runtime package versions are intentionally synchronized through the root npm manifest and lockfile.
-
-1. Update root `package.json`:
-   - `devDependencies.three`
-   - `devDependencies.postprocessing`
-   - `dependencies.@takram/three-atmosphere`
-   - `dependencies.@takram/three-clouds`
-   - `dependencies.@takram/three-geospatial-effects`
-   - `vrodos.runtime.aframe.commit` for A-Frame master builds, or `vrodos.runtime.aframe.version` when using a release build
-2. Run:
-
-```bash
-npm install
-npm run build
-```
-
-3. Commit the updated lockfile and generated runtime outputs:
-   - `package-lock.json`
-   - `assets/runtime-version-manifest.json`
-   - `assets/vendor/<three-dir>/<three-bundle>`
-   - `assets/js/runtime/master/lib/vrodos-postprocessing.bundle.js`
-   - `assets/js/runtime/master/lib/vrodos-takram-atmosphere.bundle.js`
-   - `assets/js/runtime/master/lib/vrodos-takram-clouds.bundle.js`
-   - `assets/vendor/takram-clouds/`
-   - `assets/js/runtime/master/lib/vrodos-collision-bvh.bundle.js`
-   - `assets/css/vrodos_modern_compiled.css` when the full build changes CSS
-
-Do not manually copy `postprocessing.min.js` into the runtime. PMNDRS globals are exported by `assets/js/runtime/master/lib/vrodos-postprocessing.bundle.js` as `window.POSTPROCESSING`, using A-Frame's existing `window.THREE`.
-
-Do not load a newer Three.js beside the current classic A-Frame runtime. Future Three upgrades should be tested through a separate A-Frame module/import-map runtime track so A-Frame, VRodos, PMNDRS, Takram, loaders, and addons all share one Three instance.
+A-Frame, VRodos, PMNDRS, Takram and the HDRI decoder must use the same Three.js instance. See [framework integration](documentation/vrodos-compiled-scene-framework-integration.md) for ownership and loading order.
 
 ### Verification
 
-Use the aggregate runtime gate for changes that touch the compiler or compiled runtime:
+Run the aggregate gate after compiler or runtime changes.
 
-```bash
+```powershell
 npm run check:runtime
 ```
 
@@ -257,14 +169,13 @@ Syntax preferences for templates, arrow callbacks/bodies, multiple assignment, a
 
 ## Upload Limits
 
-Large GLB and PBR ZIP uploads depend on both PHP limits and web server limits. PBR ZIP import additionally enforces its own 128 MiB package limit.
+The smallest limit in the upload path applies. Check PHP `upload_max_filesize`, `post_max_size`, WordPress and the web server or reverse proxy. Allow extra POST space for multipart overhead.
 
-If large assets fail to upload, check:
-
-- PHP `upload_max_filesize`
-- PHP `post_max_size`
-- Apache or Local WP request/body size limits
-- WordPress/media-related server limits
+| Upload | Plugin limit |
+| --- | --- |
+| PBR texture ZIP | 128 MiB |
+| [Prepared headset GLB](documentation/headset-baked-lighting.md) | 100 MiB |
+| [HDRI](documentation/hdri-backgrounds.md) | 16384 × 8192, 1 GiB for the upload and for the extracted panorama, up to 64 ZIP entries |
 
 ## Troubleshooting
 
@@ -277,12 +188,9 @@ If large assets fail to upload, check:
 ### Compiled scene looks flat or low quality
 
 - Rebuild after changing compile-dialog quality settings.
-- Use `High` render quality for desktop-oriented scenes.
-- Choose the engine that matches the scene's needs:
-  - `Legacy` for SSR/TAA/custom AO needs
-  - `Pmndrs` for composer-based AA and Takram atmosphere controls
-- Review authored materials, textures, lighting, and reflection settings.
-- For Takram realism work, follow [`RENDERING_PIPELINE.md`](RENDERING_PIPELINE.md); historical findings are summarized in [`documentation/archive/rendering-history/README.md`](documentation/archive/rendering-history/README.md).
+- Check which device profile and desktop tier loaded. Standalone VR has different limits from desktop.
+- For an HDRI sky, check **Global Reflections**, **Use for lighting & reflections** and **Lighting intensity**. **Sky exposure** only changes the visible panorama.
+- Use Legacy for SSR/TAA or PMNDRS with Horizon for Takram atmosphere. Review the [rendering pipeline](RENDERING_PIPELINE.md) for feature requirements.
 
 ### Walkable surfaces do not behave as expected
 
@@ -313,4 +221,4 @@ Website: [https://vrodos.iti.gr](https://vrodos.iti.gr)
 
 ## License
 
-See `LICENSE`.
+See the [license](LICENSE).

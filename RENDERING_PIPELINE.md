@@ -1,6 +1,6 @@
 # VRodos Rendering Pipeline - Technical Reference
 
-Canonical reference for the compiled A-Frame scene rendering stack on the current package-synchronized pinned A-Frame 1.8.0 master artifact + Three r185 runtime. Active desktop work lives in `documentation/compiled-desktop-roadmap.md`; standalone headset policy, device validation, and parked PCVR work live in `documentation/compiled-headset-roadmap.md`. Historical rendering plans and debug notes live under `documentation/archive/rendering-history/`.
+Canonical reference for the compiled A-Frame scene rendering stack on the current package-synchronized pinned A-Frame 1.8.0 master artifact + Three r185 runtime. Active desktop work lives in `documentation/compiled-desktop-roadmap.md`; standalone headset policy, device validation, and PC VR hardware validation live in `documentation/compiled-headset-roadmap.md`. Historical rendering plans and debug notes live under `documentation/archive/rendering-history/`.
 
 ## 1. Runtime Overview
 
@@ -24,10 +24,12 @@ The Custom tab owns canonical shared artistic intent and the exact fixed-build q
 
 | Slot | Render/assets | Expensive rendering |
 | --- | --- | --- |
-| Custom | Authored render settings, DPR ≤1.5, Web High 4096px KTX2 and conservatively simplified geometry | Exact authored fixed-build quality; no hardware selection |
+| Custom | Authored render settings, DPR ≤1.5, Web High geometry with preserved GLB images up to 8192px by default | Exact authored fixed-build quality; no hardware selection |
 | Low | `standard`, 3.7 MP / DPR ≤1, Web Medium 2048px KTX2, 192 MiB target, budgeted visual geometry (up to 80%) | Previous Medium preset: static Medium shadows, Medium SMAA, Soft AO/contact, Balanced atmosphere and no clouds by default; no shafts or heavy post-effects |
 | Medium | `high`, 5 MP / DPR ≤1.25, Web High 4096px KTX2, 256 MiB target, conservatively simplified geometry | Static Medium shadows, High SMAA, Soft AO/contact, Quality atmosphere and Low-quality clouds; no bloom/SSR/TAA/flare/noise/chromatic aberration or shafts |
-| High | `high`, DPR ≤2, Web High 4096px KTX2, no texture-memory target, conservatively simplified geometry | High dynamic shadows, Ultra SMAA and High clouds (Ultra selectable), Cinematic atmosphere, enhanced reflections and 256px slow-dynamic probes when authored; shared effect toggles remain authoritative |
+| High | `high`, DPR ≤2, Web High geometry with preserved GLB images up to 8192px by default, no texture-memory target | High dynamic shadows, Ultra SMAA and High clouds (Ultra selectable), Cinematic atmosphere, enhanced reflections and 256px slow-dynamic probes when authored; shared effect toggles remain authoritative |
+
+Custom and Adaptive High share the **GLB textures** setting. **Optimized** selects 4096px KTX2 instead of preserving embedded images. Adaptive Low and Medium, PC VR and standalone VR always use the device texture policy for ordinary GLBs. [Prepared headset bakes](documentation/headset-baked-lighting.md) and [HDRI panoramas](documentation/hdri-backgrounds.md) follow separate rules.
 
 Editing a tier-controlled field changes only that slot from `Default` to `Modified`; artistic/shared fields do not. Saved values matching their preset baseline follow updated defaults at compile time; actual modifications are retained. Publication validates Low ≤ Medium ≤ High for performance-sensitive settings. Collision/navigation assets and skinned or morph-target GLBs are never simplified. Standalone headset derivative quality is unchanged: Web Low/Medium/High remain 1024/2048/4096px recipes.
 
@@ -39,10 +41,10 @@ Presentation mode is part of the rendering contract:
 - Real immersive WebXR is detected through `renderer.xr.isPresenting`.
 - A-Frame `vr-mode` without `renderer.xr.isPresenting` is desktop fullscreen shell state, not immersive XR; desktop movement, fly-pose preservation across Escape/fullscreen exit, shadow fitting, reflections, and post-FX remain on the desktop pipeline.
 - In immersive XR, XR-unsafe screen-space composer passes can fall back to direct stereo rendering while scene-owned visuals remain active: Horizon/Takram sky, scene-owned lights, fog, exposure/tone mapping, environment maps, and material profiles.
-- VR feature parity is selected in the compile UI as `Runtime Target`: `Desktop`, `VR Headset Full`, or `VR Headset - PC Rendered`. Internally this is stored as `scene-settings.vrRuntimeProfile`: `desktop`, `headset`, or `pc-rendered-vr`. Legacy hidden profile names normalize to `headset` for compatibility only; older compiled scenes should be recompiled into the current pipeline.
+- **Runtime target** selects Automatic or one of Desktop, VR Headset Full and VR Headset - PC Rendered. Automatic publishes three clients. The [device entry](documentation/compiler-architecture.md#device-entries-and-publication-links) chooses a concrete `vrRuntimeProfile` (`desktop`, `headset` or `pc-rendered-vr`) before loading A-Frame.
 - `headset` applies in browser-tab mode and immersive VR. Full headset compilation fixes High rendering, quality Takram atmosphere, ACES Filmic, PMNDRS AA `none`, scale 1.0 and foveation 0.5. Immersive frames render directly into the existing native MSAA layer, skipping intermediate HDR scene targets, depth copies and SMAA/tone-mapping fullscreen passes. Inline frames retain composer ownership. Clouds, scene probes, Takram sky PMREM capture and WebXR layers remain disabled by headset policy; shadow caps remain unchanged.
 - The retained `vrHeadsetStereoPostFxEnabled` contract field enables the full rendering integration, not an author-facing composer toggle. Native presentation preserves dynamic Takram `SkyMaterial`, celestial vectors, lights and quality LUTs. Its raw sky/star shaders apply ACES/sRGB only during direct scene draws, and opaque stars follow the late sky. Unlit mesh tone-mapping opt-ins are restored on exit/removal. Desktop/PCVR and debug-forced stereo rendering retain their previous paths. Do not replace dynamic sky with static palettes, A-Frame fallback skies or lower-haze calibration.
-- `pc-rendered-vr` is a parked parent profile for the PCVR/WebXR path described in `documentation/compiled-headset-roadmap.md`. Treat it as desktop-like until real PCVR hardware/runtime validation changes that policy.
+- `pc-rendered-vr` uses desktop-like rendering on the connected computer. [PC VR device validation](documentation/compiled-headset-roadmap.md#pc-rendered-vr-validation) remains outstanding.
 - Full headset builds override saved `aframeVrFramebufferScale` / `aframeVrFoveationStrength`; developer query overrides remain available for controlled tests. Other runtime targets retain their authored budget policy.
 - Native-path diagnostics are exposed as `postProcessing.nativeHeadset` with owner `native-headset`. Debug-forced stereo composer/SMAA requests bypass native presentation for controlled reference checks; these are not build UI options.
 - The active profile and policy are exposed through `window.VRODOS_RUNTIME_FEATURE_STATE.vrProfile`, and applied WebXR budget details are exposed through `window.VRODOS_RUNTIME_FEATURE_STATE.renderer.vrRenderBudget`, alongside loader reveal readiness, post-FX owner, reflection source, Takram lighting/cloud skip state, shadow diagnostics, navigation/collision state, camera-rig diagnostics, and spatial UI state. The loading gate reports `reveal.ready` and `reveal.pending`; the lighting-only stage reports `takram.lightsOnlyRequested`, `takram.lightsOnlyActive`, `takram.lightOwner`, and `takram.lightsOnlyUnavailableReason`; the visible-sky stage also reports `takram.visibleSkyActive`, `takram.visibleSkyDirectCalibrated`, `takram.visibleSkyDirectExposure`, `takram.visibleSkyDirectShaderPatched`, `takram.visibleSkyDirectPatchFailed`, `takram.visibleSkyDirectCompileError`, `takram.visibleSkyDirectWarmed`, `takram.visibleSkyDirectWarmupRemainingMs`, and `takram.atmosphereProfile`; the HDR reflection stage reports `reflections.hdrEnvMapOnly`, `reflections.effectiveEnvMapPreset`, `reflections.hdrReady`, `reflections.hdrLoading`, `reflections.hdrFailed`, and `reflections.hdrError`.
@@ -244,7 +246,7 @@ Asset optimization uses one shared service and immutable Web derivative queue:
 - The asset edit screen's `GLB Optimization` metabox provides `Refresh GLB analysis` and `Regenerate Web High derivative`. Both use signed asset-specific admin actions. Analysis refresh updates saved diagnostics without scheduling derivative generation.
 - Settings > Assets provides library-level GLB analysis and Web High derivative diagnostics for GLB-referenced assets. Background Jobs shows import/preview/Web preparation progress and failures. The dashboard shows Active Projects without scanning GLBs.
 - New or updated `vrodos_asset3d_glb` metadata triggers GLB benefit analysis and stores `_vrodos_asset3d_glb_analysis`. Qualifying sources begin the ordered Web High -> Medium -> Low background family.
-- Manual regeneration and compiler preparation use the same `ensure_derivative()` queue. Web recipes apply KTX2, safe Draco, texture caps, and the shared guarded geometry policy; uploaded sources stay unchanged.
+- Manual regeneration and compiler preparation use the same `ensure_derivative()` queue. Web recipes apply the selected texture policy, safe Draco and guarded geometry optimization. Uploaded sources stay unchanged.
 - Derivatives live in the asset-owned private `assets/{asset_id}/derivatives/{profile}/` directories documented in `documentation/storage-architecture.md`. Metadata lives in `_vrodos_asset3d_glb_derivatives`.
 - Permanent asset deletion removes its derivative cache and optimization metadata. Project deletion inherits this cleanup by deleting associated asset posts.
 - Compilation prepares and selects validated Web derivatives automatically for the target/profile through the shared asset policy and resource publisher. No manual compile-use switch is required. Required assets are copied into the project's public publication directory.
@@ -728,6 +730,16 @@ Legacy SAO is half-resolution, depth-only ambient occlusion with bilateral blur 
 
 ## 12. HDR, Takram Sky, And Scene-Probe Environment Maps
 
+### Uploaded HDRI backgrounds
+
+For **HDRI**, the editor and compiled client share [the sky shader and EXR loader](scripts/build/entries/hdri.mjs). The sphere uses the rotation portion of each eye’s model-view matrix and projects at the far plane. It samples the equirectangular panorama directly, avoiding a full-size cubemap. Sky exposure multiplies linear radiance by `2^EV` before tone mapping. The sky is excluded from picking and the normal pass.
+
+When **Use for lighting & reflections** and **Global Reflections** are enabled, the existing reflection path filters the smaller EXR through Three.js PMREM. The sky and environment share horizontal rotation. Lighting intensity affects the environment independently of visible exposure. With panorama lighting disabled, the configured reflection policy applies. The panorama supplies no directional light or shadow map.
+
+See [HDRI playback sizes](documentation/hdri-backgrounds.md#playback-sizes) and [compiler selection](documentation/compiler-architecture.md#hdri-backgrounds). HDRI scenes skip the procedural atmosphere and clouds described in section 9.
+
+### Built-in environments and probes
+
 HDR environment presets are loaded through the runtime HDR loader and processed through `PMREMGenerator` for `scene.environment` and PBR material `envMap`.
 
 Current presets:
@@ -761,11 +773,11 @@ If `reflectionsEnabled` is off, `getEffectiveReflectionSource()` returns `none`,
 
 ## 14. Roadmap Ownership
 
-This file records current rendering behavior. Desktop acceptance and rendering research live only in `documentation/compiled-desktop-roadmap.md`; standalone headset, immersive experiments, and parked PCVR work live only in `documentation/compiled-headset-roadmap.md`.
+This file records current rendering behavior. Desktop acceptance and rendering research live only in `documentation/compiled-desktop-roadmap.md`; standalone headset, immersive experiments, and PC VR hardware validation live only in `documentation/compiled-headset-roadmap.md`.
 
 ## References
 
 - `documentation/compiled-desktop-roadmap.md` - active desktop acceptance, performance, asset, collision, and rendering research backlog.
-- `documentation/compiled-headset-roadmap.md` - standalone headset policy and device validation plus parked PC-rendered VR work.
+- `documentation/compiled-headset-roadmap.md` - standalone headset policy and device validation plus PC VR hardware validation.
 - `documentation/vrodos-compiled-scene-framework-integration.md` - A-Frame/Three ownership, lazy feature chunks, WebXR lifecycle, and immersive spatial UI.
 - `documentation/archive/rendering-history/README.md` - consolidated historical rendering, performance, Takram, collision, and VR-platform findings.

@@ -114,6 +114,7 @@ Runtime scripts are selected by scene metadata, not by hardcoded script tags in 
 - `collision-bvh-vendor` when navigation mode resolves to `walkable`;
 - `pmndrs-postfx` when post-FX is enabled and the engine is `pmndrs`;
 - `spatial-ui` when scene metadata contains assessment surfaces or CEFR-gated Immerse assets; image/text POI panels can also preload or load the spatial runtime on demand through `VRODOSRuntimeOverlay.prewarmSpatialUiRuntime()` / `ensureSpatialUiRuntime()`; plain video-only scenes do not request this chunk solely for video controls;
+- `hdri` for a [panoramic background](compiler-architecture.md#hdri-backgrounds). The shared `vrodos-runtime-hdri.bundle.js` exposes `VRODOS_HDRI` for the editor and compiled client. The scene settings component owns the sky sphere and its disposal. The reflection system owns the lighting map and PMREM resources.
 - `takram-atmosphere` only when PMNDRS atmosphere is enabled;
 - `takram-clouds` only when PMNDRS atmosphere and clouds are enabled;
 - `legacy-postfx` when post-FX uses the legacy engine;
@@ -160,6 +161,8 @@ Do not use `VRODOSRuntimeOverlay.openVrPanel()` or `.vrodos-overlay-hit-target` 
 ### Assessment Renderer Resolution
 
 Desktop and VR assessment surfaces share renderer-key resolution through `window.VRodosImmerseAssessment.resolveAssessmentRendererKey()`. The desktop DOM runtime exports the resolver, and the VR runtime consumes it before falling back to its local alias table. Keep aliases for question/image quiz/pair/grid/text assessment families in this shared resolver so supported desktop assessment types do not regress into the VR unsupported state.
+
+Vocabulary bingo uses the same [selection and scoring logic](../assets/js/runtime/assessment/assessment-utils.js) on desktop and in VR. Mark at least one word correct in Immerse. The board completes once the learner selects every correct word. Each tile counts once. Accuracy is the percentage of selections that were correct, so selecting three correct words and one distractor scores 75%. Results include `response.selections` with `expectedSelected` for each reported tile.
 
 Finishing an assessment shows a dismissible result card with correct, incorrect, and ungraded item counts. Scene progress counts each playable assessment once for the selected CEFR level, persists for the browser session, and remains complete after a retake. Desktop/inline mode uses a small DOM viewport label; immersive VR uses a passive PMNDRS spatial label that hides while a modal is open. This local progress works without the optional Immerse results service.
 
@@ -355,7 +358,7 @@ In compiled Horizon scenes, Takram owns the sky and the default native sun disk.
 
 ### Takram Volumetric Clouds
 
-Takram clouds are optional and desktop-only in v1. They load through the `takram-clouds` chunk when a desktop-like profile uses PMNDRS/Takram atmosphere and authored clouds. The authored cloud-quality setting selects the Low, Medium, High, or Ultra runtime profile; it does not decide whether the chunk is present.
+Takram clouds are optional. They load through the `takram-clouds` chunk when a desktop-like profile uses PMNDRS/Takram atmosphere and authored clouds. The authored cloud-quality setting selects the Low, Medium, High, or Ultra runtime profile; it does not decide whether the chunk is present.
 
 Runtime contract:
 
@@ -423,5 +426,5 @@ The A-Frame Environment component is still a legacy preset-background provider f
 This document defines current framework boundaries, not feature priority:
 
 - Desktop rendering acceptance and research, including God Rays, geospatial expansion, mixed lighting, and WebGPU, live in `compiled-desktop-roadmap.md`.
-- Standalone headset policy, Quest validation, deferred immersive features, and parked PCVR work live in `compiled-headset-roadmap.md`.
+- Standalone headset policy, Quest validation, deferred immersive features, and PC VR hardware validation live in `compiled-headset-roadmap.md`.
 - Rendering implementation details and diagnostic fields live in `../RENDERING_PIPELINE.md`.

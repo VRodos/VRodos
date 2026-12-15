@@ -1,6 +1,6 @@
 # VRodos Compiled Desktop Roadmap
 
-Status date: 2026-09-04.
+Build policy updated 15 December 2026. Device results retain their original test dates.
 
 This is the single active backlog for compiled desktop inline and fullscreen scenes. Current rendering behavior belongs in `../RENDERING_PIPELINE.md`; framework and lifecycle ownership belongs in `vrodos-compiled-scene-framework-integration.md`; completed investigations belong in `archive/rendering-history/README.md`.
 
@@ -21,9 +21,11 @@ Desktop compilation now has four editor tabs: Custom, Low, Medium, and High. Cus
 The compile dialog exposes an explicit build-mode decision:
 
 - Adaptive Low/Medium/High prepares and publishes all three immutable profile derivatives. A lightweight pre-A-Frame capability probe chooses one profile, and only that profile's runtime chunks and GLBs are requested.
-- Custom only prepares, publishes, and loads `web-high`, preserving artistic intent with conservative geometry simplification while capping pathological textures at 4096px and compressing them to KTX2. It does not include the hardware probe, adaptive query override, or runtime recommendation path.
+- Custom only loads a single Web High profile with conservative geometry simplification. It skips the hardware probe, adaptive query override and runtime recommendations.
 
-Low inherits the previous Medium preset: Web Medium 2048px KTX2 textures, a 192 MiB scene target, budgeted visual geometry (up to 80%), a 3.7 MP/DPR 1 budget, static Medium shadows, Medium SMAA, Balanced atmosphere, and no clouds by default. Medium uses Web High 4096px KTX2 textures, a 256 MiB target, conservatively simplified geometry, a 5 MP/DPR 1.25 budget, High SMAA, Quality atmosphere, and Low-quality clouds without shafts. High is the high-fidelity preset: Web High 4096px textures without a scene texture-memory target, conservatively simplified geometry, DPR up to 2, high dynamic shadows, Ultra SMAA and High clouds (Ultra selectable), Cinematic atmosphere, and enhanced reflections with 256px slowly updated scene probes when that reflection source is authored. Authored artistic settings and effect toggles remain shared; Custom keeps the exact authored settings. Collision/navigation assets plus skinned or morph-target GLBs are never simplified.
+Custom and Adaptive High default to **Preserve uploaded textures** for GLB images up to 8192 px per dimension. **Optimized** selects Web High KTX2 at up to 4096 px. The [HDRI sky resolution](hdri-backgrounds.md#playback-sizes) is independent of GLB texture encoding and the adaptive tier.
+
+Low inherits the previous Medium preset: Web Medium 2048px KTX2 textures, a 192 MiB scene target, budgeted visual geometry (up to 80%), a 3.7 MP/DPR 1 budget, static Medium shadows, Medium SMAA, Balanced atmosphere, and no clouds by default. Medium uses Web High 4096px KTX2 textures, a 256 MiB target, conservatively simplified geometry, a 5 MP/DPR 1.25 budget, High SMAA, Quality atmosphere, and Low-quality clouds without shafts. High is the high-fidelity preset: Web High with the selected GLB texture policy and no scene texture-memory target, conservatively simplified geometry, DPR up to 2, high dynamic shadows, Ultra SMAA and High clouds (Ultra selectable), Cinematic atmosphere, and enhanced reflections with 256px slowly updated scene probes when that reflection source is authored. Authored artistic settings and effect toggles remain shared; Custom keeps the exact authored settings. Collision/navigation assets plus skinned or morph-target GLBs are never simplified.
 
 Adaptive Low/Medium compositor eligibility follows the selected profile's enabled effects, not the old High-only render-quality gate. Clouds and the compositor share that quality decision. Saved default values follow the current preset on compilation, while explicit author modifications remain overrides. Recompile published clients after changing these presets; existing Web Medium/High derivatives are reused, and standalone headset Web Low remains 1024px.
 
@@ -85,7 +87,7 @@ The contract, compiler serialization, runtime gates, diagnostics, generated bund
 
 ## Deferred XR Work
 
-Standalone headset and parked PC-rendered VR work live in `compiled-headset-roadmap.md`. Takram clouds remain disabled in the public standalone headset profile until stereo PMNDRS ownership is proven safe on device.
+Standalone headset and PC VR hardware validation live in `compiled-headset-roadmap.md`. Takram clouds remain disabled in the public standalone headset profile until stereo PMNDRS ownership is proven safe on device.
 
 ## Documentation Ownership
 
@@ -93,6 +95,6 @@ Standalone headset and parked PC-rendered VR work live in `compiled-headset-road
 - `../RENDERING_PIPELINE.md`: current rendering, lighting, cloud, shadow, collision, reflection, diagnostics, and profiling behavior.
 - `compiler-architecture.md`: compiler request, settings, plan, artifact, and security boundaries.
 - `vrodos-compiled-scene-framework-integration.md`: A-Frame/Three ownership, lazy chunks, XR lifecycle, and spatial UI.
-- `compiled-headset-roadmap.md`: standalone headset policy, device validation, and parked PCVR work.
+- `compiled-headset-roadmap.md`: standalone headset policy, device validation, and PC VR hardware validation.
 - `runtime-library-audit.md`: test-enforced locked library inventory and provenance.
 - `archive/rendering-history/README.md`: historical evidence only; never a competing active TODO list.

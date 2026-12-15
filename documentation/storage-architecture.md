@@ -31,6 +31,14 @@ wp-content/uploads/vrodos/published/projects/{project_id}/
 
 Compilation resolves current attachment IDs, automatically selects the validated derivative required by the runtime profile, hashes each required media file with SHA-256, and publishes that immutable copy before atomically replacing the client set. The project post stores `_vrodos_published_inventory`; stale media is removed only after successful client publication. The network runtime serves the publication root at `/vrodos-published/` and accepts `VRODOS_PUBLISHED_ROOT` as an override.
 
+## Scene backgrounds
+
+The authenticated `vrodos_scene_hdri` AJAX action checks the scene mutation nonce and project/scene edit permission for upload, status and removal. Uploads send the binary `panorama` field.
+
+[HDRI uploads](hdri-backgrounds.md) belong to the scene’s private `backgrounds/` directory. For ZIP uploads the stored source is the selected panorama. The archive and unrelated files are discarded. The scene’s `vrodos_scene_bg_image` metadata references the active source attachment. Its `_vrodos_hdri_files` manifest identifies the prepared EXR attachments by width.
+
+`_vrodos_hdri_job` tracks a pending replacement. The worker switches the reference only after preparing all sizes successfully. Failure cleans up the candidate and leaves the previous source active. Removing the HDRI also removes its owned maps. The compiler publishes selected derivatives through the project media inventory. Rebuild to update previously published clients.
+
 ## Published HTTP cache policy
 
 Every build refreshes a marked `VRodos Published Cache` block in `uploads/vrodos/published/.htaccess`. It gives SHA-256-named files under `projects/{id}/media/` the header `Cache-Control: public, max-age=31536000, immutable`, while generated HTML under `projects/{id}/clients/` receives `Cache-Control: no-store, no-cache, must-revalidate`. A cache-policy write failure does not invalidate an otherwise atomic build: it is returned as a compile warning and remains visible to administrators until the policy can be installed.

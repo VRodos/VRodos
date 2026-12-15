@@ -10,7 +10,7 @@ Install VRodos on a host that provides:
 
 - WordPress 6.8 or newer and PHP 8.3 or newer.
 - PHP DOM, mbstring, and ZIP extensions.
-- PHP `exec` for derivative generation and `proc_open` when optional Blender conversion is enabled.
+- PHP `exec` for GLB optimization and `proc_open` for HDRI preparation and optional Blender conversion.
 - Node.js 26.0.0 or newer, available to the WordPress PHP process and scheduler user. Use the latest Node.js 26 LTS patch for production.
 - The exact packages in `package-lock.json`, installed in the VRodos plugin directory with `npm ci --include=dev`. The optimizer packages are intentionally locked as development dependencies even though the installed plugin uses them at runtime.
 - KTX-Software 4.3 or newer, with `toktx` available on the same `PATH` used by WordPress.
@@ -25,6 +25,12 @@ sudo -u www-data node scripts/check-optimizer-runtime.mjs
 ```
 
 Replace `www-data` and the WordPress path with the application user and path used by the site. If Node is not on that user's `PATH`, configure the existing `vrodos_asset_optimizer_node_command` WordPress filter with the absolute Node executable path.
+
+### HDRI processing
+
+The `vrodos_prepare_scene_hdri` WP-Cron event runs `scripts/prepare-hdri.mjs` with the configured optimizer Node executable. Install the root development dependencies on the worker, including Three.js. Allow `proc_open` even on installations without Blender. Processing uses CPU, RAM and private disk space. The web and scheduler processes must share the same private storage.
+
+Check the [HDRI file limits and memory guidance](hdri-backgrounds.md#deployment) against the worker’s available memory and the server’s request limits. A 512 MB site upload limit still applies when the importer accepts a larger panorama. Set `post_max_size` above `upload_max_filesize` to allow multipart overhead.
 
 ### Optional Blender imports
 
@@ -150,7 +156,8 @@ Before accepting a release:
 2. Confirm the scheduler process runs as the same effective UID as WordPress when POSIX UID reporting is available. Verify the process owner through the host when it is not.
 3. Start a second scheduler command against the same lock and confirm it exits without running events.
 4. Import a qualifying GLB, close all VRodos/browser sessions, and observe `web-high → editor-preview → web-medium → web-low` become ready in that order without manually invoking WP-Cron.
-5. Recreate or restart the application and scheduler processes, then confirm the database, uploads, private assets, published output, and derivatives remain available.
-6. Verify generated client HTML remains non-cacheable and SHA-256-named published media remains immutable according to [storage-architecture.md](storage-architecture.md).
+5. Upload a 2:1 EXR or ambientCG ZIP in **Scene options → Background → HDRI**. Confirm that processing finishes, the preview survives a reload and an Automatic build publishes the selected sky sizes without exposing the source.
+6. Recreate or restart the application and scheduler processes, then confirm the database, uploads, private assets, published output, and derivatives remain available.
+7. Verify generated client HTML remains non-cacheable and SHA-256-named published media remains immutable according to [storage-architecture.md](storage-architecture.md).
 
 The plugin sentinel proves that WordPress executed a scheduled event. It cannot prove that the host has only one scheduler process; the deployment lock, service state, and host monitoring own that guarantee.
