@@ -3,21 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
 import * as Three from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const root = resolve(import.meta.dirname, '..');
 
-class OrbitControls {
-    constructor(object) {
-        this.object = object;
-        this.target = new Three.Vector3();
-    }
-
-    addEventListener() {}
-
-    update() {
-        this.object.lookAt(this.target);
-    }
-}
+const compassNeedle = { style: {} };
 
 const VRODOS = {
     editorRender: {
@@ -53,7 +43,7 @@ const context = vm.createContext({
     window: { VRODOS },
     VRODOS,
     THREE: { ...Three, OrbitControls },
-    document: { getElementById: () => null }
+    document: { getElementById: id => id.startsWith('scene-editor-compass') ? compassNeedle : null }
 });
 
 for (const file of [
@@ -67,7 +57,8 @@ for (const file of [
 const scene = new Three.Scene();
 const envir = {
     scene,
-    renderer: { domElement: {} },
+    renderer: { domElement: null },
+    compassDirection: new Three.Vector3(),
     updateScreenMetrics() {},
     VIEW_ANGLE: 60,
     ASPECT: 1.5,
@@ -151,5 +142,42 @@ assert.equal(envir.cameraOrbit, envir.cameraOrbitOrtho3D, 'returning from 2D mus
 assert.equal(envir.cameraOrbit.zoom, orthoZoom, '2D top view must not alter 3D orthographic scale');
 envir.frameOrbitObject(building);
 assert.ok(Number.isFinite(envir.cameraOrbit.zoom) && envir.cameraOrbit.zoom > 0, 'orthographic object framing must set a usable zoom');
+
+function assertNorthUp() {
+    const camera = envir.cameraOrbit;
+    camera.updateMatrixWorld();
+    const target = envir.orbitControls.target;
+    const origin = target.clone().project(camera);
+    const north = target.clone().add(new Three.Vector3(0, 0, -1)).project(camera).sub(origin);
+    const east = target.clone().add(new Three.Vector3(1, 0, 0)).project(camera).sub(origin);
+    assert.ok(north.y > 0 && Math.abs(north.x) < 1e-9, 'north must project straight up');
+    assert.ok(east.x > 0 && Math.abs(east.y) < 1e-9, 'east must project straight right');
+    envir.updateCompassUI();
+    assert.equal(envir.lastCompassHeadingDegrees, 0, 'plan compass must point north');
+}
+
+for (const projection of ['orthographic', 'perspective']) {
+    envir.setOrbitProjection(projection);
+    for (const x of [-10, 10]) {
+        envir.cameraOrbit.position.copy(envir.orbitControls.target).add(new Three.Vector3(x, 8, -4));
+        envir.orbitControls.update();
+        const heading = envir.cameraOrbit.quaternion.clone();
+        envir.updateCompassUI();
+        // A small lateral offset near the pole must not spin the plan around its target.
+        envir.cameraOrbit2D.position.x += 0.01;
+        envir.setOrbitCameraMode(true);
+        assertNorthUp();
+        const beforePan = envir.orbitControls.target.clone();
+        envir.panOrbitOnGround(0, 1);
+        assert.ok(envir.orbitControls.target.z < beforePan.z, 'up must pan north');
+        envir.panOrbitOnGround(1, 0);
+        assert.ok(envir.orbitControls.target.x > beforePan.x, 'right must pan east');
+        assertNorthUp();
+        envir.frameOrbitObject(building);
+        assertNorthUp();
+        envir.setOrbitCameraMode(false);
+        assert.ok(envir.cameraOrbit.quaternion.angleTo(heading) < 1e-7, 'returning to 3D must restore the view direction');
+    }
+}
 
 console.log('Editor camera navigation test passed.');

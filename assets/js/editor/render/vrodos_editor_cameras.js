@@ -117,6 +117,8 @@ VRODOS.ui = VRODOS.ui || {};
             this.FAR
         );
         this.cameraOrbit2D.name = 'orbitCamera2D';
+        // Looking straight down -Y, use world north as screen up so east stays right.
+        this.cameraOrbit2D.up.set(0, 0, -1);
         this.scene.add(this.cameraOrbit2D);
 
         this.orbitTarget3D = new THREE.Vector3();
@@ -184,6 +186,10 @@ VRODOS.ui = VRODOS.ui || {};
         avatarControlsYawObject.add(this.cameraThirdPerson);
     }
 
+    function positionPlanCamera(envir, center) {
+        envir.cameraOrbit2D.position.set(center.x, center.y + envir.FRUSTUM_SIZE, center.z);
+    }
+
     function fitCameraToSceneLimits() {
         if (!this.cameraOrbit3D || !this.cameraOrbitOrtho3D || !this.cameraOrbit2D) {
             return;
@@ -209,7 +215,7 @@ VRODOS.ui = VRODOS.ui || {};
         this.orbitTarget2D.copy(center);
         this.cameraOrbit2D.left = this.FRUSTUM_SIZE * this.ASPECT / -2;
         this.cameraOrbit2D.right = this.FRUSTUM_SIZE * this.ASPECT / 2;
-        this.cameraOrbit2D.position.set(center.x, center.y + this.FRUSTUM_SIZE, center.z);
+        positionPlanCamera(this, center);
         this.cameraOrbit2D.zoom = VRODOS.utils.orthoFitZoom(
             this.FRUSTUM_SIZE, this.ASPECT, surface
         );
@@ -291,6 +297,7 @@ VRODOS.ui = VRODOS.ui || {};
         }
 
         this.is2d = Boolean(is2d);
+        if (this.is2d) positionPlanCamera(this, this.orbitTarget2D);
         this.cameraOrbit = this.is2d ? this.cameraOrbit2D : (this.orbitProjection === 'orthographic' ? this.cameraOrbitOrtho3D : this.cameraOrbit3D);
         this.orbitControls.object = this.cameraOrbit;
         this.orbitControls.target.copy(this.is2d ? this.orbitTarget2D : this.orbitTarget3D);
@@ -380,7 +387,7 @@ VRODOS.ui = VRODOS.ui || {};
         const currentOffset = new THREE.Vector3().subVectors(camera.position, center);
 
         if (this.is2d) {
-            camera.position.set(center.x, center.y + this.FRUSTUM_SIZE, center.z);
+            positionPlanCamera(this, center);
             camera.zoom = VRODOS.utils.orthoFitZoom(
                 this.FRUSTUM_SIZE, this.ASPECT, Math.max(size.x, size.y, size.z, 1) * 2.4
             );
