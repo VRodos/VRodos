@@ -68,3 +68,14 @@ The approved reference is `exec-321131df-1ab0-42f8-90f2-89f5440c64ee.png` (1568 
 - The browser fixture used the editor markup, styles and scripts with sample objects, an empty canvas, placeholder thumbnails and local substitutes for network calls and scene operations. The comparison covers controls and layout. Live WordPress writes, loaded project artwork and headset rendering were outside this check.
 
 final result: passed
+
+## Floating glass workspace
+
+The selected third reference is `exec-bfe4553c-046f-45ef-8bdf-2e5c5f307b81.png`. The 1717 × 916 editor capture is `glass-archaeology.png` in the same visualization directory. `glass-comparison.png` pairs the reference on the left with the Chromium capture on the right.
+
+- The first comparison showed a denser tray header, a shorter toolbar and less room between the timeline and compass on smaller screens. The revised tray starts with visibility filters, uses a labelled plus button and gives the search field the remaining width. The wide desktop toolbar is 56 px tall. The timeline reserves compass space. The second comparison shows three separate rounded panels with matching insets.
+- The fixture used the supplied scene screenshot, sample hierarchy rows and reference thumbnails behind the editor controls. The grid outside the original viewport and thumbnail framing are approximate. Real asset icons and user-adjustable dock and tray sizes remain in the editor.
+- `glass-mid.png` and `glass-timeline-mobile.png` cover the dark canvas at 1024 and 390 px. The timeline cleared the compass and toolbar at 14 widths from 320 to 1717 px. The toolbar also passed the 25-width long-title check. Interaction checks covered panel resize and collapse, pinning, filters, scene switching, transforms, calibration, grid editing, diary and Focus.
+- Live WordPress content and GPU frame times while navigating a 3D scene were outside this check.
+
+final result: passed

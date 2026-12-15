@@ -46,7 +46,7 @@
     font: 600 14px system-ui, sans-serif;
 }
 #vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) #metric-bar {
-    top: calc(var(--toolbar-height) + 1rem);
+    top: var(--workspace-top);
     bottom: auto;
 }
 #excavation-grid-panel:not([hidden]) {
@@ -60,10 +60,7 @@
     flex-wrap: wrap;
     gap: .25rem .5rem;
     width: min(29rem, calc(100% - var(--dock-space) - 1rem));
-    border: 1px solid #475569;
-    border-radius: .6rem;
     padding: .5rem .65rem .65rem;
-    background: #1e293b;
     color: #f8fafc;
     font-size: .85rem;
 }
@@ -90,9 +87,23 @@
     position: absolute;
     z-index: 1000;
     left: var(--workspace-center);
-    top: calc(var(--toolbar-height) + .75rem);
+    top: var(--workspace-top);
     transform: translateX(-50%);
-    width: min(32rem, calc(100% - var(--dock-space) - 1.5rem));
+    width: min(36rem, calc(100% - var(--dock-space) - 12rem));
+}
+
+/* Leave the compass clear when the timeline and sidebar share a narrow viewport. */
+@media (max-width: 1024px) {
+    #vrodos-diary-timeline {
+        left: var(--workspace-gap);
+        transform: none;
+        width: min(36rem, calc(100% - var(--dock-space) - var(--workspace-gap) - 7rem));
+    }
+}
+@media (max-width: 1480px) {
+    #vr_editor_main_div:not(.workspace-focused):has(#excavation-grid-panel:not([hidden])):has(#vrodos-diary-timeline:not([hidden])) #metric-bar {
+        top: calc(var(--workspace-top) + 5.5rem);
+    }
 }
 
 #vrodos-diary-workspace {
@@ -102,7 +113,7 @@
     inset: auto calc(var(--dock-space) + .75rem) calc(var(--tray-space) + .75rem) .75rem;
     max-width: 42rem;
     margin-inline: auto;
-    height: min(66%, calc(100% - var(--tray-space) - var(--toolbar-height) - 2rem));
+    height: min(66%, calc(100% - var(--tray-space) - var(--workspace-top) - 1rem));
     color-scheme: dark;
 }
 
@@ -264,10 +275,7 @@
     display: grid;
     gap: .125rem;
     padding: .375rem .625rem;
-    border: 1px solid rgb(255 255 255 / .14);
-    border-radius: .625rem;
-    background: rgb(15 23 42 / .52);
-    backdrop-filter: blur(14px);
+    color: #f5f8fc;
 }
 
 .diary-timeline-ticks {
@@ -303,6 +311,9 @@
     position: sticky;
     top: 0;
     z-index: 1;
+    background: var(--workspace-surface);
+    border: 1px solid var(--workspace-edge);
+    border-radius: .625rem;
 }
 
 #vrodos-diary-editor .diary-form-row {

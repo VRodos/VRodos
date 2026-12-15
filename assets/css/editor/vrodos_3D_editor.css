@@ -122,7 +122,8 @@
 	min-height: 0;
 	margin: 0 -12px -12px;
 	border-top: 1px solid var(--line);
-	background: #192735;
+	background: rgb(10 25 39 / 38%);
+	border-radius: 0 0 var(--workspace-radius) var(--workspace-radius);
 }
 #scene-options:not([hidden]) ~ #object-controls-panel { display: none; }
 #object-controls-panel:not(.tw-hidden) { display: flex; }
@@ -410,27 +411,27 @@
 }
 
 #right-elements-panel {
-	--line: #54677b;
+	--line: var(--workspace-edge);
 	--mint: #73f3d2;
-	--field: #121e2a;
+	--field: var(--workspace-field);
 	position: absolute;
-	inset: var(--toolbar-height) 0 0 auto;
+	inset: var(--workspace-top) var(--workspace-gap) var(--workspace-gap) auto;
 	z-index: 1000;
 	width: var(--scene-sidebar-width);
 	display: flex;
 	flex-direction: column;
 	padding: 12px;
 	gap: 12px;
-	background: #182431;
 	color: #f5f8fc;
 	color-scheme: dark;
 	font: 14px/1.35 "Segoe UI", sans-serif;
-	border-left: 1px solid #ffffff26;
-	box-shadow: -4px 0 16px #0002;
 	transition: transform .2s ease;
 }
 
-#right-elements-panel.closed { transform: translateX(100%); }
+#right-elements-panel.closed {
+	transform: translateX(calc(100% + var(--workspace-gap)));
+	box-shadow: none;
+}
 #right-elements-panel [hidden] { display: none !important; }
 #right-elements-panel :is(button, input, select):where(:not(#object-controls-panel *)) { font: inherit; color: inherit; }
 #right-elements-panel :is(button, summary, select):where(:not(#object-controls-panel *)) { cursor: pointer; }
@@ -464,7 +465,7 @@
 .scene-segments, .hierarchy-search {
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	background: #202e3d;
+	background: var(--workspace-field);
 }
 
 .scene-segments {
@@ -502,7 +503,7 @@
 #right-elements-panel.closed #bt_close_hierarchy_toolbar {
 	position: absolute;
 	right: 100%;
-	background: #182431;
+	background: var(--workspace-surface);
 	border-radius: 6px 0 0 6px;
 }
 
@@ -527,7 +528,7 @@
 	flex: 1;
 	height: 30px;
 }
-#hierarchy-search::placeholder { color: #c1ccda; }
+#hierarchy-search::placeholder { color: #e0e8ef; }
 #right-elements-panel #hierarchy-search:focus { outline: none; }
 .hierarchy-filter {
 	display: grid;
@@ -559,7 +560,7 @@
 }
 #hierarchy-viewer :is(summary, .hierarchyItem):not(.is-selected):hover { background-color: #ffffff0b; }
 #hierarchy-viewer .is-selected {
-	background: #164341;
+	background: rgb(0 96 82 / 72%);
 	box-shadow: inset 4px 0 var(--mint);
 }
 #hierarchy-viewer .hierarchy-label {
@@ -772,7 +773,7 @@
 
 .scene-editor-compass {
 	position: absolute;
-	top: calc(var(--toolbar-height) + 12px);
+	top: var(--workspace-top);
 	right: calc(var(--dock-space) + 16px);
 	z-index: 1000;
 	pointer-events: none;
@@ -786,8 +787,8 @@
 	width: 88px;
 	height: 88px;
 	padding: 0;
-	background: transparent;
-	border: none;
+	background: rgb(29 53 73 / 12%);
+	border: 1px solid var(--workspace-edge);
 	border-radius: 999px;
 	box-shadow: none;
 	color: #e2e8f0;
@@ -1216,19 +1217,31 @@ body.admin-bar #vr_editor_main_div {
 /* The canvas stays full size. Floating controls follow the unobstructed area. */
 #vr_editor_main_div {
 	--toolbar-height: 50px;
-	--scene-sidebar-width: min(var(--dock-size, 368px), max(320px, 42vw), 100vw);
-	--dock-space: var(--scene-sidebar-width);
+	--workspace-gap: clamp(6px, 1.15vw, 18px);
+	--workspace-radius: clamp(12px, 1.15vw, 18px);
+	--workspace-top: calc(var(--toolbar-height) + 2 * var(--workspace-gap));
+	--scene-sidebar-width: min(var(--dock-size, 368px), max(320px, 42vw), 100vw - 2 * var(--workspace-gap));
+	--dock-space: calc(var(--scene-sidebar-width) + var(--workspace-gap));
 	--tray-height: clamp(150px, var(--tray-size, 220px), 45dvh);
 	--tray-space: 0px;
 	--workspace-center: calc((100% - var(--dock-space)) / 2);
-	--workspace-edge: #425669;
-	--workspace-surface: #162431;
+	--workspace-edge: rgb(230 246 255 / 28%);
+	--workspace-surface: rgb(18 34 48 / 94%);
+	--workspace-glass: rgb(17 37 52 / 71%);
+	--workspace-field: rgb(8 25 40 / 35%);
+	--workspace-blur: blur(18px);
 	--workspace-active: #078873;
+}
+@media (prefers-reduced-transparency: reduce) {
+	#vr_editor_main_div {
+		--workspace-glass: #263b4b;
+		--workspace-blur: none;
+	}
 }
 #vr_editor_main_div:has(#right-elements-panel.closed),
 #vr_editor_main_div.workspace-focused { --dock-space: 0px; }
 #vr_editor_main_div:not(.workspace-focused):has(#assetBrowserToolbar:not(.closed, [inert])) {
-	--tray-space: var(--tray-height);
+	--tray-space: calc(var(--tray-height) + var(--workspace-gap));
 }
 #vr_editor_main_div.workspace-focused :is(#right-elements-panel, #assetBrowserToolbar, #vrodos-diary-workspace, #vrodos-diary-timeline),
 #vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) #assetBrowserToolbar { display: none; }
@@ -1238,26 +1251,33 @@ body.admin-bar #vr_editor_main_div {
 	touch-action: none;
 	user-select: none;
 }
-.workspace-resize[data-resize=dock] { inset: 0 auto 0 -4px; width: 9px; cursor: ew-resize; }
-.workspace-resize[data-resize=tray] { inset: -4px 0 auto; height: 9px; cursor: ns-resize; }
+.workspace-resize[data-resize=dock] { inset: var(--workspace-radius) auto var(--workspace-radius) -4px; width: 9px; cursor: ew-resize; }
+.workspace-resize[data-resize=tray] { inset: -4px var(--workspace-radius) auto; height: 9px; cursor: ns-resize; }
 .workspace-resize:is(:hover, :focus-visible, :active) { background: #5eead466; }
 
 .scene_editor_upper_toolbar, #assetBrowserToolbar, #scenesDrawerWrapper, .workspace-menu {
 	color: #f5f8fc;
-	background: var(--workspace-surface);
 	font: 500 14px/1.35 "Segoe UI", system-ui, sans-serif;
 	color-scheme: dark;
 }
+.scene_editor_upper_toolbar, #right-elements-panel, #assetBrowserToolbar,
+#transform-bar, #metric-calibration, #vrodos-diary-timeline .diary-timeline,
+#excavation-grid-panel:not([hidden]) {
+	background: var(--workspace-glass);
+	backdrop-filter: var(--workspace-blur);
+	border: 1px solid var(--workspace-edge);
+	border-radius: var(--workspace-radius);
+	box-shadow: inset 0 1px 1px #ffffff24, inset 0 0 16px #ffffff0f, 0 5px 16px #0a19263b;
+}
 .scene_editor_upper_toolbar {
 	position: absolute;
-	inset: 0 0 auto;
+	inset: var(--workspace-gap) var(--workspace-gap) auto;
 	z-index: 1100;
 	height: var(--toolbar-height);
 	padding: 0 12px;
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	border-bottom: 1px solid var(--workspace-edge);
 }
 .scene_editor_upper_toolbar > :not(.vrodos-scene-breadcrumb) { flex-shrink: 0; }
 #save-scene-elements, .environmentBar {
@@ -1284,8 +1304,8 @@ body.admin-bar #vr_editor_main_div {
 #view-controls {
 	display: flex;
 	align-items: center;
-	background: #203140;
-	border: 1px solid #354c5f;
+	background: var(--workspace-field);
+	border: 1px solid var(--workspace-edge);
 	border-radius: 8px;
 	padding: 2px;
 	gap: 2px;
@@ -1316,7 +1336,7 @@ body.admin-bar #vr_editor_main_div {
 #editorPreviewLoadActions {
 	position: absolute;
 	left: 16px;
-	top: calc(var(--toolbar-height) + 16px);
+	top: var(--workspace-top);
 	z-index: 30;
 	max-width: min(320px, 90%);
 	max-height: 40%;
@@ -1349,8 +1369,8 @@ body.admin-bar #vr_editor_main_div {
 #vr_editor_main_div:not(.workspace-focused) .environmentBar [aria-expanded=true],
 #workspace-focus[aria-pressed=true], #asset-pin[aria-pressed=true], #translation-snap[aria-pressed=true],
 #assetCategTab .active {
-	background: #174a48;
-	color: #85ffe2;
+	background: var(--workspace-active);
+	color: white;
 }
 #save-scene-button, #compileGameBtn, #addNewAssetBtnAssetsList {
 	border: 1px solid var(--workspace-edge);
@@ -1361,6 +1381,7 @@ body.admin-bar #vr_editor_main_div {
 #compileGameBtn:hover { background: #069e84; }
 #scenesList-toggle-btn { padding: 0 4px; }
 .workspace-menu, #scenesDrawerWrapper {
+	background: var(--workspace-surface);
 	position: absolute;
 	top: calc(100% + 6px);
 	z-index: 1100;
@@ -1372,7 +1393,7 @@ body.admin-bar #vr_editor_main_div {
 	border: 1px solid var(--workspace-edge);
 	box-shadow: 0 8px 24px #0004;
 }
-#scenesDrawerWrapper { left: 10px; top: var(--toolbar-height); max-width: calc(100% - 20px); }
+#scenesDrawerWrapper { left: var(--workspace-gap); top: var(--workspace-top); max-width: calc(100% - 2 * var(--workspace-gap)); }
 #scenesDrawerWrapper.closed-drawer { display: none; }
 #scenesInsideVREditor { display: flex; padding: 6px 6px 6px 0; }
 #scenesInsideVREditor > .SceneCardContainer { flex-shrink: 0; }
@@ -1391,10 +1412,6 @@ body.admin-bar #vr_editor_main_div {
 	bottom: calc(var(--tray-space) + 16px);
 	left: var(--workspace-center);
 	transform: translateX(-50%);
-	background: var(--workspace-surface);
-	border-radius: 12px;
-	border: 1px solid var(--workspace-edge);
-	box-shadow: 0 4px 16px #0004;
 	z-index: 995;
 	max-width: calc(100% - var(--dock-space) - 24px);
 }
@@ -1413,6 +1430,11 @@ body.admin-bar #vr_editor_main_div {
 #transform-bar .transform-heading label { cursor: pointer; }
 #transform-bar .transform-heading label svg { display: none; }
 #transform-bar .vrodos-transform-shortcut:hover { background: #3a4b60; }
+@media (min-width: 1440px) and (min-height: 800px) {
+	#vr_editor_main_div { --toolbar-height: 56px; }
+	.scene_editor_upper_toolbar, #right-elements-panel, #assetBrowserToolbar { font-size: 15px; }
+	#hierarchy-viewer .hierarchyItem { min-height: 35px; }
+}
 @media (max-width: 1620px) {
 	#vr_editor_main_div:has(#object-controls-panel:not(.tw-hidden)) #metric-bar {
 		bottom: calc(var(--tray-space) + 116px);

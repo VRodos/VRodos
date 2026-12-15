@@ -430,7 +430,6 @@ extract( $data );
 				<section class="filemanager closed" id="assetBrowserToolbar" aria-label="Assets">
 					<div class="workspace-resize" data-resize="tray" role="separator" aria-label="Resize assets" aria-orientation="horizontal" tabindex="0"></div>
 					<div class="AssetBrowserFilterRow">
-						<strong><i data-lucide="folder"></i>Assets</strong>
 						<!-- Asset visibility -->
 						<div class="AssetVisibilityFilterStyle" role="group" aria-label="Filter assets by visibility">
 							<button type="button" class="asset-visibility-filter active" data-asset-visibility-filter="all" aria-pressed="true" title="Show private and shared assets">All</button>
@@ -444,9 +443,9 @@ extract( $data );
 							</div>
 						</details>
 						<label class="search AssetSearchStyle"><i data-lucide="search"></i><input id="assetBrowserSearchInput" type="search" placeholder="Find assets" aria-label="Search assets"></label>
-						<a id="addNewAssetBtnAssetsList" title="Add new private asset"
+						<a id="addNewAssetBtnAssetsList" title="Add new private asset" aria-label="Add new private asset"
 							href="<?php echo esc_url( get_permalink( $newAssetPage[0]->ID ) . $parameter_pass . $project_id . '&vrodos_scene=' . $current_scene_id . '&scene_type=scene&preview=0&singleproject=true' ); ?>">
-							<i data-lucide="plus" class="tw-w-5 tw-h-5"></i><span>New asset</span></a>
+							<i data-lucide="plus" class="tw-w-5 tw-h-5"></i></a>
 						<button type="button" id="asset-pin" title="Keep assets open after placement" aria-label="Pin assets" aria-pressed="false"><i data-lucide="pin"></i></button>
 						<button type="button" id="asset-close" title="Close assets" aria-label="Close assets"><i data-lucide="chevron-down"></i></button>
 					</div>

@@ -2,39 +2,35 @@
 
 #assetBrowserToolbar {
 	position: absolute;
-	inset: auto var(--dock-space) 0 0;
+	inset: auto calc(var(--dock-space) + var(--workspace-gap)) var(--workspace-gap) var(--workspace-gap);
 	height: var(--tray-height);
 	display: flex;
 	flex-direction: column;
 	z-index: 1010;
 	padding: 10px 16px 6px;
 	gap: 12px;
-	border-top: 1px solid var(--workspace-edge);
-	box-shadow: 0 -4px 16px #0002;
 	container-type: inline-size;
 }
 #assetBrowserToolbar.closed { display: none; }
-.AssetBrowserFilterRow, .AssetBrowserFilterRow strong, .AssetSearchStyle, .AssetVisibilityFilterStyle {
+.AssetBrowserFilterRow, .AssetSearchStyle, .AssetVisibilityFilterStyle {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
-.AssetBrowserFilterRow strong { font-size: 16px; margin-right: 10px; }
 .AssetVisibilityFilterStyle {
 	gap: 2px;
 	padding: 3px;
-	background: #223141;
+	background: var(--workspace-field);
 	border-radius: 7px;
 }
 .AssetVisibilityFilterStyle button { font-size: 13px; padding: 0 14px; min-height: 28px; }
 .AssetVisibilityFilterStyle button.active { background: var(--workspace-active); color: white; }
 .AssetSearchStyle {
 	flex: 1;
-	max-width: 380px;
 	min-width: 0;
 	border-radius: 7px;
 	border: 1px solid var(--workspace-edge);
-	background: #1c2b39;
+	background: var(--workspace-field);
 	padding: 0 10px;
 }
 #addNewAssetBtnAssetsList { margin-left: auto; }
@@ -49,7 +45,7 @@
 	height: 31px;
 	outline: 0;
 }
-#assetBrowserSearchInput::placeholder { color: #b6c4d2; }
+#assetBrowserSearchInput::placeholder { color: #e0e8ef; }
 #assetCategTab { top: auto; bottom: calc(100% + 6px); max-height: min(45dvh, 360px); max-width: 85vw; }
 #asset-categories:has(.active:not(#allAssetsViewBt)) summary { color: #73f3d2; }
 #asset-close { border-left: 1px solid var(--workspace-edge); border-radius: 0; }
@@ -72,8 +68,8 @@
 	height: 100%;
 	aspect-ratio: 1 / 1.05;
 	border-radius: 10px;
-	border: 1px solid #304253;
-	background: #1e2d3b;
+	border: 1px solid var(--workspace-edge);
+	background: var(--workspace-field);
 }
 #filesList > li:is(:hover, :focus-within) { border-color: #75efd4; }
 .assetImg { width: 100%; height: calc(100% - 25px); object-fit: cover; }
@@ -133,7 +129,6 @@
 .asset-empty-state > div { display: none; }
 
 @container (max-width: 860px) {
-	.AssetBrowserFilterRow strong, #addNewAssetBtnAssetsList span { display: none; }
 	.AssetBrowserFilterRow { gap: 5px; }
 	.AssetVisibilityFilterStyle button { padding: 0 8px; }
 }
