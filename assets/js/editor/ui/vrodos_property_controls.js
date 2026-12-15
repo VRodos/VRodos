@@ -1072,20 +1072,11 @@ function commitTransformShortcut(controller, delta) {
     const axis = ['x', 'y', 'z'][Number(controller.property[4]) - 1];
     const currentValue = isRotation ? target.rotation[axis] * 180 / Math.PI : target.scale[axis];
     if (!isRotation && delta < 0 && currentValue <= 0.5) return;
-    const undoState = { _oldTRS: captureGuiTransformState(target) };
+    const undoState = { _oldTRS: VRODOS.editor.transforms.captureState(target) };
     applyGuiTransformValue(target, controller, currentValue + delta);
     commitUndoTransformFromInput(undoState);
     VRODOS.editor.transforms.finishObjectChange(target, { commit: true, reason: 'transform-shortcut' });
     VRODOS.editor.transforms.syncGui(target);
-}
-
-function captureGuiTransformState(target) {
-    return {
-        pos: target.position.clone(),
-        // TransformCommand serializes snapshots; Euler's private fields are not its x/y/z contract.
-        rot: { x: target.rotation.x, y: target.rotation.y, z: target.rotation.z, order: target.rotation.order },
-        scale: target.scale.clone()
-    };
 }
 
 // Global flag: true while a drag-scrub is active on any lil-gui input.
@@ -1131,7 +1122,7 @@ function _addDragScrub(controller) {
     function captureTransformStart() {
         const target = getSelectedTransformObject();
         if (target && !input._oldTRS) {
-            input._oldTRS = captureGuiTransformState(target);
+            input._oldTRS = VRODOS.editor.transforms.captureState(target);
         }
     }
 
@@ -1235,7 +1226,7 @@ function commitUndoTransformFromInput(input) {
     const target = getSelectedTransformObject();
     if (!target) return;
 
-    const newTRS = captureGuiTransformState(target);
+    const newTRS = VRODOS.editor.transforms.captureState(target);
 
     const moved = target.position.distanceToSquared(input._oldTRS.pos) > 0.000001 ||
                   !target.scale.equals(input._oldTRS.scale) ||
@@ -1344,35 +1335,6 @@ function setEventListenerKeyPressControllerConstrained(element, controller) {
     }, true);
 }
 
-
-
-// =================================================================================
-// 3D TRANSFORMATION PROXY SYSTEM
-// =================================================================================
-// Purpose: Enables high-sensitivity rotation in the current Three.js editor stack.
-// Why: Modern Three.js clamps slerp(t) to [0,1]. To achieve >1x scaling, we use an 
-// interactive Proxy handles object and manually extrapolate the Delta Axis-Angle.
-// =================================================================================
-
-// Global Gizmo Proxy to decouple interaction from visual result
-window.vrodosGizmoProxy = window.vrodosGizmoProxy || new THREE.Object3D();
-window.vrodosGizmoProxy.name = "vrodosGizmoProxy";
-window.vrodosGizmoProxy.vrodos_internal_helper = true;
-window.vrodosGizmoProxy.isSelectableMesh = false;
-
-// State tracking for proxy-based transformation
-window.vrodosRotationSensitivity = 20.0; // Default multiplier for rotation
-VRODOS.editor.transforms.dragState = VRODOS.editor.transforms.dragState || {
-    scaleStart: null,
-    qProxyStart: new THREE.Quaternion(),
-    pProxyStart: new THREE.Vector3(),
-    qRealStart: new THREE.Quaternion(),
-    pRealStart: new THREE.Vector3()
-};
-VRODOS.editor.qProxyStart = VRODOS.editor.transforms.dragState.qProxyStart;
-VRODOS.editor.pProxyStart = VRODOS.editor.transforms.dragState.pProxyStart;
-VRODOS.editor.qRealStart = VRODOS.editor.transforms.dragState.qRealStart;
-VRODOS.editor.pRealStart = VRODOS.editor.transforms.dragState.pRealStart;
 VRODOS.editor.currentSelectedRealObject = null;
 
 function vrodosFiniteNumber(value, fallback) {
@@ -1431,42 +1393,18 @@ function updatePositionsPhpAndJavsFromControlsAxes() {
     const isWorkingOnProxy = attachedObject.name === "vrodosGizmoProxy";
 
     if (isDragging) {
-        if (VRODOS.editor.transforms.getMode() === 'rotate' && isWorkingOnProxy) {
-            // High-Sensitivity Booster Logic (unclamped rotation scale)
-            // Extract the Axis and Angle of the proxy's change
-            const qProxyCurrent = attachedObject.quaternion.clone();
-            const dragState = VRODOS.editor.transforms.dragState;
-            const qDelta = qProxyCurrent.clone().multiply(dragState.qProxyStart.clone().invert());
-            
-            const angle = 2 * Math.acos(Math.min(1, Math.max(-1, qDelta.w)));
-            const s = Math.sqrt(1 - qDelta.w * qDelta.w);
-            const axis = new THREE.Vector3();
-            if (s < 0.0001) {
-                axis.set(1, 0, 0); 
-            } else {
-                axis.set(qDelta.x / s, qDelta.y / s, qDelta.z / s);
-            }
-            
-            // Rebuild the rotation with the multiplier applied directly to the angle
-            const boostedDelta = new THREE.Quaternion().setFromAxisAngle(axis, angle * window.vrodosRotationSensitivity);
-            
-            realObject.quaternion.copy(dragState.qRealStart).multiply(boostedDelta);
-            VRODOS.editor.transforms.positionObjectAtProxyPivot(realObject, attachedObject);
-            realObject.updateMatrix();
-            realObject.updateMatrixWorld();
+        if (VRODOS.editor.transforms.getMode() === 'rotate') {
+            // The handle already represents the full rotation, including the starting orientation.
+            realObject.quaternion.copy(attachedObject.quaternion);
         } else {
-            // 1:1 Sync for Translation, Scale, or non-proxy fallback
             realObject.position.copy(attachedObject.position);
             realObject.scale.copy(attachedObject.scale);
-            if (isWorkingOnProxy) {
-                VRODOS.editor.transforms.positionObjectAtProxyPivot(realObject, attachedObject);
-            }
-            if (!isWorkingOnProxy) {
-                realObject.quaternion.copy(attachedObject.quaternion);
-            }
-            realObject.updateMatrix();
-            realObject.updateMatrixWorld();
         }
+        if (isWorkingOnProxy) {
+            VRODOS.editor.transforms.positionObjectAtProxyPivot(realObject, attachedObject);
+        }
+        realObject.updateMatrix();
+        realObject.updateMatrixWorld();
     } else {
         // IDLE STATE: Handles follow asset
         if (isWorkingOnProxy) {
@@ -1547,7 +1485,7 @@ function updatePositionsPhpAndJavsFromControlsAxes() {
 
     const scaleSyncEpsilon = 0.00001;
     const isScaling = VRODOS.editor.transforms.getMode() === 'scale' && isDragging;
-    const sStart = VRODOS.editor.transforms.dragState.scaleStart;
+    const sStart = VRODOS.editor.transforms.dragState.oldTRS?.scale;
 
     //---------scale_x -------------------------------
     if (Math.abs(realObject.scale.x - gui_controls_funs.dg_s1) > scaleSyncEpsilon){

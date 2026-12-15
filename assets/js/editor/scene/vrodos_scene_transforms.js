@@ -145,23 +145,18 @@ VRODOS.editorScene = VRODOS.editorScene || {};
     }
 
     transforms.ensureVisible = forceControlsVisible;
-    const dragState = transforms.dragState || {
-        oldTRS: null,
-        scaleStart: null,
-        qProxyStart: new THREE.Quaternion(),
-        pProxyStart: new THREE.Vector3(),
-        qRealStart: new THREE.Quaternion(),
-        pRealStart: new THREE.Vector3()
-    };
+    const dragState = { oldTRS: null };
     transforms.dragState = dragState;
 
-    function cloneTRS(object) {
+    transforms.captureState = function(object) {
+        // TransformCommand serializes snapshots. Euler stores its values in private fields.
+        const { x, y, z, order } = object.rotation;
         return {
             pos: object.position.clone(),
-            rot: object.rotation.clone(),
+            rot: { x, y, z, order },
             scale: object.scale.clone()
         };
-    }
+    };
 
     function hasTRSChanged(object, oldTRS) {
         if (!object || !oldTRS) return false;
@@ -450,15 +445,7 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             return null;
         }
 
-        dragState.oldTRS = cloneTRS(target);
-        dragState.scaleStart = target.scale.clone();
-
-        if (attachedObject !== target) {
-            dragState.qProxyStart.copy(attachedObject.quaternion);
-            dragState.pProxyStart.copy(attachedObject.position);
-            dragState.qRealStart.copy(target.quaternion);
-            dragState.pRealStart.copy(target.position);
-        }
+        dragState.oldTRS = transforms.captureState(target);
 
         return target;
     };
@@ -470,13 +457,12 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         if (!controls || !target || !oldTRS) return null;
         if (transforms.isLockedObject(target)) {
             dragState.oldTRS = null;
-            dragState.scaleStart = null;
             transforms.syncProxyToObject(target);
             render.request('locked-transform-drag-ended');
             return target;
         }
 
-        const newTRS = cloneTRS(target);
+        const newTRS = transforms.captureState(target);
         if (hasTRSChanged(target, oldTRS)) {
             if (VRODOS.editor.undoManager && !VRODOS.editor.undoManager.isExecuting) {
                 VRODOS.editor.undoManager.add(new VRODOS.editor.TransformCommand(target, oldTRS, newTRS));
@@ -485,7 +471,6 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         }
 
         dragState.oldTRS = null;
-        dragState.scaleStart = null;
         invalidateBounds(target);
         syncLightArtifacts(target);
         transforms.syncProxyToObject(target);

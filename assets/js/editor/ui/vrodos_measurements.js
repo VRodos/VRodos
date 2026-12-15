@@ -1,4 +1,4 @@
-/* global captureGuiTransformState, commitUndoTransformFromInput */
+/* global commitUndoTransformFromInput */
 'use strict';
 
 // Authored positions and GLB source bounds are in metres. Only scale is unitless.
@@ -187,7 +187,7 @@ VRODOS.ui.measurements = (function () {
         }
         cancel();
         if (Math.abs(factor - 1) < 1e-12) return;
-        const undo = { _oldTRS: captureGuiTransformState(target) };
+        const undo = { _oldTRS: VRODOS.editor.transforms.captureState(target) };
         target.scale.copy(scale);
         commitUndoTransformFromInput(undo);
         editor.transforms.finishObjectChange(target, { commit: true, reason: 'calibration' });

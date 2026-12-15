@@ -10,7 +10,8 @@ const source = readFileSync(new URL('../assets/js/editor/ui/vrodos_property_cont
 const names = new Set(['controllerDatGuiOnChange', '_addDragScrub', 'commitUndoTransformFromInput',
     'syncLiveGuiTransformChange', 'applyGuiTransformValue', '_addTransformShortcuts',
     'refreshTransformShortcuts', 'commitTransformShortcut', 'setEventListenerKeyPressControllerConstrained',
-    'syncTransformGuiFromObject', 'vrodosFiniteNumber', 'captureGuiTransformState']);
+    'syncTransformGuiFromObject', 'vrodosFiniteNumber',
+    'updatePositionsPhpAndJavsFromControlsAxes', 'syncLightArtifactsForTransform']);
 const functions = parse(source, { ecmaVersion: 'latest' }).body
     .filter(node => node.type === 'FunctionDeclaration' && names.has(node.id.name));
 assert.equal(functions.length, names.size);
@@ -262,10 +263,28 @@ transforms.positionProxyAtObjectPivot(proxy, environment);
 assert(proxy.position.distanceTo(new THREE.Vector3(18, 3, -1)) < 1e-9, 'Environment gizmo must use the source bounds center.');
 assert.deepEqual(environment.position.toArray(), [3, 0, 5], 'Centering the gizmo must preserve scene placement.');
 
-environment.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-transforms.positionObjectAtProxyPivot(environment, proxy);
-environment.updateMatrixWorld(true);
-assert(environment.localToWorld(localCenter.clone()).distanceTo(proxy.position) < 1e-9, 'Rotating with the gizmo must keep the environment center fixed.');
+select(environment);
+proxy.name = 'vrodosGizmoProxy';
+proxy.realObject = environment;
+proxy.scale.copy(environment.scale);
+context.VRODOS.editor.envir.scene.dispatchEvent = () => {};
+context.VRODOS.editor.transform_controls = { object: proxy, dragging: true, axis: 'Y', getMode: () => 'rotate' };
+const beforeDrag = commands.length;
+transforms.captureDragStart();
+for (const degrees of [0.005, 1, 2, 1, -1, 90]) {
+    proxy.rotation.y = THREE.MathUtils.degToRad(degrees);
+    context.updatePositionsPhpAndJavsFromControlsAxes();
+    assert.ok(environment.quaternion.angleTo(proxy.quaternion) < 1e-7, 'Rotation must follow the handle one-to-one.');
+    assert.ok(Math.abs(context.gui_controls_funs.dg_r2 - degrees) < 1e-7, 'The field must show the handle angle in degrees.');
+    assert(environment.localToWorld(localCenter.clone()).distanceTo(proxy.position) < 1e-9, 'Rotation must keep the environment center fixed.');
+}
+transforms.commitDragEnd();
+assert.equal(commands.length, beforeDrag + 1, 'The whole rotation drag must be one undo step.');
+commands.at(-1).undo();
+assert.equal(environment.rotation.y, 0);
+commands.at(-1).redo();
+assert.equal(environment.rotation.y, Math.PI / 2);
+delete context.VRODOS.editor.transform_controls;
 
 environment.scale.setScalar(2);
 transforms.positionObjectAtProxyPivot(environment, proxy);
