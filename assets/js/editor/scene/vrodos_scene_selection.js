@@ -214,30 +214,17 @@ VRODOS.editorScene = VRODOS.editorScene || {};
         outlineTracker.clear();
     };
 
-    function getObjectTitle(object) {
-        const rawTitle = object ? (object.asset_name || object.name || 'Object Controls') : 'Object Controls';
-        return VRODOS.utils.displayText(rawTitle);
-    }
-
     function configureTransformToolbar(object) {
-        const translateSwitch = document.getElementById('translate-switch');
-        const rotateSwitch = document.getElementById('rotate-switch');
-        const rotateLabel = document.getElementById('rotate-switch-label');
-        const scaleSwitch = document.getElementById('scale-switch');
-        const scaleLabel = document.getElementById('scale-switch-label');
-
-        if (translateSwitch) translateSwitch.checked = true;
-        if (rotateSwitch) rotateSwitch.disabled = false;
-        if (rotateLabel) rotateLabel.style = 'inherit';
-        if (scaleSwitch) scaleSwitch.disabled = false;
-        if (scaleLabel) scaleLabel.style = 'inherit';
-
-        if (object && (object.name === 'avatarCamera' || object.vrodosTranslationOnly)) {
-            if (rotateSwitch) rotateSwitch.disabled = true;
-            if (rotateLabel) rotateLabel.style.color = 'grey';
-            if (scaleSwitch) scaleSwitch.disabled = true;
-            if (scaleLabel) scaleLabel.style.color = 'grey';
+        for (const mode of ['rotate', 'scale']) {
+            const input = document.getElementById(mode + '-switch');
+            if (input) input.disabled = object.name === 'avatarCamera' || !transforms.canUseMode(mode, object);
         }
+        let selected = document.getElementById(transforms.getMode() + '-switch');
+        if (selected?.disabled) {
+            transforms.setMode('translate');
+            selected = document.getElementById('translate-switch');
+        }
+        if (selected) selected.checked = true;
     }
 
     function setObjectControlsActionsVisible(isVisible) {
@@ -339,11 +326,8 @@ VRODOS.editorScene = VRODOS.editorScene || {};
             if (target.vrodos_internal_helper) {
                 VRODOS.ui.hideObjectControlsPanel?.();
             } else if (opts.openPanel && typeof VRODOS.ui.showObjectControlsPanel === 'function') {
-                VRODOS.ui.showObjectControlsPanel(getObjectTitle(target));
-                setObjectControlsActionsVisible(true);
+                VRODOS.ui.showObjectControlsPanel();
             }
-
-            configureTransformToolbar(target);
 
             if (opts.focusHierarchy && typeof VRODOS.ui.setBackgroundColorHierarchyViewer === 'function') {
                 VRODOS.ui.setBackgroundColorHierarchyViewer(target.uuid);
@@ -362,13 +346,8 @@ VRODOS.editorScene = VRODOS.editorScene || {};
                 VRODOS.ui.transform.setSize();
             }
 
-            if (opts.setMode) {
-                transforms.setMode('translate');
-                if (!getEnvir() || !getEnvir().is2d) {
-                    const modeSwitch = document.getElementById(`${transforms.getMode()}-switch`);
-                    if (modeSwitch) modeSwitch.click();
-                }
-            }
+            if (opts.setMode) transforms.setMode('translate');
+            configureTransformToolbar(target);
 
             this.bindLightPointerHandlers(target);
 

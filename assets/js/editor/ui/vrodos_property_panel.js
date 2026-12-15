@@ -20,8 +20,8 @@ function setObjectControlsActionsVisible(isVisible) {
 }
 
 function positionObjectControlsPanel(panel) {
-    const panelW = panel.offsetWidth || 280;
-    const panelH = panel.offsetHeight || 300;
+    const panelW = panel.offsetWidth;
+    const panelH = panel.offsetHeight;
     const mx = VRODOS.editor._lastClickX || (window.innerWidth / 2);
     const my = VRODOS.editor._lastClickY || (window.innerHeight / 2);
 
@@ -40,18 +40,13 @@ function positionObjectControlsPanel(panel) {
     panel.style.right = 'auto';
 }
 
-function showObjectControlsPanel(objectName) {
+function showObjectControlsPanel() {
     const panel = getObjectControlsElement('panel');
     if (!panel) return;
 
     panel.classList.remove('tw-hidden');
     setObjectControlsActionsVisible(true);
     bindObjectControlsPanelEvents();
-
-    if (objectName) {
-        const title = getObjectControlsElement('title');
-        if (title) title.textContent = objectName;
-    }
 
     positionObjectControlsPanel(panel);
 }
@@ -72,7 +67,7 @@ function humanizeObjectTypeLabel(typeValue) {
         'primitive-plane': 'Plane',
         'walkable-surface': 'Walkable Surface',
         '3d-text': '3D Text',
-        'poi-imagetext': 'Image Text POI',
+        'poi-imagetext': 'Image/Text POI',
         'poi-link': 'Link POI',
         'lightSun': 'Sun Light',
         'lightLamp': 'Lamp Light',
@@ -116,27 +111,14 @@ function vrodosGetEffectiveObjectCategory(object) {
 }
 
 function updateObjectControlsMeta(object) {
+    const title = getObjectControlsElement('title');
+    title.textContent = title.title = VRODOS.utils.displayText(object?.asset_name || object?.name || 'Object controls');
     const badge = getObjectControlsElement('badge');
     if (!badge) return;
 
-    if (!object) {
-        badge.classList.add('tw-hidden');
-        badge.textContent = 'Object Type';
-        badge.classList.remove('tw-bg-emerald-500/15', 'tw-text-emerald-300', 'tw-border-emerald-400/20');
-        badge.classList.add('tw-bg-slate-500/15', 'tw-text-slate-200', 'tw-border-white/10');
-        return;
-    }
-
     const typeLabel = getObjectTypeLabel(object);
-    if (!typeLabel) {
-        badge.classList.add('tw-hidden');
-        return;
-    }
-
     badge.textContent = typeLabel;
-    badge.classList.remove('tw-hidden');
-    badge.classList.remove('tw-bg-emerald-500/15', 'tw-text-emerald-300', 'tw-border-emerald-400/20');
-    badge.classList.add('tw-bg-slate-500/15', 'tw-text-slate-200', 'tw-border-white/10');
+    badge.classList.toggle('tw-hidden', !typeLabel);
 }
 
 function hideAllPropertyPanels() {
@@ -188,7 +170,8 @@ function showPropertiesInPanel(object) {
             break;
     }
 
-    if (vrodosIsPlayerCollisionEligible(object)) {
+    const hasCollision = vrodosIsPlayerCollisionEligible(object);
+    if (hasCollision) {
         displayCollisionProperties(object);
         hasProperties = true;
     }
@@ -205,10 +188,21 @@ function showPropertiesInPanel(object) {
 
     hasProperties = displaySharedPropertySections(null, object) || hasProperties;
 
-    // Show the container only if a property section is active
-    if (hasProperties) {
-        const container = getObjectControlsElement('propertiesContainer');
-        if (container) container.style.display = 'block';
+    const container = getObjectControlsElement('propertiesContainer');
+    if (!container) return;
+    container.style.display = hasProperties ? 'block' : 'none';
+    if (!hasCollision) {
+        document.getElementById('object-settings-summary').textContent = getObjectTypeLabel(object);
+    }
+
+    // Keep an expanded section open during role changes and undo on the same placement.
+    if (container.dataset.placement !== object.uuid) {
+        container.dataset.placement = object.uuid;
+        const dimensions = document.getElementById('metric-panel');
+        dimensions.open = !dimensions.hidden;
+        container.open = hasProperties && dimensions.hidden;
+        container.parentElement.scrollTop = 0;
+        if (isObjectControlsPanelOpen()) positionObjectControlsPanel(getObjectControlsElement('panel'));
     }
 }
 
@@ -233,6 +227,18 @@ function bindObjectControlsPanelEvents() {
     if (panel.dataset.vrodosObjectControlsBound === '1') return;
     panel.dataset.vrodosObjectControlsBound = '1';
 
+    const keepInView = () => {
+        if (!isObjectControlsPanelOpen()) return;
+        panel.style.left = Math.max(8, Math.min(panel.offsetLeft, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+        panel.style.top = Math.max(8, Math.min(panel.offsetTop, window.innerHeight - panel.offsetHeight - 8)) + 'px';
+    };
+    new window.ResizeObserver(keepInView).observe(panel);
+    window.addEventListener('resize', keepInView);
+    const properties = getObjectControlsElement('propertiesContainer');
+    properties.addEventListener('toggle', () => {
+        if (!properties.open) VRODOS.ui.clearCollisionPreview();
+    });
+
     if (closeBtn) {
         closeBtn.addEventListener('click', () => {
             VRODOS.editor.selection.clear({ source: 'properties-panel-close' });
@@ -241,6 +247,8 @@ function bindObjectControlsPanelEvents() {
 
     // Draggable via header; panel coordinates are viewport-relative.
     VRODOS.ui.bindDraggablePanel(panel, header, {
-        ignoreSelector: 'button'
+        ignoreSelector: 'button',
+        clampToViewport: true,
+        margin: 8
     });
 }

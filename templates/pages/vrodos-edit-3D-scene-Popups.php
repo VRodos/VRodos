@@ -30,56 +30,59 @@
 	<div class="prop-row">
 		<label for="castShadow" class="prop-label">Shadows</label>
 		<input type="checkbox" id="castShadow" name="castShadow" value="shadow_bool" checked="true"
-				title="Enable cast shadow" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary" />
+				title="Enable cast shadow" class="tw-toggle tw-toggle-sm" />
 	</div>
 
 	<div class="prop-row">
 		<label for="sunSky" class="prop-label">Create Sky</label>
 		<input type="checkbox" id="sunSky" name="sunSky" value="sky_bool" checked="true"
-				title="Add horizon (not compatible with presets)" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary" />
+				title="Add horizon (not compatible with presets)" class="tw-toggle tw-toggle-sm" />
 	</div>
 
-	<div class="prop-row">
-		<label for="sunShadowCameraBottom" class="prop-label">Shadow Bottom</label>
-		<input type="text" id="sunShadowCameraBottom" name="sunShadowCameraBottom"
-				value="-200" maxlength="6" class="prop-input" />
-	</div>
+	<details class="light-shadows">
+		<summary><i data-lucide="chevron-right"></i>Advanced shadows</summary>
+		<div class="prop-row">
+			<label for="sunShadowCameraBottom" class="prop-label">Shadow Bottom</label>
+			<input type="text" id="sunShadowCameraBottom" name="sunShadowCameraBottom"
+					value="-200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunShadowCameraTop" class="prop-label">Shadow Top</label>
-		<input type="text" id="sunShadowCameraTop" name="sunShadowCameraTop"
-				value="200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunShadowCameraTop" class="prop-label">Shadow Top</label>
+			<input type="text" id="sunShadowCameraTop" name="sunShadowCameraTop"
+					value="200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunShadowCameraLeft" class="prop-label">Shadow Left</label>
-		<input type="text" id="sunShadowCameraLeft" name="sunShadowCameraLeft"
-				value="-200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunShadowCameraLeft" class="prop-label">Shadow Left</label>
+			<input type="text" id="sunShadowCameraLeft" name="sunShadowCameraLeft"
+					value="-200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunShadowCameraRight" class="prop-label">Shadow Right</label>
-		<input type="text" id="sunShadowCameraRight" name="sunShadowCameraRight"
-				value="200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunShadowCameraRight" class="prop-label">Shadow Right</label>
+			<input type="text" id="sunShadowCameraRight" name="sunShadowCameraRight"
+					value="200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunshadowMapHeight" class="prop-label">Map Height</label>
-		<input type="text" id="sunshadowMapHeight" name="sunshadowMapHeight"
-				value="1024" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunshadowMapHeight" class="prop-label">Map Height</label>
+			<input type="text" id="sunshadowMapHeight" name="sunshadowMapHeight"
+					value="1024" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunshadowMapWidth" class="prop-label">Map Width</label>
-		<input type="text" id="sunshadowMapWidth" name="sunshadowMapWidth"
-				value="1024" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunshadowMapWidth" class="prop-label">Map Width</label>
+			<input type="text" id="sunshadowMapWidth" name="sunshadowMapWidth"
+					value="1024" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="sunshadowBias" class="prop-label" title="Try decrementing e.g.: -0.001 if objects have large Y distance from ground">Shadow Bias</label>
-		<input type="text" id="sunshadowBias" name="sunshadowBias"
-				value="-0.001" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="sunshadowBias" class="prop-label" title="Try decrementing e.g.: -0.001 if objects have large Y distance from ground">Shadow Bias</label>
+			<input type="text" id="sunshadowBias" name="sunshadowBias"
+					value="-0.001" maxlength="6" class="prop-input" />
+		</div>
+	</details>
 </div>
 
 <!-- Lamp Properties -->
@@ -120,50 +123,53 @@
 	<div class="prop-row">
 		<label for="lampcastShadow" class="prop-label">Shadows</label>
 		<input type="checkbox" id="lampcastShadow" name="lampcastShadow" value="shadow_bool" checked="true"
-				title="Enable cast shadow" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary" />
+				title="Enable cast shadow" class="tw-toggle tw-toggle-sm" />
 	</div>
 
-	<div class="prop-row">
-		<label for="lampShadowCameraBottom" class="prop-label">Shadow Bottom</label>
-		<input type="text" id="lampShadowCameraBottom" name="lampShadowCameraBottom"
-				value="-200" maxlength="6" class="prop-input" />
-	</div>
+	<details class="light-shadows">
+		<summary><i data-lucide="chevron-right"></i>Advanced shadows</summary>
+		<div class="prop-row">
+			<label for="lampShadowCameraBottom" class="prop-label">Shadow Bottom</label>
+			<input type="text" id="lampShadowCameraBottom" name="lampShadowCameraBottom"
+					value="-200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampShadowCameraTop" class="prop-label">Shadow Top</label>
-		<input type="text" id="lampShadowCameraTop" name="lampShadowCameraTop"
-				value="200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampShadowCameraTop" class="prop-label">Shadow Top</label>
+			<input type="text" id="lampShadowCameraTop" name="lampShadowCameraTop"
+					value="200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampShadowCameraLeft" class="prop-label">Shadow Left</label>
-		<input type="text" id="lampShadowCameraLeft" name="lampShadowCameraLeft"
-				value="-200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampShadowCameraLeft" class="prop-label">Shadow Left</label>
+			<input type="text" id="lampShadowCameraLeft" name="lampShadowCameraLeft"
+					value="-200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampShadowCameraRight" class="prop-label">Shadow Right</label>
-		<input type="text" id="lampShadowCameraRight" name="lampShadowCameraRight"
-				value="200" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampShadowCameraRight" class="prop-label">Shadow Right</label>
+			<input type="text" id="lampShadowCameraRight" name="lampShadowCameraRight"
+					value="200" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampshadowMapHeight" class="prop-label">Map Height</label>
-		<input type="text" id="lampshadowMapHeight" name="lampshadowMapHeight"
-				value="1024" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampshadowMapHeight" class="prop-label">Map Height</label>
+			<input type="text" id="lampshadowMapHeight" name="lampshadowMapHeight"
+					value="1024" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampshadowMapWidth" class="prop-label">Map Width</label>
-		<input type="text" id="lampshadowMapWidth" name="lampshadowMapWidth"
-				value="1024" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampshadowMapWidth" class="prop-label">Map Width</label>
+			<input type="text" id="lampshadowMapWidth" name="lampshadowMapWidth"
+					value="1024" maxlength="6" class="prop-input" />
+		</div>
 
-	<div class="prop-row">
-		<label for="lampshadowBias" class="prop-label" title="Try decrementing e.g.: -0.001 if objects have large Y distance from ground">Shadow Bias</label>
-		<input type="text" id="lampshadowBias" name="lampshadowBias"
-				value="-0.001" maxlength="6" class="prop-input" />
-	</div>
+		<div class="prop-row">
+			<label for="lampshadowBias" class="prop-label" title="Try decrementing e.g.: -0.001 if objects have large Y distance from ground">Shadow Bias</label>
+			<input type="text" id="lampshadowBias" name="lampshadowBias"
+					value="-0.001" maxlength="6" class="prop-input" />
+		</div>
+	</details>
 </div>
 
 <!-- Spot Properties -->
@@ -325,7 +331,7 @@
 	<div class="prop-row">
 		<label for="poi_chat_indicators" class="prop-label">Show Indicators</label>
 		<input type="checkbox" id="poi_chat_indicators" name="poi_chat_indicators"
-				title="Show availability icons" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary" />
+				title="Show availability icons" class="tw-toggle tw-toggle-sm" />
 	</div>
 </div>
 

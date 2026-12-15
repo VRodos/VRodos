@@ -15,9 +15,11 @@ Use **Upload walkable GLB** on a timeline point or **Upload find GLB** on a find
 
 ## Real-world dimensions and excavation areas
 
-One scene unit is one metre in every project type, including desktop and VR builds. Select a GLB to see **Dimensions** in Object Controls. Width, height and depth follow the model's X, Y and Z axes at its current scale. Rotating a placement leaves these values unchanged. **Frame model** moves the editor camera to fit the selection. New placements keep their original size even for large sites. Previously resized placements keep their saved scale.
+One scene unit is one metre in every project type, including desktop and VR builds. Select a GLB to see **Dimensions** in Object Controls. Width, height and depth follow the model's X, Y and Z axes at its current scale. Rotating a placement leaves these values unchanged. **Fit model in view** moves the editor camera without changing the model’s dimensions. New placements keep their original size even for large sites. Previously resized placements keep their saved scale.
 
-Check scale before drawing the grid or placing finds. If a scan has a known reference length, choose **Calibrate scale**, click both ends of that reference on the same model, enter the true distance in m, cm or mm, then click **Apply**. The measurement is the straight 3D distance between the surface hits on the loaded mesh. A long reference is easier to pick accurately. For example, entering 100 cm for a measured 2 m reference halves all three scale values. **Esc** cancels. **Undo** reverses an applied calibration.
+Choose **Move**, **Rotate** or **Scale** to edit the three axes in metres, degrees or scale factors. **Uniform** links the scale factors. Open **Scene settings** to edit the selected placement’s role and available options. When **Dimensions** is collapsed, its summary shows width × height × depth.
+
+Check scale before drawing the grid or placing finds. If a scan has a known reference length, choose **Calibrate scale**, click both ends of that reference on the same model, enter the true distance in m, cm or mm, then click **Apply scale**. The measurement is the straight 3D distance between the surface hits on the loaded mesh. A long reference is easier to pick accurately. For example, entering 100 cm for a measured 2 m reference halves all three scale values. Press **Esc** or close **Dimensions** to cancel. **Undo** reverses an applied calibration.
 
 Calibration affects only that placement around its origin. Other stages, finds, grid vertices and the original asset stay unchanged. Check their alignment separately. Rebuild the project to publish the saved scale.
 

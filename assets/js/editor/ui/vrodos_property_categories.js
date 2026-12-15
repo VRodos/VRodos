@@ -8,7 +8,7 @@ function getSpotTargetOptionObjects() {
 }
 
 VRODOS.ui.displayTextAssetProperties = function(object) {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-category-settings');
     if (!container) return;
     let section = document.getElementById('textAssetPropertiesDiv');
     if (!section) {
@@ -203,7 +203,7 @@ VRODOS.ui.displayPoiImageTextProperties = function(event, name) {
     if (!panelState) return;
     const sceneObj = panelState.sceneObj;
     const isImage = VRODOS.utils.getSceneAssetSourceCategory(sceneObj) === 'image';
-    document.getElementById('poi_text_properties_heading').textContent = isImage ? 'Optional text dialog' : 'POI Image/Text';
+    document.getElementById('poi_text_properties_heading').textContent = isImage ? 'Optional text dialog' : 'Point of interest';
     document.getElementById('poi_photo_properties').hidden = isImage;
     document.getElementById('image_dialog_properties_hint').hidden = !isImage;
     _setEditorInputValue('poi_image_desc_text', sceneObj.poi_img_content || '');
@@ -214,7 +214,7 @@ VRODOS.ui.displayPoiImageTextProperties = function(event, name) {
 }
 
 function ensureAssessmentPropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-category-settings');
     if (!container) return null;
 
     let section = document.getElementById('popUpAssessmentPropertiesDiv');
@@ -305,20 +305,18 @@ function ensureSceneAssetRolePropertiesSection() {
     section.id = 'sceneAssetRolePropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Scene Role</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<label for="sceneAssetRoleSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Role for this placement</label>' +
-        '<select id="sceneAssetRoleSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="decoration">Decoration</option>' +
-        '<option value="walkable-surface">Walkable Surface</option>' +
-        '<option value="poi-imagetext">Image/Text POI</option>' +
-        '<option value="door">Door</option>' +
-        '</select>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">This changes only this placement in the current scene. The uploaded asset and its other placements stay unchanged.</div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-row">
+            <label for="sceneAssetRoleSelect" class="prop-label" title="Only this placement changes. Other uses of the asset stay unchanged.">Scene role</label>
+            <select id="sceneAssetRoleSelect" class="prop-select">
+                <option value="decoration">Decoration</option>
+                <option value="walkable-surface">Walkable Surface</option>
+                <option value="poi-imagetext">Image/Text POI</option>
+                <option value="door">Door</option>
+            </select>
+        </div>`;
 
-    container.appendChild(section);
+    container.querySelector('summary').after(section);
 
     const select = document.getElementById('sceneAssetRoleSelect');
     if (select) {
@@ -379,23 +377,21 @@ function ensureWalkableSurfacePropertiesSection() {
     section.id = 'walkableSurfacePropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Walkable Surface</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<div id="walkableSurfaceTypeControls">' +
-        '<label for="walkableSurfaceTypeSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Surface Type</label>' +
-        '<select id="walkableSurfaceTypeSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="terrain">Terrain</option><option value="building">Building</option></select>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">Building lets walls and ceilings cast shadows and preserves the imported materials. Keep Shadow Role and Material Role on Auto to use these defaults. Shadows must be enabled in the scene.</div></div>' +
-        '<label for="walkableBehaviorSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Walking Behavior</label>' +
-        '<select id="walkableBehaviorSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="precise">Precise</option>' +
-        '<option value="auto">Auto</option>' +
-        '</select>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">Use <strong class="tw-text-slate-300">Auto</strong> for uploaded GLBs with messy or uneven topology. Use <strong class="tw-text-slate-300">Precise</strong> for cleaner helper meshes.</div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-row" id="walkableSurfaceTypeControls">
+            <label for="walkableSurfaceTypeSelect" class="prop-label" title="With automatic roles, buildings cast shadows and keep their imported materials.">Surface type</label>
+            <select id="walkableSurfaceTypeSelect" class="prop-select">
+                <option value="terrain">Terrain</option><option value="building">Building</option>
+            </select>
+        </div>
+        <div class="prop-row">
+            <label for="walkableBehaviorSelect" class="prop-label" title="Use Auto for uneven scans and Precise for clean meshes.">Walking behavior</label>
+            <select id="walkableBehaviorSelect" class="prop-select">
+                <option value="precise">Precise</option><option value="auto">Auto</option>
+            </select>
+        </div>`;
 
-    container.appendChild(section);
+    (document.getElementById('sceneAssetRolePropertiesDiv') || container.querySelector('summary')).after(section);
 
     document.getElementById('walkableSurfaceTypeSelect').addEventListener('change', function () {
         vrodosCommitObjectControlsProperty('walkableSurfaceType', this.value === 'building' ? 'building' : 'terrain');
@@ -422,7 +418,7 @@ function displayWalkableSurfaceProperties(object) {
     const section = ensureWalkableSurfacePropertiesSection();
     if (!section || !object) return;
 
-    document.getElementById('walkableSurfaceTypeControls').style.display = object.category_slug === 'primitive-plane' ? 'none' : 'block';
+    document.getElementById('walkableSurfaceTypeControls').hidden = object.category_slug === 'primitive-plane';
     document.getElementById('walkableSurfaceTypeSelect').value = object.walkableSurfaceType === 'building' ? 'building' : 'terrain';
 
     const select = document.getElementById('walkableBehaviorSelect');
@@ -448,6 +444,8 @@ VRODOS.ui.clearCollisionPreview = function () {
     vrodosCollisionPreview.geometry.dispose();
     vrodosCollisionPreview.material.dispose();
     vrodosCollisionPreview = null;
+    document.getElementById('inspectDecorationCollider').setAttribute('aria-pressed', 'false');
+    VRODOS.editor.requestRender('collision-preview');
 };
 
 function showCollisionPreview(object) {
@@ -464,10 +462,12 @@ function showCollisionPreview(object) {
     vrodosCollisionPreview.renderOrder = 1000;
     vrodosCollisionPreview.userData.editorOnly = true;
     object.add(vrodosCollisionPreview);
+    document.getElementById('inspectDecorationCollider').setAttribute('aria-pressed', 'true');
+    VRODOS.editor.requestRender('collision-preview');
 }
 
 function ensureCollisionPropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-physical-settings');
     if (!container) return null;
 
     let section = document.getElementById('compiledCollisionPropertiesDiv');
@@ -479,25 +479,22 @@ function ensureCollisionPropertiesSection() {
     section.id = 'compiledCollisionPropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Player Collision</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<label class="tw-flex tw-items-center tw-gap-2 tw-text-[11px] tw-font-semibold tw-text-slate-200">' +
-        '<input type="checkbox" id="compiledCollisionEnabledCheckbox" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary">' +
-        '<span id="compiledCollisionLabel">Collides with player</span>' +
-        '</label>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">Only enabled objects are compiled into the player collision world.</div>' +
-        '<div id="decorationCollisionDetails"><button type="button" id="inspectDecorationCollider" class="tw-btn tw-btn-xs">Inspect box</button>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">The box blocks empty space inside the asset bounds, including arch openings and concave recesses.</div></div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-row">
+            <label for="compiledCollisionEnabledCheckbox" class="prop-label">Player collision</label>
+            <button type="button" id="inspectDecorationCollider" aria-pressed="false"><i data-lucide="box"></i>Inspect box</button>
+            <input type="checkbox" id="compiledCollisionEnabledCheckbox" class="tw-toggle tw-toggle-sm">
+        </div>
+        <div id="decorationCollisionDetails">The box also blocks openings inside the model.</div>`;
 
     container.appendChild(section);
 
+    VRODOS.ui.refreshLucideIcons({ root: section });
     const checkbox = document.getElementById('compiledCollisionEnabledCheckbox');
     if (checkbox) {
         checkbox.addEventListener('change', function () {
-            VRODOS.ui.clearCollisionPreview();
             vrodosCommitObjectControlsProperty('compiledCollisionEnabled', Boolean(this.checked));
+            displayCollisionProperties(getObjectControlsTargetObject());
         });
     }
 
@@ -517,9 +514,11 @@ function displayCollisionProperties(object) {
     const checkbox = document.getElementById('compiledCollisionEnabledCheckbox');
     const enabled = VRODOS.utils.normalizeCompiledCollisionEnabled(object.compiledCollisionEnabled, object);
     const decoration = VRODOS.utils.resolveScenePhysicalCategory(object) === 'decoration' && object.category_slug !== 'primitive-plane';
-    document.getElementById('compiledCollisionLabel').textContent = decoration ? 'Automatic box collision' : 'Collides with player';
-    document.getElementById('decorationCollisionDetails').style.display = decoration ? 'block' : 'none';
-    document.getElementById('inspectDecorationCollider').disabled = !enabled || !object.vrodosCollisionBounds;
+    document.getElementById('object-settings-summary').textContent = enabled ? 'Collision on' : 'Collision off';
+    document.getElementById('decorationCollisionDetails').hidden = !decoration || !enabled;
+    const inspect = document.getElementById('inspectDecorationCollider');
+    inspect.hidden = !decoration;
+    inspect.disabled = !enabled || !object.vrodosCollisionBounds;
     object.compiledCollisionEnabled = enabled;
     if (!object.userData) {
         object.userData = {};
@@ -534,7 +533,7 @@ function displayCollisionProperties(object) {
 }
 
 function ensureShadowRolePropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-physical-settings');
     if (!container) return null;
 
     let section = document.getElementById('shadowRolePropertiesDiv');
@@ -546,18 +545,16 @@ function ensureShadowRolePropertiesSection() {
     section.id = 'shadowRolePropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Lighting</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<label for="shadowRoleSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Shadow Role</label>' +
-        '<select id="shadowRoleSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="auto">Auto</option>' +
-        '<option value="caster-receiver">Cast and Receive</option>' +
-        '<option value="receiver">Receive Only</option>' +
-        '<option value="none">No Shadows</option>' +
-        '</select>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">Use Cast and Receive for visible terrain that should self-shadow. Use Receive Only for flat floors and No Shadows for effects or helper visuals.</div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-row">
+            <label for="shadowRoleSelect" class="prop-label">Shadow role</label>
+            <select id="shadowRoleSelect" class="prop-select">
+                <option value="auto">Auto</option>
+                <option value="caster-receiver">Cast and Receive</option>
+                <option value="receiver">Receive Only</option>
+                <option value="none">No Shadows</option>
+            </select>
+        </div>`;
 
     container.appendChild(section);
 
@@ -591,7 +588,7 @@ function displayShadowRoleProperties(object) {
 }
 
 function ensureMaterialRolePropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-physical-settings');
     if (!container) return null;
 
     let section = document.getElementById('materialRolePropertiesDiv');
@@ -603,18 +600,16 @@ function ensureMaterialRolePropertiesSection() {
     section.id = 'materialRolePropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Material</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<label for="materialRoleSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Material Role</label>' +
-        '<select id="materialRoleSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="auto">Auto</option>' +
-        '<option value="terrain-matte">Terrain Matte</option>' +
-        '<option value="authored-pbr">Authored PBR</option>' +
-        '<option value="wet-glossy">Wet / Glossy</option>' +
-        '</select>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">Use Terrain Matte for rocky/photogrammetry terrain. Use Authored PBR or Wet / Glossy when shine is intentional.</div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-row">
+            <label for="materialRoleSelect" class="prop-label">Material role</label>
+            <select id="materialRoleSelect" class="prop-select">
+                <option value="auto">Auto</option>
+                <option value="terrain-matte">Terrain Matte</option>
+                <option value="authored-pbr">Authored PBR</option>
+                <option value="wet-glossy">Wet / Glossy</option>
+            </select>
+        </div>`;
 
     container.appendChild(section);
 
@@ -648,7 +643,7 @@ function displayMaterialRoleProperties(object) {
 }
 
 function ensurePrimitivePlanePropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-category-settings');
     if (!container) return null;
 
     let section = document.getElementById('primitivePlanePropertiesDiv');
@@ -690,9 +685,9 @@ function ensurePrimitivePlanePropertiesSection() {
                 <label class="tw-text-[10px] tw-text-slate-300">Normal strength<input id="planeNormalScaleInput" type="number" min="0" max="2" step="0.05" class="tw-input tw-input-xs tw-w-full tw-bg-slate-900/70"></label>
                 <label class="tw-text-[10px] tw-text-slate-300">AO intensity<input id="planeAoIntensityInput" type="number" min="0" max="2" step="0.05" class="tw-input tw-input-xs tw-w-full tw-bg-slate-900/70"></label>
             </div>
-            <label class="tw-flex tw-items-center tw-gap-2 tw-rounded-md tw-border tw-border-white/10 tw-bg-slate-900/30 tw-px-2 tw-py-2 tw-text-[10px] tw-font-semibold tw-text-slate-200">
-                <input id="planeAntiTilingInput" type="checkbox" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary">
+            <label class="prop-row">
                 <span>Break up repetition</span>
+                <input id="planeAntiTilingInput" type="checkbox" class="tw-toggle tw-toggle-sm">
             </label>
             <div class="tw-grid tw-grid-cols-2 tw-gap-2">
                 <label class="tw-text-[10px] tw-text-slate-300">Patch size (tiles)<input id="planePatchTilesInput" type="number" min="0.5" max="4" step="0.05" class="tw-input tw-input-xs tw-w-full tw-bg-slate-900/70"></label>
@@ -889,7 +884,7 @@ function displayPrimitivePlaneProperties(object) {
 }
 
 function ensureAudioPropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-category-settings');
     if (!container) return null;
 
     let section = document.getElementById('audioPropertiesDiv');
@@ -901,40 +896,34 @@ function ensureAudioPropertiesSection() {
     section.id = 'audioPropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Audio Settings</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-3 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<div class="tw-flex tw-flex-col tw-gap-1">' +
-        '<label for="audioPlaybackModeSelect" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Playback Mode</label>' +
-        '<select id="audioPlaybackModeSelect" class="tw-select tw-select-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '<option value="interact">Interact</option>' +
-        '<option value="autoplay">Autoplay</option>' +
-        '</select>' +
-        '</div>' +
-        '<label class="tw-flex tw-items-center tw-gap-2 tw-text-[11px] tw-font-semibold tw-text-slate-200">' +
-        '<input type="checkbox" id="audioLoopCheckbox" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary">' +
-        '<span>Loop</span>' +
-        '</label>' +
-        '<div class="tw-grid tw-grid-cols-1 tw-gap-2">' +
-        '<div class="tw-flex tw-flex-col tw-gap-1">' +
-        '<label for="audioVolumeInput" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Volume</label>' +
-        '<input id="audioVolumeInput" type="number" min="0" max="1" step="0.1" class="tw-input tw-input-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-1">' +
-        '<label for="audioRefDistanceInput" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Reference Distance</label>' +
-        '<input id="audioRefDistanceInput" type="number" min="0.1" step="0.1" class="tw-input tw-input-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-1">' +
-        '<label for="audioMaxDistanceInput" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Max Distance</label>' +
-        '<input id="audioMaxDistanceInput" type="number" min="0.1" step="0.1" class="tw-input tw-input-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-1">' +
-        '<label for="audioRolloffFactorInput" class="tw-text-[11px] tw-font-semibold tw-text-slate-200">Rolloff Factor</label>' +
-        '<input id="audioRolloffFactorInput" type="number" min="0" step="0.1" class="tw-input tw-input-sm tw-w-full tw-bg-slate-900/70 tw-border-white/10 tw-text-slate-100">' +
-        '</div>' +
-        '</div>' +
-        '<div class="tw-text-[10px] tw-leading-relaxed tw-text-slate-400">These values are saved on the scene object and used by the compiled scene runtime.</div>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-section-title">Audio playback</div>
+        <div class="prop-row">
+            <label for="audioPlaybackModeSelect" class="prop-label">Playback mode</label>
+            <select id="audioPlaybackModeSelect" class="prop-select">
+                <option value="interact">Interact</option><option value="autoplay">Autoplay</option>
+            </select>
+        </div>
+        <div class="prop-row">
+            <label for="audioLoopCheckbox" class="prop-label">Loop</label>
+            <input type="checkbox" id="audioLoopCheckbox" class="tw-toggle tw-toggle-sm">
+        </div>
+        <div class="prop-row">
+            <label for="audioVolumeInput" class="prop-label">Volume</label>
+            <input id="audioVolumeInput" type="number" min="0" max="1" step="0.1" class="prop-input">
+        </div>
+        <div class="prop-row">
+            <label for="audioRefDistanceInput" class="prop-label">Ref. distance (m)</label>
+            <input id="audioRefDistanceInput" type="number" min="0.1" step="0.1" class="prop-input">
+        </div>
+        <div class="prop-row">
+            <label for="audioMaxDistanceInput" class="prop-label">Max distance (m)</label>
+            <input id="audioMaxDistanceInput" type="number" min="0.1" step="0.1" class="prop-input">
+        </div>
+        <div class="prop-row">
+            <label for="audioRolloffFactorInput" class="prop-label">Rolloff factor</label>
+            <input id="audioRolloffFactorInput" type="number" min="0" step="0.1" class="prop-input">
+        </div>`;
 
     container.appendChild(section);
 
@@ -1029,7 +1018,7 @@ function displayAudioProperties(object) {
 }
 
 function ensureVideoPropertiesSection() {
-    const container = getObjectControlsElement('propertiesContainer');
+    const container = document.getElementById('object-category-settings');
     if (!container) return null;
 
     let section = document.getElementById('videoPropertiesDiv');
@@ -1039,16 +1028,16 @@ function ensureVideoPropertiesSection() {
     section.id = 'videoPropertiesDiv';
     section.className = 'object-property-section';
     section.style.display = 'none';
-    section.innerHTML =
-        '<div class="prop-section-title" style="padding-bottom:2px; margin-bottom:2px;">Video Settings</div>' +
-        '<div class="tw-flex tw-flex-col tw-gap-3 tw-px-3 tw-pb-3" style="padding-top:2px;">' +
-        '<label class="tw-flex tw-items-center tw-gap-2 tw-text-[11px] tw-font-semibold tw-text-slate-200">' +
-        '<input type="checkbox" id="videoAutoplayCheckbox" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary">' +
-        '<span>Autoplay (muted until clicked)</span></label>' +
-        '<label class="tw-flex tw-items-center tw-gap-2 tw-text-[11px] tw-font-semibold tw-text-slate-200">' +
-        '<input type="checkbox" id="videoLoopCheckbox" class="tw-checkbox tw-checkbox-xs tw-checkbox-primary">' +
-        '<span>Loop</span></label>' +
-        '</div>';
+    section.innerHTML = `
+        <div class="prop-section-title">Video playback</div>
+        <div class="prop-row">
+            <label for="videoAutoplayCheckbox">Autoplay muted until clicked</label>
+            <input type="checkbox" id="videoAutoplayCheckbox" class="tw-toggle tw-toggle-sm">
+        </div>
+        <div class="prop-row">
+            <label for="videoLoopCheckbox">Loop</label>
+            <input type="checkbox" id="videoLoopCheckbox" class="tw-toggle tw-toggle-sm">
+        </div>`;
     container.appendChild(section);
 
     document.getElementById('videoAutoplayCheckbox').addEventListener('change', function () {

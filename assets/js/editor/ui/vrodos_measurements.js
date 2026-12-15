@@ -7,6 +7,7 @@ VRODOS.ui.measurements = (function () {
     const element = id => document.getElementById('metric-' + id);
     const overlay = element('overlay');
     const guide = element('guide');
+    const reading = element('reading');
     const bar = element('bar');
     const panel = element('panel');
     if (!panel) return null;
@@ -23,7 +24,7 @@ VRODOS.ui.measurements = (function () {
     }
 
     function metres(value) {
-        return value > 0 && value < 0.001 ? Number((value * 1000).toPrecision(3)) + ' mm' : value.toFixed(3) + ' m';
+        return value > 0 && value < 0.001 ? Number((value * 1000).toPrecision(3)) + ' mm' : Number(value.toFixed(3)) + ' m';
     }
 
     function sync(target) {
@@ -31,9 +32,13 @@ VRODOS.ui.measurements = (function () {
             editor.transforms.isLockedObject(target))) cancel();
         panel.hidden = !target || !(target.vrodosCollisionBounds || target.editor_loaded_glb_path);
         if (panel.hidden) return;
-        const size = dimensions(target);
+        const labels = dimensions(target)?.map(metres);
+        const summary = element('summary');
+        const text = labels?.every(label => label.endsWith(' m'))
+            ? labels.map(label => label.slice(0, -2)).join(' × ') + ' m' : labels?.join(' × ') || '';
+        if (summary.textContent !== text) summary.textContent = text;
         element('size').querySelectorAll('b').forEach((output, i) => {
-            const label = size ? metres(size[i]) : '—';
+            const label = labels?.[i] || '—';
             if (output.textContent !== label) output.textContent = label;
         });
         element('start').disabled = Boolean(target.userData.vrodosEditorPlaceholder || editor.transforms.isLockedObject(target));
@@ -75,6 +80,12 @@ VRODOS.ui.measurements = (function () {
             bar.textContent = step >= 1 ? step + ' m' : Number((step * 100).toPrecision(3)) + ' cm';
         }
         const points = session?.points || [];
+        reading.hidden = points.length !== 2;
+        if (!reading.hidden) {
+            const middle = points[0].clone().lerp(points[1], 0.5).project(camera);
+            reading.style.left = (1 + middle.x) * rect.width / 2 + 'px';
+            reading.style.top = (1 - middle.y) * rect.height / 2 + 'px';
+        }
         const [line, a, b] = guide.children;
         line.style.display = b.style.display = points.length === 2 ? '' : 'none';
         a.style.display = points.length ? '' : 'none';
@@ -147,7 +158,8 @@ VRODOS.ui.measurements = (function () {
                 return;
             }
             session.distance = distance;
-            status.textContent = 'Measured ' + metres(distance) + '. Enter the real distance.';
+            reading.textContent = metres(distance);
+            status.textContent = 'Measured ' + reading.textContent;
             element('entry').hidden = false;
             input.focus();
         } else {
@@ -199,13 +211,9 @@ VRODOS.ui.measurements = (function () {
         cancel();
     }, true);
     document.addEventListener('add_movement', cancel);
-    // The properties panel is positioned before its selected model's controls are shown.
-    const controls = panel.closest('#object-controls-panel');
-    new window.ResizeObserver(() => {
-        if (panel.hidden) return;
-        const overflow = controls.getBoundingClientRect().bottom + 8 - window.innerHeight;
-        if (overflow > 0) controls.style.top = Math.max(8, controls.offsetTop - overflow) + 'px';
-    }).observe(controls);
+    panel.addEventListener('toggle', () => {
+        if (!panel.open) cancel();
+    });
     const timeline = document.getElementById('vrodos-diary-timeline');
     if (timeline) {
         new window.ResizeObserver(() => {

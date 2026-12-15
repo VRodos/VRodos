@@ -42,6 +42,7 @@ extract( $data );
 				<div id="metric-overlay" aria-hidden="true" hidden>
 					<span id="metric-bar"></span>
 					<svg id="metric-guide"><line/><circle r="5"/><circle r="5"/></svg>
+					<span id="metric-reading" hidden></span>
 				</div>
 
 				<!-- Upper Toolbar -->
@@ -484,79 +485,76 @@ extract( $data );
 				?>
 
 				<!-- Floating Object Controls Panel -->
-				<div id="object-controls-panel" class="tw-fixed tw-z-[9999] tw-hidden tw-flex tw-flex-col tw-w-[280px] tw-bg-slate-800/90 tw-backdrop-blur-sm tw-rounded-xl tw-shadow-2xl tw-border tw-border-white/10 tw-text-white tw-overflow-hidden" style="top: 140px; right: 340px;">
-
-					<!-- Draggable header -->
-					<div id="object-controls-header" class="tw-flex tw-items-center tw-justify-between tw-px-3 tw-py-1.5 tw-bg-slate-700/80 tw-cursor-move tw-select-none tw-border-b tw-border-white/10">
-						<div class="tw-flex tw-items-center tw-gap-2 tw-min-w-0">
-							<span id="object-controls-title" class="tw-text-xs tw-font-semibold tw-text-slate-300 tw-uppercase tw-tracking-wider tw-truncate">Object Controls</span>
-							<span id="object-controls-badge" class="tw-hidden tw-text-[9px] tw-font-black tw-uppercase tw-tracking-widest tw-bg-slate-500/15 tw-text-slate-200 tw-border tw-border-white/10 tw-rounded-full tw-px-2 tw-py-0.5">Object Type</span>
+				<div id="object-controls-panel" class="tw-hidden" role="region" aria-labelledby="object-controls-title">
+					<div id="object-controls-header">
+						<i data-lucide="grip-vertical" aria-hidden="true"></i>
+						<div class="object-heading">
+							<div id="object-controls-title">Object controls</div>
+							<div class="object-type"><i data-lucide="box" aria-hidden="true"></i><span id="object-controls-badge" class="tw-hidden"></span></div>
 						</div>
-						<button id="object-controls-close" class="tw-flex tw-h-7 tw-w-7 tw-flex-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-border tw-border-white/10 tw-bg-white/5 tw-p-0 tw-text-slate-300 tw-transition-colors hover:tw-bg-white/10 hover:tw-text-white" title="Close panel" aria-label="Close panel">
-							<i data-lucide="x" class="tw-h-4 tw-w-4"></i>
-						</button>
+						<button type="button" id="object-controls-close" title="Close panel" aria-label="Close panel"><i data-lucide="x"></i></button>
 					</div>
 
-					<!-- Axes controls row -->
-					<div class="tw-flex tw-flex-nowrap tw-items-center tw-gap-1 tw-px-3 tw-py-1.5 tw-bg-slate-700/40">
-						<span class="tw-text-[8pt] tw-font-semibold tw-text-slate-400 tw-leading-tight tw-shrink-0">Axes:</span>
-
-						<div id="object-manipulation-toggle"
-							 class="ObjectManipulationToggle tw-join tw-flex tw-items-center tw-gap-0" style="display: none;">
-							<input type="radio" id="translate-switch" name="object-manipulation-switch" value="translate" class="tw-peer tw-hidden" checked/>
-							<label for="translate-switch" id="translate-switch-label" class="tw-join-item tw-btn tw-btn-xs affineSwitch">Move</label>
-							<input type="radio" id="rotate-switch" name="object-manipulation-switch" value="rotate" class="tw-peer tw-hidden" />
-							<label for="rotate-switch" id="rotate-switch-label" class="tw-join-item tw-btn tw-btn-xs affineSwitch">Rotate</label>
-							<input type="radio" id="scale-switch" name="object-manipulation-switch" value="scale" class="tw-peer tw-hidden" />
-							<label for="scale-switch" id="scale-switch-label" class="tw-join-item tw-btn tw-btn-xs affineSwitch">Scale</label>
+					<div class="object-controls-body">
+						<div id="object-manipulation-toggle" role="radiogroup" aria-label="Transform tool">
+							<input type="radio" id="translate-switch" name="object-manipulation-switch" value="translate" checked>
+							<label for="translate-switch"><i data-lucide="move"></i>Move</label>
+							<input type="radio" id="rotate-switch" name="object-manipulation-switch" value="rotate">
+							<label for="rotate-switch"><i data-lucide="rotate-cw"></i>Rotate</label>
+							<input type="radio" id="scale-switch" name="object-manipulation-switch" value="scale">
+							<label for="scale-switch"><i data-lucide="move-diagonal"></i>Scale</label>
 						</div>
-
-						<div id="axis-manipulation-buttons" class="tw-flex tw-items-center tw-gap-0.5 tw-ml-auto" style="display: none;">
-							<a id="axis-size-increase-btn" title="Increase axes size" class="tw-btn tw-btn-xs tw-btn-primary tw-w-6 tw-h-6 tw-flex tw-items-center tw-justify-center tw-p-0">+</a>
-							<a id="axis-size-decrease-btn" title="Decrease axes size" class="tw-btn tw-btn-xs tw-btn-primary tw-w-6 tw-h-6 tw-flex tw-items-center tw-justify-center tw-p-0">-</a>
-						</div>
-					</div>
-
-					<!-- lil-gui container -->
-					<div id="numerical_gui-container" class="VrGuiContainerStyle"></div>
-
-					<!-- Constrain scale -->
-					<div class="tw-flex tw-items-center tw-justify-between tw-px-3 tw-py-2 tw-bg-slate-700/30 tw-border-t tw-border-white/5 hover:tw-bg-slate-700/50 tw-transition-colors">
-						<div class="tw-flex tw-items-center tw-gap-2">
-							<i data-lucide="link-2" class="tw-w-3 tw-h-3 tw-text-slate-400"></i>
-							<label for="scaleLockCheckbox" class="tw-text-[11px] tw-font-semibold tw-text-slate-200 tw-cursor-pointer">Uniform Scaling</label>
-						</div>
-						<input type="checkbox" title="Constrain Scale dims to one value"
-							   id="scaleLockCheckbox" name="scaleLockCheckbox" form="3dAssetForm"
-							   class="tw-checkbox tw-checkbox-xs tw-checkbox-primary tw-border-white/20"
-							   checked>
-					</div>
-
-					<section id="metric-panel" aria-label="Dimensions" hidden>
-						<strong>Dimensions</strong>
-						<div id="metric-size" title="Model axes at the current scale, before placement rotation">
-							<span>Width (X)<b></b></span><span>Height (Y)<b></b></span><span>Depth (Z)<b></b></span>
-						</div>
-						<div id="metric-actions">
-							<button type="button" id="metric-start">Calibrate scale</button>
-							<button type="button" id="metric-frame">Frame model</button>
-						</div>
-						<div id="metric-calibration" hidden>
-							<p id="metric-status" role="status"></p>
-							<div id="metric-entry" hidden>
-								<input id="metric-distance" type="number" step="any" min="0" placeholder="Real distance" aria-label="Real distance" required>
-								<select id="metric-unit" aria-label="Distance unit">
-									<option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
-								</select>
-								<button type="button" id="metric-apply">Apply</button>
+						<div class="transform-heading" data-tool="translate">
+							Position
+							<div id="axis-manipulation-buttons">
+								Gizmo
+								<button type="button" id="axis-size-decrease-btn" title="Decrease gizmo size" aria-label="Decrease gizmo size"><i data-lucide="minus"></i></button>
+								<button type="button" id="axis-size-increase-btn" title="Increase gizmo size" aria-label="Increase gizmo size"><i data-lucide="plus"></i></button>
 							</div>
-							<button type="button" id="metric-cancel">Cancel</button>
 						</div>
-					</section>
+						<div class="transform-heading" data-tool="rotate">Rotation <small>15° steps</small></div>
+						<div class="transform-heading" data-tool="scale">
+							Scale factors
+							<label for="scaleLockCheckbox"><i data-lucide="link-2"></i>Uniform
+								<input type="checkbox" id="scaleLockCheckbox" name="scaleLockCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm" checked>
+							</label>
+						</div>
+						<div id="numerical_gui-container"></div>
 
-					<!-- Object Properties (auto-shown on selection based on category) -->
-					<div id="object-properties-container" class="tw-border-t tw-border-white/10 tw-overflow-y-auto tw-max-h-[300px]" style="display:none;">
-						<?php require __DIR__ . '/vrodos-edit-3D-scene-Popups.php'; ?>
+						<details id="metric-panel" name="object-inspector" open hidden>
+							<summary><i data-lucide="chevron-right"></i>Dimensions<small id="metric-summary"></small></summary>
+							<div id="metric-size" title="Model axes at the current scale, before placement rotation">
+								<span>Width<b></b></span><span>Height<b></b></span><span>Depth<b></b></span>
+							</div>
+							<div id="metric-actions">
+								<button type="button" id="metric-start"><i data-lucide="ruler"></i>Calibrate scale</button>
+								<button type="button" id="metric-frame"><i data-lucide="maximize"></i>Fit model in view</button>
+							</div>
+							<div id="metric-calibration" hidden>
+								<div class="calibration-heading">
+									<i data-lucide="ruler"></i>Calibrate scale
+									<span id="metric-status" role="status"></span>
+								</div>
+								<div id="metric-entry" hidden>
+									<label for="metric-distance">Real distance</label>
+									<input id="metric-distance" type="number" step="any" min="0" required>
+									<select id="metric-unit" aria-label="Distance unit">
+										<option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+									</select>
+								</div>
+								<div class="calibration-actions">
+									<button type="button" id="metric-cancel">Cancel</button>
+									<button type="button" id="metric-apply">Apply scale</button>
+								</div>
+							</div>
+						</details>
+
+						<details id="object-properties-container" name="object-inspector" style="display:none;">
+							<summary><i data-lucide="chevron-right"></i>Scene settings<small id="object-settings-summary"></small></summary>
+							<?php require __DIR__ . '/vrodos-edit-3D-scene-Popups.php'; ?>
+							<div id="object-category-settings"></div>
+							<div id="object-physical-settings"></div>
+						</details>
 					</div>
 				</div>
 

@@ -587,15 +587,6 @@ bindPersistentPropertyListenersWhenReady();
 
 
 
-/**
- * Show the floating Object Controls panel.
- * Positioned 100px to the right of the last mouse click,
- * clamped so it stays within the viewport.
- *
- * @param {string} [objectName] - Title shown in the panel header
- */
-
-
 // Track last click position (updated by the canvas mousedown handler)
 VRODOS.editor._lastClickX = 0;
 VRODOS.editor._lastClickY = 0;
@@ -957,10 +948,6 @@ controlInterface.domElement.style.width = '100%';
 controlInterface.$title.style.display = 'none';
 controlInterface.domElement.classList.add('autoHeight');
 
-const coordLabel = ['<span style="color:#fca5a5">X</span>', '<span style="color:#86efac">Y</span>', '<span style="color:#93c5fd">Z</span>'];
-const actionLabel = ['Move', 'Rotate', 'Scale'];
-
-
 const dg_controller = Array();
 
 const gui_controls_funs = (function () {
@@ -981,37 +968,44 @@ const gui_controls_funs = (function () {
 
 
 // Add variables to GUI
-let i = 0;
-Object.keys(gui_controls_funs).forEach((key) => {
-
+Object.keys(gui_controls_funs).forEach((key, i) => {
     const group = Math.floor(i / 3);
-    const label = `${actionLabel[group]} ${coordLabel[i % 3]} (${['m', '°', '×'][group]})`;
+    const axis = 'XYZ'[i % 3];
+    const tool = ['translate', 'rotate', 'scale'][group];
+    const unit = ['m', '°', '×'][group];
 
     // Keep fine calibration factors visible and editable.
     const isScale = key.startsWith('dg_s');
-    dg_controller[i] = controlInterface.add(gui_controls_funs, key)
+    const controller = controlInterface.add(gui_controls_funs, key)
         .step(isScale ? 0.000001 : 0.001)
         .decimals(isScale ? 6 : key.startsWith('dg_t') ? 3 : 2)
-        .name(key);
+        .name(axis);
+    dg_controller.push(controller);
+    controller.domElement.dataset.tool = tool;
+    controller.domElement.dataset.axis = axis;
+    controller.$input.removeAttribute('aria-labelledby');
+    controller.$input.setAttribute('aria-label', `${tool} ${axis} (${unit})`);
+    const suffix = document.createElement('span');
+    suffix.className = 'transform-unit';
+    suffix.textContent = unit;
+    controller.$widget.appendChild(suffix);
 
-    // Patch getValue to ALWAYS return a number — lil-gui's updateDisplay calls .toFixed()
-    // which crashes on strings/NaN. This is the definitive guard.
-    (function (ctrl) {
-        const _origGetValue = ctrl.getValue.bind(ctrl);
-        ctrl.getValue = function () {
-            const v = _origGetValue();
-            return (typeof v === 'number' && !isNaN(v)) ? v : 0;
-        };
-    })(dg_controller[i]);
-
-    // lil-gui escapes HTML in .name(), so set innerHTML directly for colored axis labels
-    dg_controller[i].$name.innerHTML = label;
+    // Keep survey coordinates readable without rounding away calibration precision.
+    const updateDisplay = controller.updateDisplay.bind(controller);
+    controller.updateDisplay = () => {
+        updateDisplay();
+        const input = controller.$input;
+        if (input !== document.activeElement) {
+            if (input.value.endsWith('0')) input.value = String(Number(input.value));
+            controller.domElement.classList.toggle('compact-number', input.value.length > 7);
+            controller.domElement.classList.toggle('wide-number', input.value.length > 9);
+        }
+        return controller;
+    };
 
     // Add drag-to-scrub on the input: click+drag horizontally to change value
-    _addDragScrub(dg_controller[i]);
-    _addTransformShortcuts(dg_controller[i]);
-
-    i++;
+    _addDragScrub(controller);
+    _addTransformShortcuts(controller);
 });
 
 VRODOS.ui.refreshLucideIcons({ root: controlInterface.domElement });

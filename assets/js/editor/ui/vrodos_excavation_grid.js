@@ -300,7 +300,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     }
 
     function distanceLabel(length) {
-        return length.toFixed(length < 0.1 ? 4 : 2) + ' m';
+        return Number(length.toFixed(length < 0.1 ? 4 : 2)) + ' m';
     }
 
     function paintMeasurements(points, rect) {
@@ -315,7 +315,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         const { lengths, perimeter, area, winding } = measure(vertices);
         if (vertices.length >= 3) {
             totals.textContent = 'Perimeter ' + distanceLabel(perimeter) + '   ·   Area ' +
-                area.toFixed(area < 0.01 ? 6 : area < 1 ? 4 : 2) + ' m²';
+                Number(area.toFixed(area < 0.01 ? 6 : area < 1 ? 4 : 2)) + ' m²';
         } else {
             totals.textContent = vertices.length === 2 ? 'Length ' + distanceLabel(lengths[0]) : '';
         }

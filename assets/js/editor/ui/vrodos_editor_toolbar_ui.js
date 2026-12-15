@@ -199,13 +199,11 @@ VRODOS.api = VRODOS.api || {};
     function bindTransformModeControls() {
         const objectManipulationToggle = getElement(TOOLBAR_IDS.objectManipulation);
         if (objectManipulationToggle) {
-            objectManipulationToggle.addEventListener('click', () => {
-                const checked = document.querySelector("input[name='object-manipulation-switch']:checked");
-                const mode = checked ? checked.value : 'translate';
+            objectManipulationToggle.addEventListener('change', (event) => {
                 const transforms = getTransforms();
 
                 if (transforms && typeof transforms.setMode === 'function') {
-                    transforms.setMode(mode, { showProperties: true });
+                    transforms.setMode(event.target.value, { showProperties: true });
                 }
             });
         }
@@ -281,19 +279,11 @@ VRODOS.api = VRODOS.api || {};
         });
     }
 
-    function setObjectManipulationVisible(isVisible) {
-        const objectManipulationToggle = getElement(TOOLBAR_IDS.objectManipulation);
-        if (objectManipulationToggle) {
-            objectManipulationToggle.style.display = isVisible ? '' : 'none';
-        }
-    }
-
     function enter3dMode(envir, transforms) {
         envir.setOrbitCameraMode(false);
         if (envir.gridHelper) envir.gridHelper.visible = true;
         if (envir.axesHelper) envir.axesHelper.visible = true;
 
-        setObjectManipulationVisible(true);
         transforms.setMode('translate');
     }
 
@@ -302,7 +292,6 @@ VRODOS.api = VRODOS.api || {};
         if (envir.gridHelper) envir.gridHelper.visible = false;
         if (envir.axesHelper) envir.axesHelper.visible = false;
 
-        setObjectManipulationVisible(false);
         transforms.setMode('translate');
 
         if (typeof envir.getDirectorVisualObject === 'function' && envir.getDirectorVisualObject()) {
@@ -320,7 +309,7 @@ VRODOS.api = VRODOS.api || {};
             const translateSwitch = getElement(TOOLBAR_IDS.translateSwitch);
 
             if (!envir || !envir.orbitControls || !transforms || typeof transforms.setMode !== 'function') return;
-            if (translateSwitch) translateSwitch.click();
+            if (translateSwitch) translateSwitch.checked = true;
 
             if (envir.is2d) {
                 enter3dMode(envir, transforms);
