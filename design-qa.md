@@ -54,3 +54,17 @@ The approved `sky-navigation.png` preview supersedes the earlier background thum
 - Chromium ran both PHP partials and the editor's build dialog scripts. The checks exercised Save, close, Escape, disabled build controls, adaptive profile navigation, fixed UTC dates, hidden settings and the 0% and 100% endpoints. Save captured exported metadata locally. WordPress writes and publication were outside this check.
 
 final result: passed
+
+## Scene editor workspace and Director lock
+
+The approved reference is `exec-321131df-1ab0-42f8-90f2-89f5440c64ee.png` (1568 × 1003) in the reference directory above. Chromium captures are in the same visualization directory as the earlier reviews. The agreed toolbar refinement keeps editing available continuously and gives Add, Assets and Diary their own controls.
+
+- `workspace-desktop.png` and `workspace-inspector.png` (1440 × 900) show the single toolbar, right dock, bottom tray and floating transform controls. The inspector shares the sidebar with the hierarchy. Opening Scene settings keeps the metric summary visible. The first pass had Diary positioned over Assets and excess space beside the XYZ inputs. The updated layout uses inline toolbar controls and a compact transform bar.
+- `workspace-rotate.png` and `workspace-focus.png` (1024 × 720) show the transform controls with the dock open and hidden. `workspace-measure.png` (1366 × 768) and `workspace-grid.png` (1400 × 850) show calibration and excavation tools in Focus. The scale bar stays clear of the controls. `workspace-diary.png` and `workspace-general.png` (1400 × 850) cover an empty archaeology diary and a project without diary controls.
+- `workspace-narrow.png` (390 × 820) shows the two-row toolbar with a long title. The original narrow layout let the title push the tools below the header. The revised header reserves space for the actions and the dock starts collapsed on narrow screens. Long-title checks covered widths from 320 to 1568 pixels.
+- Pointer and keyboard checks covered dock and tray resizing, pin persistence after reload, search and combined filters, placement, scene switching controls, the 2D switch, movement snapping, pause, Focus and restoring the layout. `workspace-director.png` (1400 × 850) shows the locked Director. Clicks, undo and redo updated its lock and reset button. The Director regression test checked reset protection and both scene loading paths.
+- `workspace-desktop.png`, `workspace-view.png` and `workspace-grid.png` show the persistent view buttons in 3D, first person and 2D grid editing. Focus replaces Hide Interface. The editor no longer offers auto-rotate. Gizmo sizing sits alongside the selection tools.
+- Dragging scene 2 to first place changed its toolbar badge to 1 without altering the editable title. Long titles initially squeezed the Back arrow out of view. The revised toolbar reserves its width. Chromium verified the arrow and toolbar bounds at 25 widths from 320 to 1568 pixels, including `top-811.png` and `top-1200.png`.
+- The browser fixture used the editor markup, styles and scripts with sample objects, an empty canvas, placeholder thumbnails and local substitutes for network calls and scene operations. The comparison covers controls and layout. Live WordPress writes, loaded project artwork and headset rendering were outside this check.
+
+final result: passed

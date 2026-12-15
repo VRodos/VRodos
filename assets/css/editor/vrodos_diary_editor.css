@@ -2,7 +2,7 @@
     display: none;
 }
 
-#excavation-grid-toggle[hidden], #excavation-grid-preview-toggle[hidden], #excavation-grid-panel [hidden] { display: none; }
+#excavation-grid-panel [hidden] { display: none; }
 .excavation-grid-preview-label {
     padding: .15rem .4rem;
     border-radius: .25rem;
@@ -45,17 +45,21 @@
     paint-order: stroke;
     font: 600 14px system-ui, sans-serif;
 }
+#vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) #metric-bar {
+    top: calc(var(--toolbar-height) + 1rem);
+    bottom: auto;
+}
 #excavation-grid-panel:not([hidden]) {
     position: absolute;
     z-index: 1051;
-    left: 50%;
+    left: var(--workspace-center);
     bottom: 1rem;
     transform: translateX(-50%);
     display: flex;
     align-items: end;
     flex-wrap: wrap;
     gap: .25rem .5rem;
-    width: min(29rem, 90%);
+    width: min(29rem, calc(100% - var(--dock-space) - 1rem));
     border: 1px solid #475569;
     border-radius: .6rem;
     padding: .5rem .65rem .65rem;
@@ -82,40 +86,23 @@
 #excavation-grid-panel p { flex: 1; margin: 0; color: #cbd5e1; font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
 #excavation-grid-undo:disabled { opacity: .5; }
 
-#vrodos-diary-edit {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-}
-
-#vrodos-diary-edit[aria-expanded="true"] {
-    background-color: #064e3b;
-    border-color: #34d399;
-    color: #d1fae5;
-}
-
 #vrodos-diary-timeline {
     position: absolute;
     z-index: 1000;
-    left: 50%;
-    top: 6.75rem;
+    left: var(--workspace-center);
+    top: calc(var(--toolbar-height) + .75rem);
     transform: translateX(-50%);
-    width: min(32rem, calc(100% - 1.5rem));
-}
-
-#vr_editor_main_div:has(#toggleUIBtn[data-toggle="off"]) :is(#vrodos-diary-timeline, #vrodos-diary-workspace, #vrodos-diary-edit) {
-    display: none;
+    width: min(32rem, calc(100% - var(--dock-space) - 1.5rem));
 }
 
 #vrodos-diary-workspace {
     --diary-tab-surface: #0f172a;
     position: absolute;
     z-index: 1051;
-    inset: auto min(21vw, 20rem) .75rem;
+    inset: auto calc(var(--dock-space) + .75rem) calc(var(--tray-space) + .75rem) .75rem;
     max-width: 42rem;
     margin-inline: auto;
-    height: min(66%, calc(100% - 12rem));
+    height: min(66%, calc(100% - var(--tray-space) - var(--toolbar-height) - 2rem));
     color-scheme: dark;
 }
 
@@ -472,38 +459,6 @@ label.diary-timed-asset {
     }
 }
 
-@media (min-width: 1000px) {
-    #vr_editor_main_div:has(#right-elements-panel:not(.closed)) #vrodos-diary-workspace {
-        right: calc(var(--scene-sidebar-width) + .75rem);
-    }
-}
-
-@media (min-width: 600px) and (max-width: 1280px) {
-    #vr_editor_main_div:has(#right-elements-panel:not(.closed)) #vrodos-diary-timeline {
-        left: clamp(.75rem, calc(50% - 16rem), calc(100% - var(--scene-sidebar-width) - 32.75rem));
-        width: min(32rem, calc(100% - var(--scene-sidebar-width) - 1.5rem));
-        transform: none;
-    }
-}
-
-@media (max-width: 599px) {
-    #vr_editor_main_div:has(#right-elements-panel:not(.closed)) #vrodos-diary-timeline {
-        visibility: hidden;
-    }
-}
-
-@media (max-width: 999px) {
-    #vrodos-diary-workspace { inset-inline: .75rem; }
-
-    #vr_editor_main_div:has(#right-elements-panel:not(.closed)) #vrodos-diary-workspace {
-        max-height: calc(100% - 44px - 13rem - .75rem);
-    }
-
-    #vr_editor_main_div:has(#vrodos-diary-workspace:not([hidden])) #right-elements-panel {
-        max-height: max(13rem, calc(34dvh - 44px - .75rem));
-    }
-}
-
 #vrodos-diary-status {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -701,11 +656,11 @@ label.diary-timed-asset {
 #vrodos-diary-viewport {
     position: fixed;
     z-index: 1201;
-    left: 50%;
-    bottom: 1.5rem;
+    left: var(--workspace-center);
+    bottom: calc(var(--tray-space) + 1.5rem);
     transform: translateX(-50%);
     width: max-content;
-    max-width: calc(100vw - 2rem);
+    max-width: calc(100vw - var(--dock-space) - 2rem);
 }
 
 #vrodos-diary-viewport:not([hidden]) {

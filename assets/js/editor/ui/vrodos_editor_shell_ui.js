@@ -8,13 +8,8 @@ VRODOS.ui = VRODOS.ui || {};
     const SHELL_IDS = {
         hierarchyToggle: 'bt_close_hierarchy_toolbar',
         hierarchyPanel: 'right-elements-panel',
-        compass: 'scene-editor-compass',
         assetBrowserToggle: 'bt_close_file_toolbar',
         assetBrowserToolbar: 'assetBrowserToolbar',
-        clearVisionToggle: 'toggleUIBtn',
-        scenesPanel: 'scenesInsideVREditor',
-        sceneListToggle: 'scenesList-toggle-btn',
-        objectControlsPanel: 'object-controls-panel',
         enableGeneralChat: 'enableGeneralChatCheckbox',
         enableAvatar: 'enableAvatarCheckbox',
         playerMovement: 'playerMovement',
@@ -37,9 +32,7 @@ VRODOS.ui = VRODOS.ui || {};
                 return true;
             }
 
-            bindHierarchyToggle();
-            bindAssetBrowserToggle();
-            bindClearVisionToggle();
+            bindWorkspace();
             bindSceneOptionControls();
             bindBackgroundControls();
             bindFogControls();
@@ -53,29 +46,9 @@ VRODOS.ui = VRODOS.ui || {};
         return document.getElementById(id);
     }
 
-    function queryElement(selector) {
-        return document.querySelector(selector);
-    }
-
-    function closestTarget(event, selector) {
-        const target = event.target;
-        if (!target || typeof target.closest !== 'function') return null;
-        return target.closest(selector);
-    }
-
-    function refreshLucideIcons() {
-        VRODOS.ui.refreshLucideIcons();
-    }
-
     function swapIcon(button, iconName) {
         if (typeof VRODOS.ui.swapLucideIcon === 'function') {
             VRODOS.ui.swapLucideIcon(button, iconName);
-        }
-    }
-
-    function requestShellRender(reason) {
-        if (typeof VRODOS.editor.requestRender === 'function') {
-            VRODOS.editor.requestRender(reason || 'editor-shell');
         }
     }
 
@@ -85,49 +58,40 @@ VRODOS.ui = VRODOS.ui || {};
         }
     }
 
-    function getEnvir() {
-        return VRODOS.editor.envir || null;
-    }
-
-    function getDirectorRig(envir) {
-        return envir && typeof envir.getDirectorRig === 'function' ? envir.getDirectorRig() : null;
-    }
-
-    function setTwoStateButton(button, isOn, onClass, offClass, onIcon, offIcon) {
-        button.classList.toggle(onClass, isOn);
-        button.classList.toggle(offClass, !isOn);
-        button.dataset.toggle = isOn ? 'on' : 'off';
-        swapIcon(button, isOn ? onIcon : offIcon);
-    }
-
-    function setClosedClass(element, isClosed) {
-        if (element) {
-            element.classList.toggle('closed', Boolean(isClosed));
-        }
-    }
-
-    function setCompassPanelClosed(compass, isClosed) {
-        if (compass) {
-            compass.classList.toggle('panel-closed', Boolean(isClosed));
-        }
-    }
-
-    function bindHierarchyToggle() {
+    function bindWorkspace() {
+        const root = getElement('vr_editor_main_div');
         const panel = getElement(SHELL_IDS.hierarchyPanel);
-        if (!panel) return;
+        const tray = getElement(SHELL_IDS.assetBrowserToolbar);
+        if (!root || !panel || !tray) return;
+
+        const assets = getElement(SHELL_IDS.assetBrowserToggle);
+        const pin = getElement('asset-pin');
+        const focus = getElement('workspace-focus');
+        const key = 'vrodos.editor.layout';
+        let layout = {};
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(key));
+            if (saved && typeof saved === 'object') layout = saved;
+        } catch { /* Storage is optional in embedded editors. */ }
+        function remember() {
+            try {
+                window.localStorage.setItem(key, JSON.stringify(layout));
+            } catch { /* Keep this session's layout. */ }
+        }
 
         panel.addEventListener('keydown', event => event.stopPropagation());
         const button = getElement(SHELL_IDS.hierarchyToggle);
         const tabs = [...panel.querySelectorAll('[role="tab"]')];
-        function selectTab(selected) {
+        function selectTab(selected, focusTab = true) {
             tabs.forEach(tab => {
                 const active = tab === selected;
                 tab.setAttribute('aria-selected', active);
                 tab.tabIndex = active ? 0 : -1;
                 getElement(tab.getAttribute('aria-controls')).hidden = !active;
             });
-            selected.focus();
+            if (focusTab) selected.focus();
         }
+        shellUi.showHierarchy = () => selectTab(tabs[0], false);
         tabs.forEach((tab, index) => {
             tab.addEventListener('click', () => selectTab(tab));
             tab.addEventListener('keydown', event => {
@@ -143,66 +107,158 @@ VRODOS.ui = VRODOS.ui || {};
             });
         });
 
-        button.addEventListener('click', () => {
-            const open = panel.classList.contains('closed');
-            setTwoStateButton(button, open, 'HierarchyToggleOn', 'HierarchyToggleOff', 'chevron-last', 'chevron-first');
+        function showDock(open) {
             button.setAttribute('aria-expanded', open);
-            panel.querySelectorAll('[role="tablist"], [role="tabpanel"]').forEach(el => { el.inert = !open; });
-            setClosedClass(panel, !open);
-            setCompassPanelClosed(getElement(SHELL_IDS.compass), !open);
-            refreshLucideIcons();
-        });
-    }
-
-    function bindAssetBrowserToggle() {
-        document.addEventListener('click', (event) => {
-            const button = closestTarget(event, `#${SHELL_IDS.assetBrowserToggle}`);
-            if (!button) return;
-
-            event.preventDefault();
-
-            const toolbar = getElement(SHELL_IDS.assetBrowserToolbar);
-            if (!toolbar) return;
-
-            const shouldOpen = !button.classList.contains('AssetsToggleOn');
-            setTwoStateButton(button, shouldOpen, 'AssetsToggleOn', 'AssetsToggleOff', 'chevron-left', 'chevron-right');
-            setClosedClass(toolbar, !shouldOpen);
-            refreshLucideIcons();
-        });
-    }
-
-    function bindClearVisionToggle() {
-        const toggleButton = getElement(SHELL_IDS.clearVisionToggle);
-        if (!toggleButton) {
-            return;
+            panel.querySelectorAll('[role="tablist"], [role="tabpanel"], #object-controls-panel, .workspace-resize')
+                .forEach(el => { el.inert = !open; });
+            panel.classList.toggle('closed', !open);
+            swapIcon(button, open ? 'chevron-last' : 'chevron-first');
         }
 
-        const elementsToToggle = [
-            getElement('metric-overlay'),
-            getElement(SHELL_IDS.hierarchyPanel),
-            getElement(SHELL_IDS.compass),
-            getElement(SHELL_IDS.objectControlsPanel),
-            queryElement('.environmentBar'),
-            getElement(SHELL_IDS.scenesPanel),
-            getElement(SHELL_IDS.assetBrowserToolbar),
-            getElement(SHELL_IDS.assetBrowserToggle),
-            getElement(SHELL_IDS.sceneListToggle)
-        ].filter(Boolean);
-
-        toggleButton.addEventListener('click', function() {
-            const isHiding = this.dataset.toggle === 'on';
-
-            if (isHiding) {
-                hideEditorChrome(this, elementsToToggle);
-            } else {
-                showEditorChrome(this, elementsToToggle);
+        function showAssets(open) {
+            tray.classList.toggle('closed', !open);
+            assets.setAttribute('aria-expanded', open);
+            if (layout.assetsOpen !== open) {
+                layout.assetsOpen = open;
+                if (layout.pinned) remember();
             }
+        }
+        shellUi.assetPlaced = () => {
+            if (!layout.pinned) showAssets(false);
+        };
 
-            if (VRODOS.editor.envir && VRODOS.editor.envir.turboResize) {
-                VRODOS.editor.envir.turboResize();
+        function setFocus(active) {
+            root.classList.toggle('workspace-focused', active);
+            focus.setAttribute('aria-pressed', active);
+            const label = active ? 'Exit focus' : 'Focus';
+            focus.querySelector('span').textContent = label;
+            focus.setAttribute('aria-label', label);
+            focus.title = label + ' (Shift+F)';
+            assets.setAttribute('aria-expanded', !active && !tray.classList.contains('closed'));
+            swapIcon(focus, active ? 'minimize' : 'maximize');
+        }
+
+        const narrow = window.matchMedia('(max-width: 740px)');
+        function adaptDock() {
+            showDock(!layout.collapsed && !narrow.matches);
+        }
+        narrow.addEventListener('change', adaptDock);
+        adaptDock();
+        showAssets(Boolean(layout.pinned && layout.assetsOpen));
+        pin.setAttribute('aria-pressed', Boolean(layout.pinned));
+        button.addEventListener('click', () => {
+            const open = panel.classList.contains('closed');
+            showDock(open);
+            if (!narrow.matches) {
+                layout.collapsed = !open;
+                remember();
             }
-            requestShellRender('clear-vision-toggle');
         });
+        assets.addEventListener('click', () => {
+            const open = tray.classList.contains('closed') || root.classList.contains('workspace-focused');
+            setFocus(false);
+            showAssets(open);
+        });
+        getElement('asset-close').addEventListener('click', () => {
+            showAssets(false);
+            assets.focus();
+        });
+        pin.addEventListener('click', () => {
+            layout.pinned = !layout.pinned;
+            pin.setAttribute('aria-pressed', layout.pinned);
+            remember();
+        });
+        focus.addEventListener('click', () => setFocus(!root.classList.contains('workspace-focused')));
+        root.addEventListener('click', event => {
+            if (narrow.matches && event.target.closest(
+                '#bt_close_file_toolbar, #vrodos-diary-edit, #create-object-menu button, #excavation-grid-toggle, #metric-start'
+            )) showDock(false);
+            if (!root.classList.contains('workspace-focused')) return;
+            const diary = event.target.closest('#vrodos-diary-edit, #vrodos-diary-toggle, #vrodos-diary-add-find');
+            if (!diary) return;
+            setFocus(false);
+            if (diary.id === 'vrodos-diary-edit' && diary.getAttribute('aria-expanded') === 'true') {
+                event.stopPropagation();
+            }
+        }, true);
+
+        bindWorkspaceResizing(root, layout, remember);
+        bindWorkspaceMenus(root, focus);
+        const snap = getElement('translation-snap');
+        snap.addEventListener('click', () => {
+            const active = snap.getAttribute('aria-pressed') !== 'true';
+            VRODOS.editor.transform_controls.setTranslationSnap(active ? 0.1 : null);
+            snap.setAttribute('aria-pressed', active);
+        });
+    }
+
+    function bindWorkspaceResizing(root, layout, remember) {
+        root.querySelectorAll('.workspace-resize').forEach(handle => {
+            const dock = handle.dataset.resize === 'dock';
+            const property = handle.dataset.resize;
+            const size = () => dock ? handle.parentElement.offsetWidth : handle.parentElement.offsetHeight;
+            const coordinate = event => dock ? event.clientX : event.clientY;
+            const min = dock ? 320 : 156;
+            const max = dock ? 540 : 420;
+            function resize(value) {
+                layout[property] = Math.round(Math.max(min, Math.min(max, value)));
+                root.style.setProperty('--' + property + '-size', layout[property] + 'px');
+                handle.setAttribute('aria-valuenow', layout[property]);
+            }
+            handle.setAttribute('aria-valuemin', min);
+            handle.setAttribute('aria-valuemax', max);
+            resize(Number(layout[property]) || (dock ? 368 : 220));
+            let origin;
+            handle.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                handle.setPointerCapture(event.pointerId);
+                origin = size() + coordinate(event);
+            });
+            handle.addEventListener('pointermove', event => {
+                if (handle.hasPointerCapture(event.pointerId)) resize(origin - coordinate(event));
+            });
+            handle.addEventListener('lostpointercapture', remember);
+            handle.addEventListener('keydown', event => {
+                const delta = (dock ? { ArrowLeft: 16, ArrowRight: -16 } : { ArrowUp: 16, ArrowDown: -16 })[event.key];
+                if (!delta) return;
+                event.preventDefault();
+                event.stopPropagation();
+                resize(size() + delta);
+                remember();
+            });
+        });
+    }
+
+    function bindWorkspaceMenus(root, focus) {
+        const menus = root.querySelectorAll('.scene_editor_upper_toolbar details, #asset-categories');
+        document.addEventListener('pointerdown', event => {
+            menus.forEach(menu => {
+                if (!menu.contains(event.target)) menu.open = false;
+            });
+        }, true);
+        menus.forEach(menu => {
+            menu.addEventListener('click', event => {
+                if (event.target.closest('button, a')) menu.open = false;
+            });
+            menu.addEventListener('dragend', () => { menu.open = false; });
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                const open = [...menus].find(menu => menu.open);
+                if (open) {
+                    open.open = false;
+                    open.querySelector('summary').focus();
+                    event.stopPropagation();
+                }
+            }
+            if (event.shiftKey && event.code === 'KeyF' && !event.ctrlKey && !event.altKey && !event.metaKey &&
+                !event.repeat && !event.target.closest('input:not([type=radio],[type=checkbox]), textarea, select, [contenteditable], dialog') &&
+                focus.offsetWidth) {
+                event.preventDefault();
+                event.stopPropagation();
+                focus.click();
+            }
+        }, true);
     }
 
     function bindSceneOptionControls() {
@@ -304,117 +360,6 @@ VRODOS.ui = VRODOS.ui || {};
             });
         }
     }
-
-    function setElementsDisplayHidden(elements, isHidden) {
-        elements.forEach((element) => {
-            if (isHidden) {
-                element.style.setProperty('display', 'none', 'important');
-                return;
-            }
-
-            element.style.removeProperty('display');
-        });
-    }
-
-    function setCoreEditorHelpersVisible(isVisible) {
-        const envir = getEnvir();
-        if (VRODOS.editor.transforms && typeof VRODOS.editor.transforms.setVisible === 'function') {
-            VRODOS.editor.transforms.setVisible(isVisible);
-        }
-        if (envir && envir.gridHelper) envir.gridHelper.visible = isVisible && !envir.is2d;
-        if (envir && envir.axesHelper) envir.axesHelper.visible = isVisible && !envir.is2d;
-    }
-
-    function hideEditorChrome(button, elementsToToggle) {
-        VRODOS.ui.measurements?.cancel();
-        button.classList.add('tw-opacity-40');
-        swapIcon(button, 'eye-off');
-        button.dataset.toggle = 'off';
-
-        setElementsDisplayHidden(elementsToToggle, true);
-
-        setCoreEditorHelpersVisible(false);
-        const rig = getDirectorRig(getEnvir());
-        if (rig) rig.visible = false;
-        if (typeof VRODOS.ui.removeAllCelOutlines === 'function') VRODOS.ui.removeAllCelOutlines();
-        VRODOS.ui.setVisiblityLightHelpingElements(false);
-    }
-
-    function showEditorChrome(button, elementsToToggle) {
-        button.classList.remove('tw-opacity-40');
-        swapIcon(button, 'eye');
-        button.dataset.toggle = 'on';
-
-        setElementsDisplayHidden(elementsToToggle, false);
-
-        setCoreEditorHelpersVisible(true);
-
-        const selectedObject = VRODOS.editor.transforms ? VRODOS.editor.transforms.getRealObject() : null;
-        if (selectedObject && typeof VRODOS.ui.addCelOutline === 'function') {
-            VRODOS.ui.addCelOutline(selectedObject);
-        }
-
-        VRODOS.ui.setVisiblityLightHelpingElements(true);
-
-        const envir = getEnvir();
-        const rig = getDirectorRig(envir);
-        if (!envir || !rig) return;
-
-        if (envir.thirdPersonView || VRODOS.editor.avatarControlsEnabled) {
-            rig.visible = false;
-        } else {
-            rig.visible = true;
-        }
-    }
-
-    function getLightHelperVisibilityTargets() {
-        const targets = new Set();
-        const envir = VRODOS.editor.envir || null;
-        const scene = envir ? envir.scene : null;
-        const registry = VRODOS.editor.sceneRegistry || null;
-        const selectableRoots = registry && typeof registry.getSelectableRoots === 'function'
-            ? registry.getSelectableRoots({ rebuildIfEmpty: false })
-            : [];
-
-        function addLightVisibilityTarget(currentObject) {
-            if (!currentObject) return;
-
-            const category = currentObject.category_name || '';
-            if (category === 'lightHelper' || category === 'lightTargetSpot' || currentObject.type === 'CameraHelper') {
-                targets.add(currentObject);
-                return;
-            }
-
-            if (
-                (
-                    category === 'lightSun' ||
-                    category === 'lightLamp' ||
-                    category === 'lightSpot'
-                ) &&
-                currentObject.children[0]
-            ) {
-                targets.add(currentObject.children[0]);
-            }
-        }
-
-        selectableRoots.forEach(addLightVisibilityTarget);
-
-        if (scene && Array.isArray(scene.children)) {
-            scene.children.forEach(addLightVisibilityTarget);
-        }
-
-        return Array.from(targets);
-    }
-
-    VRODOS.ui.setVisiblityLightHelpingElements = function(statusVisibility) {
-        if (!VRODOS.editor.envir) {
-            return;
-        }
-
-        getLightHelperVisibilityTargets().forEach((currentObject) => {
-            currentObject.visible = statusVisibility;
-        });
-    };
 
     VRODOS.ui.editorShell = shellUi;
     VRODOS.ui.bindEditorShellControls = function() {

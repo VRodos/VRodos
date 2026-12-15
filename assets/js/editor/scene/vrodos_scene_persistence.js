@@ -596,6 +596,7 @@ VRODOS.importer.SceneImporter = class {
 
             if (name === 'avatarCamera') {
                 resources3D_new.cameraCoords = {
+                    locked: value.locked,
                     position: value.position,
                     rotation: value.rotation
                 };

@@ -8,7 +8,6 @@ VRODOS.ui = VRODOS.ui || {};
 (function initVrodosPointerLockControls() {
     const ADD_MOVEMENT_EVENT = 'add_movement';
     const REMOVE_MOVEMENT_EVENT = 'remove_movement';
-    const POINTER_LOCK_UNSUPPORTED_MESSAGE = 'Your browser doesn\'t seem to support Pointer Lock API';
 
     VRODOS.editor.avatarControlsEnabled = false;
     VRODOS.editor.originalDirectorPos = null;
@@ -18,19 +17,6 @@ VRODOS.ui = VRODOS.ui || {};
 
     function getEnvir() {
         return VRODOS.editor ? VRODOS.editor.envir : null;
-    }
-
-    function getFirstPersonBlockerButton() {
-        VRODOS.editor.firstPersonBlockerBtn = document.getElementById('firstPersonBlockerBtn');
-        return VRODOS.editor.firstPersonBlockerBtn;
-    }
-
-    function getFirstPersonBlocker() {
-        return document.getElementById('firstPersonBlocker');
-    }
-
-    function hasPointerLockSupport() {
-        return 'pointerLockElement' in document || 'mozPointerLockElement' in document || 'webkitPointerLockElement' in document;
     }
 
     function dispatchMovementEvent(type) {
@@ -165,17 +151,6 @@ VRODOS.ui = VRODOS.ui || {};
         VRODOS.editor.firstPersonPreviewVisibility = null;
     }
 
-    function showFirstPersonBlocker() {
-        const firstPersonBlocker = getFirstPersonBlocker();
-        if (!firstPersonBlocker) {
-            return;
-        }
-
-        firstPersonBlocker.style.display = '-webkit-box';
-        firstPersonBlocker.style.display = '-moz-box';
-        firstPersonBlocker.style.display = 'box';
-    }
-
     function enterFirstPersonView(envir) {
         VRODOS.editor.avatarControlsEnabled = true;
         dispatchMovementEvent(ADD_MOVEMENT_EVENT);
@@ -204,7 +179,6 @@ VRODOS.ui = VRODOS.ui || {};
         setControlsEnabled(envir, 'avatarControls', false);
         setControlsEnabled(envir, 'orbitControls', true);
 
-        showFirstPersonBlocker();
         envir.thirdPersonView = false;
         setTransformCamera(envir.cameraOrbit);
 
@@ -216,15 +190,10 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     VRODOS.api.initPointerLock = function() {
-        const firstPersonBlockerBtn = getFirstPersonBlockerButton();
         const envir = getEnvir();
 
         VRODOS.editor.avatarControlsEnabled = false;
         setControlsEnabled(envir, 'avatarControls', false);
-
-        if (!hasPointerLockSupport() && firstPersonBlockerBtn) {
-            firstPersonBlockerBtn.innerHTML = POINTER_LOCK_UNSUPPORTED_MESSAGE;
-        }
     };
 
     function bindFirstPersonMouseLook() {

@@ -12,7 +12,6 @@ VRODOS.api = VRODOS.api || {};
         save: 'save-scene-button',
         undo: 'undo-scene-button',
         redo: 'redo-scene-button',
-        orbitAutoRotate: 'toggle-tour-around-btn',
         dimension: 'dim-change-btn',
         projection: 'projection-change-btn',
         firstPerson: 'firstPersonBlockerBtn',
@@ -38,7 +37,6 @@ VRODOS.api = VRODOS.api || {};
             bindPauseControl();
             bindSceneSaveControl();
             bindUndoRedoControls();
-            bindOrbitAutoRotateControl();
             bindFirstPersonControl();
             bindTransformModeControls();
             bindScaleLockControl();
@@ -47,10 +45,10 @@ VRODOS.api = VRODOS.api || {};
             bindCreateControls();
 
             this.isBound = true;
-            syncProjectionButton();
+            syncViewControls();
             return true;
         },
-        syncProjectionButton
+        syncPauseControl
     };
 
     function getEnvir() {
@@ -65,21 +63,6 @@ VRODOS.api = VRODOS.api || {};
         return document.getElementById(id);
     }
 
-    function setButtonActive(button, isActive) {
-        if (!button) return;
-        button.classList.toggle('toggle-active', Boolean(isActive));
-    }
-
-    function setToggleDataset(button, isActive) {
-        if (!button) return;
-        button.dataset.toggle = isActive ? 'on' : 'off';
-    }
-
-    function setToggleButtonState(button, isActive) {
-        setToggleDataset(button, isActive);
-        setButtonActive(button, isActive);
-    }
-
     function requestRender(reason) {
         if (typeof VRODOS.editor.requestRender === 'function') {
             VRODOS.editor.requestRender(reason || 'editor-toolbar');
@@ -90,7 +73,7 @@ VRODOS.api = VRODOS.api || {};
         const pauseBtn = getElement(TOOLBAR_IDS.pause);
         if (!pauseBtn) return;
 
-        pauseBtn.addEventListener('mousedown', () => {
+        pauseBtn.addEventListener('click', () => {
             VRODOS.ui.pauseClickFun();
         }, false);
     }
@@ -154,30 +137,6 @@ VRODOS.api = VRODOS.api || {};
         });
     }
 
-    function bindOrbitAutoRotateControl() {
-        const toggleButton = getElement(TOOLBAR_IDS.orbitAutoRotate);
-        if (!toggleButton) return;
-
-        toggleButton.addEventListener('click', () => {
-            const envir = getEnvir();
-            if (!envir || !envir.orbitControls) return;
-
-            const dimButton = getElement(TOOLBAR_IDS.dimension);
-            if (envir.is2d && dimButton) {
-                dimButton.click();
-            }
-
-            const shouldAutoRotate = toggleButton.dataset.toggle !== 'on';
-            envir.orbitControls.autoRotate = shouldAutoRotate;
-            if (shouldAutoRotate) {
-                envir.orbitControls.autoRotateSpeed = 1.2;
-            }
-
-            setToggleButtonState(toggleButton, shouldAutoRotate);
-            requestRender('orbit-auto-rotate-toggle');
-        });
-    }
-
     function bindFirstPersonControl() {
         const blockerButton = VRODOS.editor.firstPersonBlockerBtn || getElement(TOOLBAR_IDS.firstPerson);
         if (!blockerButton) return;
@@ -190,8 +149,7 @@ VRODOS.api = VRODOS.api || {};
                     if (dimensionButton) dimensionButton.click();
                 }
                 VRODOS.api.firstPersonViewWithoutLock();
-                setButtonActive(blockerButton, VRODOS.editor.avatarControlsEnabled);
-                syncProjectionButton();
+                syncViewControls();
             }
         }, false);
     }
@@ -246,26 +204,28 @@ VRODOS.api = VRODOS.api || {};
         });
     }
 
-    function setDimensionButtonState(dimensionButton, envir) {
-        if (!dimensionButton || !envir) return;
-
-        const is3dMode = !envir.is2d;
-        dimensionButton.textContent = is3dMode ? '3D' : '2D';
-        dimensionButton.title = is3dMode ? '3D mode' : '2D mode';
-    }
-
-    function syncProjectionButton() {
-        const button = getElement(TOOLBAR_IDS.projection);
+    function syncViewControls() {
         const envir = getEnvir();
-        if (!button || !envir) return;
-        const orthographic = envir.orbitProjection === 'orthographic';
-        button.parentElement.hidden = Boolean(envir.is2d);
-        button.textContent = orthographic ? 'ORTHO' : 'PERS';
-        button.title = `3D projection: ${orthographic ? 'Orthographic' : 'Perspective'}`;
-        button.setAttribute('aria-label', `Switch angled 3D view to ${orthographic ? 'perspective' : 'orthographic'} projection`);
-        button.setAttribute('aria-pressed', orthographic ? 'true' : 'false');
-        button.disabled = Boolean(envir.is2d || VRODOS.editor.avatarControlsEnabled);
-        setButtonActive(button, orthographic);
+        if (!envir) return;
+
+        const preview = Boolean(VRODOS.editor.avatarControlsEnabled);
+        const plan = Boolean(envir.is2d);
+        const orthographic = plan || (!preview && envir.orbitProjection === 'orthographic');
+        const dimension = getElement(TOOLBAR_IDS.dimension);
+        const projection = getElement(TOOLBAR_IDS.projection);
+
+        dimension.textContent = plan ? '2D' : '3D';
+        dimension.title = preview ? 'Exit first-person preview to change view' : (plan ? 'Switch to 3D view' : 'Switch to 2D plan');
+        dimension.setAttribute('aria-pressed', plan);
+        dimension.disabled = preview;
+
+        projection.textContent = orthographic ? 'Ortho' : 'Persp';
+        projection.disabled = plan || preview;
+        projection.title = projection.disabled
+            ? (plan ? '2D plan uses orthographic projection' : 'First-person preview uses perspective')
+            : (orthographic ? 'Switch to perspective projection' : 'Switch to orthographic projection');
+        projection.setAttribute('aria-pressed', orthographic);
+        getElement(TOOLBAR_IDS.firstPerson).setAttribute('aria-pressed', preview);
     }
 
     function bindProjectionToggle() {
@@ -275,7 +235,7 @@ VRODOS.api = VRODOS.api || {};
             const envir = getEnvir();
             if (!envir || typeof envir.setOrbitProjection !== 'function') return;
             envir.setOrbitProjection(envir.orbitProjection === 'orthographic' ? 'perspective' : 'orthographic');
-            syncProjectionButton();
+            syncViewControls();
         });
     }
 
@@ -317,31 +277,29 @@ VRODOS.api = VRODOS.api || {};
                 enter2dMode(envir, transforms);
             }
 
-            setDimensionButtonState(dimensionButton, envir);
             VRODOS.ui.measurements?.refresh();
-            syncProjectionButton();
+            syncViewControls();
             requestRender('dimension-toggle');
         });
     }
 
+    function syncPauseControl() {
+        const button = getElement(TOOLBAR_IDS.pause);
+        VRODOS.ui.swapLucideIcon(button, VRODOS.editor.isPaused ? 'play' : 'pause');
+        button.querySelector('span').textContent = VRODOS.editor.isPaused ? 'Resume rendering' : 'Pause rendering';
+    }
+
     VRODOS.ui.pauseClickFun = function() {
         VRODOS.editor.isPaused = !VRODOS.editor.isPaused;
-
-        const pauseButton = getElement(TOOLBAR_IDS.pause);
-        if (typeof VRODOS.ui.swapLucideIcon === 'function') {
-            VRODOS.ui.swapLucideIcon(pauseButton, VRODOS.editor.isPaused ? 'pause' : 'play');
-        }
-
+        syncPauseControl();
         if (!VRODOS.editor.isPaused) {
             if (typeof VRODOS.editor.animate === 'function') {
                 VRODOS.editor.animate();
             }
-            if (pauseButton) pauseButton.style.background = '';
         } else {
             if (typeof VRODOS.editor.stopRenderLoop === 'function') {
                 VRODOS.editor.stopRenderLoop();
             }
-            if (pauseButton) pauseButton.style.background = 'red';
         }
 
         const envir = getEnvir();

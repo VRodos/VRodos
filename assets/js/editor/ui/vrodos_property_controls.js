@@ -75,7 +75,7 @@ const VRODOS_OBJECT_CONTROLS_IDS = {
     title: 'object-controls-title',
     badge: 'object-controls-badge',
     propertiesContainer: 'object-properties-container',
-    manipulationToggle: 'object-manipulation-toggle',
+    transformBar: 'transform-bar',
     axisButtons: 'axis-manipulation-buttons'
 };
 
@@ -943,7 +943,7 @@ if (document.readyState !== 'loading') {
 const controlInterface = new lil.GUI({ autoPlace: false });
 controlInterface.domElement.style.width = '100%';
 
-// Remove the lil-gui title bar (our floating panel has its own header)
+// Remove the lil-gui title bar (the transform bar is always expanded)
 // and prevent collapsing — controls should always be visible
 controlInterface.$title.style.display = 'none';
 controlInterface.domElement.classList.add('autoHeight');

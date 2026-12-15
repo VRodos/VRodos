@@ -12,6 +12,7 @@ VRODOS.loader.createDirectorMarker = function(resource) {
 
     envir.installDirectorHelpers(object, null);
     envir.applyDirectorTransform(translation, rotation);
+    VRODOS.utils.setEditorObjectLocked(envir.getDirectorObject(), resource?.locked);
     VRODOS.editor.sceneRegistry.add(object, {
         addToScene: false,
         selectable: true,

@@ -523,10 +523,10 @@ class VRodos_Core_Manager {
 			'<span title="Project Title" class="tw-font-medium tw-text-sm">' . ( $project_post ? esc_html( $project_post->post_title ) : '' ) . '</span>' .
 			'<i data-lucide="chevron-right" class="tw-text-white/40 tw-mx-1" style="width:16px; height:16px;"></i>' .
 			'</div>' .
-			// Title Name at breadcrumps
+			'<span id="current-scene-number" title="Scene number"></span>' .
 			'<input id="sceneTitleInput" name="sceneTitleInput"' .
 			' title="Scene Title" placeholder="Scene Title"' .
-			' value="' . $scene_title . '" type="text"' .
+			' value="' . esc_attr( $scene_title ) . '" type="text"' .
 			' class="tw-text-white tw-bg-slate-700 tw-font-bold tw-text-sm tw-w-48 focus:tw-bg-white/10 tw-px-2 tw-rounded tw-transition-colors"' .
 			' aria-controls="title-validation-msg" minlength="3" required>' .
 			'<p id="title-validation-msg"' .

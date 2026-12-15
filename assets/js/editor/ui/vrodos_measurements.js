@@ -198,7 +198,7 @@ VRODOS.ui.measurements = (function () {
     element('frame').addEventListener('click', () => editor.envir.frameOrbitObject(editor.transforms.getRealObject()));
     element('cancel').addEventListener('click', cancel);
     element('apply').addEventListener('click', apply);
-    panel.addEventListener('keydown', event => {
+    element('calibration').addEventListener('keydown', event => {
         event.stopPropagation();
         if (event.key === 'Enter' && event.target === input) {
             event.preventDefault();
@@ -214,12 +214,6 @@ VRODOS.ui.measurements = (function () {
     panel.addEventListener('toggle', () => {
         if (!panel.open) cancel();
     });
-    const timeline = document.getElementById('vrodos-diary-timeline');
-    if (timeline) {
-        new window.ResizeObserver(() => {
-            bar.style.top = timeline.offsetHeight ? timeline.offsetTop + timeline.offsetHeight + 12 + 'px' : '';
-        }).observe(timeline);
-    }
     window.addEventListener('resize', schedule);
     return { sync, refresh, alignOverlay, cancel, pick, get calibrating() { return Boolean(session); } };
 })();

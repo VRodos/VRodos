@@ -10,8 +10,12 @@ const VRODOS = {
     utils: { clampNumber: (value, min, max, fallback) => Number.isFinite(Number(value))
         ? Math.min(max, Math.max(min, Number(value))) : fallback }
 };
-const context = vm.createContext({ window: { VRODOS }, VRODOS, THREE, console });
+const context = vm.createContext({ window: { VRODOS }, VRODOS, THREE, console, TextDecoder, Uint8Array });
 for (const file of [
+    'assets/js/editor/vrodos_namespace.js',
+    'assets/js/editor/core/vrodos_editor_core_utils.js',
+    'assets/js/editor/scene/vrodos_scene_persistence.js',
+    'assets/js/editor/ui/vrodos_hierarchy_viewer.js',
     'assets/js/editor/render/vrodos_editor_environment_helpers.js',
     'assets/js/editor/render/vrodos_editor_director_helpers.js',
     'assets/js/editor/loaders/vrodos_loader_object_factories.js',
@@ -100,15 +104,36 @@ VRODOS.utils.isSceneAssessmentCategory = () => false;
 VRODOS.utils.isSceneTextCategory = () => false;
 VRODOS.utils.isSceneImageCategory = () => false;
 
+const camera = envir.cameraAvatar;
+const actions = context._hierarchyActionButtonsForObject(camera);
+assert.match(actions.lockButton, /Lock Director/);
+assert.equal(actions.deleteButton, '', 'the Director cannot be deleted');
+VRODOS.utils.setEditorObjectLocked(camera, true);
+const locked = context._hierarchyActionButtonsForObject(camera);
+assert.match(locked.lockButton, /Unlock Director/);
+assert.match(locked.resetButton, / disabled /);
+camera.position.set(7, 2.4, -3);
+camera.rotation.set(0, .5, 0);
+VRODOS.ui.updateHierarchyLockIcon = () => {};
+VRODOS.ui.resetInScene('avatarCamera');
+near(camera.position.y, 2.4, 'reset cannot move a locked Director');
+
+const exported = new VRODOS.exporter.SceneExporter().processObject(camera);
+assert.equal(exported.locked, true);
+const saved = JSON.stringify({ metadata: {}, objects: { avatarCamera: exported } });
+const reopened = new VRODOS.importer.SceneImporter().parse(saved, '/uploads/');
 envir.clearDirectorInternalHelpers();
-await new VRODOS.loader.LoaderMulti().load(null, {
-    cameraCoords: { position: [7, 2.4, -3], rotation: [0, 0.5, 0] }
-});
+camera.locked = false;
+await new VRODOS.loader.LoaderMulti().load(null, reopened);
+assert.equal(camera.locked, true, 'JSON reload restores the Director lock');
 assert.equal(envir.getDirectorVisualObject()?.parent, envir.cameraAvatar, 'JSON reload restores the person');
 near(envir.cameraAvatar.position.y, 2.4, 'JSON reload preserves the saved camera height');
 
 envir.clearDirectorInternalHelpers();
 await new VRODOS.loader.LoaderMulti().load(null, { avatarCamera: { position: [0, 1.6, 0] } });
+assert.equal(camera.locked, false, 'a scene without a saved lock starts unlocked');
+await new VRODOS.loader.LoaderMulti().load(null, { avatarCamera: exported });
+assert.equal(camera.locked, true, 'ordinary scene loads restore the lock');
 assert.equal(envir.getDirectorVisualObject()?.parent, envir.cameraAvatar, 'regular scene load restores the person');
 
 console.log('Editor Director marker test passed.');

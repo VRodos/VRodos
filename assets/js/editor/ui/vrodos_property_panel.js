@@ -11,33 +11,8 @@ function isObjectControlsPanelOpen() {
 }
 
 function setObjectControlsActionsVisible(isVisible) {
-    const displayValue = isVisible ? '' : 'none';
-    const manipulationToggle = getObjectControlsElement('manipulationToggle');
-    const axisButtons = getObjectControlsElement('axisButtons');
-
-    if (manipulationToggle) manipulationToggle.style.display = displayValue;
-    if (axisButtons) axisButtons.style.display = displayValue;
-}
-
-function positionObjectControlsPanel(panel) {
-    const panelW = panel.offsetWidth;
-    const panelH = panel.offsetHeight;
-    const mx = VRODOS.editor._lastClickX || (window.innerWidth / 2);
-    const my = VRODOS.editor._lastClickY || (window.innerHeight / 2);
-
-    let left = mx + 100;
-    let top = my - panelH / 2;
-
-    if (left + panelW > window.innerWidth - 8) {
-        left = mx - 100 - panelW;
-    }
-
-    left = Math.max(8, Math.min(left, window.innerWidth - panelW - 8));
-    top = Math.max(40, Math.min(top, window.innerHeight - panelH - 8));
-
-    panel.style.left = `${Math.round(left)  }px`;
-    panel.style.top = `${Math.round(top)  }px`;
-    panel.style.right = 'auto';
+    getObjectControlsElement('transformBar').hidden = !isVisible;
+    getObjectControlsElement('axisButtons').hidden = !isVisible;
 }
 
 function showObjectControlsPanel() {
@@ -45,10 +20,9 @@ function showObjectControlsPanel() {
     if (!panel) return;
 
     panel.classList.remove('tw-hidden');
+    VRODOS.ui.editorShell?.showHierarchy?.();
     setObjectControlsActionsVisible(true);
     bindObjectControlsPanelEvents();
-
-    positionObjectControlsPanel(panel);
 }
 
 function hideObjectControlsPanel() {
@@ -202,7 +176,6 @@ function showPropertiesInPanel(object) {
         dimensions.open = !dimensions.hidden;
         container.open = hasProperties && dimensions.hidden;
         container.parentElement.scrollTop = 0;
-        if (isObjectControlsPanelOpen()) positionObjectControlsPanel(getObjectControlsElement('panel'));
     }
 }
 
@@ -227,13 +200,6 @@ function bindObjectControlsPanelEvents() {
     if (panel.dataset.vrodosObjectControlsBound === '1') return;
     panel.dataset.vrodosObjectControlsBound = '1';
 
-    const keepInView = () => {
-        if (!isObjectControlsPanelOpen()) return;
-        panel.style.left = Math.max(8, Math.min(panel.offsetLeft, window.innerWidth - panel.offsetWidth - 8)) + 'px';
-        panel.style.top = Math.max(8, Math.min(panel.offsetTop, window.innerHeight - panel.offsetHeight - 8)) + 'px';
-    };
-    new window.ResizeObserver(keepInView).observe(panel);
-    window.addEventListener('resize', keepInView);
     const properties = getObjectControlsElement('propertiesContainer');
     properties.addEventListener('toggle', () => {
         if (!properties.open) VRODOS.ui.clearCollisionPreview();
@@ -244,11 +210,4 @@ function bindObjectControlsPanelEvents() {
             VRODOS.editor.selection.clear({ source: 'properties-panel-close' });
         });
     }
-
-    // Draggable via header; panel coordinates are viewport-relative.
-    VRODOS.ui.bindDraggablePanel(panel, header, {
-        ignoreSelector: 'button',
-        clampToViewport: true,
-        margin: 8
-    });
 }

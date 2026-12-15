@@ -17,7 +17,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
     const status = panel.querySelector('[role=status]');
     const environment = () => window.VRODOS.editor.envir;
     const viewport = panel.closest('#vr_editor_main_div');
-    const sceneControls = '#assetBrowserToolbar, #right-elements-panel, #object-controls-panel, #create-object-menu, ' +
+    const sceneControls = '#assetBrowserToolbar, #right-elements-panel, #transform-bar, #bt_close_file_toolbar, #create-object-menu, ' +
         '.lightpawnbutton, #editorPreviewLoadActions, #save-scene-elements, #toggleViewSceneContentBtn, #vrodos-diary-edit, #vrodos-diary-timeline';
     const suspendedControls = [];
     window.VRODOS.ui.isEditingExcavationGrid = () => !panel.hidden;
@@ -41,7 +41,7 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
 
     function syncMode() {
         const editing = !panel.hidden;
-        toggle.classList.toggle('toggle-active', editing);
+        syncGridButton();
         toggle.setAttribute('aria-pressed', String(editing));
         toggle.setAttribute('aria-expanded', String(editing));
         panel.toggleAttribute('data-drawing', drawing);
@@ -99,11 +99,16 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         schedule();
     }
 
+    function syncGridButton() {
+        const plan = environment()?.is2d;
+        toggle.disabled = !plan || !available() || Boolean(pending);
+        toggle.title = plan ? (panel.hidden ? 'Edit excavation grid' : 'Close grid editor') : 'Switch to 2D to edit the excavation grid';
+    }
+
     function refresh() {
         const env = environment();
-        toggle.hidden = !env?.is2d;
-        toggle.disabled = Boolean(pending) || !available();
-        if (toggle.hidden || !available()) close();
+        if (!env?.is2d || !available()) close();
+        else syncGridButton();
         if (orbit !== env?.orbitControls) {
             orbit?.removeEventListener('change', schedule);
             orbit = env?.orbitControls;
@@ -203,9 +208,10 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
         const gridAreas = areas();
         const canShow = Boolean(env?.scene && !env.is2d && !window.VRODOS.editor.avatarControlsEnabled &&
             previewAvailable() && gridAreas.length);
-        previewToggle.hidden = !canShow;
+        previewToggle.disabled = !canShow;
+        previewToggle.title = !gridAreas.length ? 'Draw a grid area in 2D to enable preview'
+            : (!canShow ? 'Grid preview requires 3D orbit view' : (showPreview ? 'Hide grid areas' : 'Show grid areas'));
         const visible = canShow && showPreview;
-        previewToggle.classList.toggle('toggle-active', visible);
         previewToggle.setAttribute('aria-pressed', String(visible));
 
         let changed = false;
@@ -438,7 +444,6 @@ window.VRODOS.ui.createExcavationGrid = function ({ areas, available, previewAva
 
     function lock(checking) {
         name.disabled = select.disabled = snap.disabled = remove.disabled = cancel.disabled = checking;
-        toggle.disabled = checking || !available();
         syncMode();
     }
 

@@ -1,142 +1,110 @@
 @charset "utf-8";
 
-[draggable=true] {
-	cursor: move;
-}
-
-.filemanager {
+#assetBrowserToolbar {
 	position: absolute;
-	width: 320px; /* Fixed width for stability on resize */
-	height: 75vh !important;
-	left: 0;
-	top: 44px;
-	border-right: 1px solid rgba(255, 255, 255, 0.1);
-	border-bottom-right-radius: 12px;
-	box-shadow: 10px 10px 20px -5px rgba(0, 0, 0, 0.2);
-	display: flex !important; /* Ensure visibility for nested toggle */
+	inset: auto var(--dock-space) 0 0;
+	height: var(--tray-height);
+	display: flex;
 	flex-direction: column;
-	z-index: 1000;
-    transition: left 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    /* overflow: hidden removed to allow nested toggle tab to stick out */
+	z-index: 1010;
+	padding: 10px 16px 6px;
+	gap: 12px;
+	border-top: 1px solid var(--workspace-edge);
+	box-shadow: 0 -4px 16px #0002;
+	container-type: inline-size;
 }
-
-.filemanager.closed {
-    left: -320px !important;
-    display: flex !important; /* Drawer handle must stay visible */
-}
-
-/*-------------------------
-	Search box
--------------------------*/
-.AssetBrowserFilterRow {
+#assetBrowserToolbar.closed { display: none; }
+.AssetBrowserFilterRow, .AssetBrowserFilterRow strong, .AssetSearchStyle, .AssetVisibilityFilterStyle {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	margin: 6px 8px 4px;
-	position: relative;
-	flex-shrink: 0;
+	gap: 8px;
 }
-
-.filemanager .AssetSearchStyle {
-	position: relative;
-	width: 28px;
-	height: 28px;
-	flex: 0 0 28px;
-	margin-left: auto;
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	border-radius: 6px;
-	background: rgba(15, 23, 42, 0.55);
-	overflow: hidden;
-	transition: width 0.2s ease, flex-basis 0.2s ease, border-color 0.2s ease;
+.AssetBrowserFilterRow strong { font-size: 16px; margin-right: 10px; }
+.AssetVisibilityFilterStyle {
+	gap: 2px;
+	padding: 3px;
+	background: #223141;
+	border-radius: 7px;
 }
-
-.filemanager .AssetSearchStyle.expanded {
-	width: 132px;
-	flex-basis: 132px;
-	border-color: rgba(16, 185, 129, 0.45);
-}
-
-.filemanager .AssetSearchStyle input[type=search] {
-	width: 100%;
-	outline: none;
-	height: 26px !important;
-	padding: 3px 30px 3px 8px;
-	border: 0;
-	background: transparent;
-	color: #e2e8f0;
-	font-size: 11px !important;
-	box-sizing: border-box;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.15s ease;
-}
-
-.filemanager .AssetSearchStyle.expanded input[type=search] {
-	opacity: 1;
-	pointer-events: auto;
-}
-
-.filemanager .AssetSearchStyle input[type=search]::placeholder {
-	color: rgba(255, 255, 255, 0.4);
-}
-
-.filemanager .AssetSearchStyle input[type=search]:focus {
-	height: 26px !important;
-}
-
-.filemanager .AssetSearchStyle .asset-search-toggle {
-	position: absolute;
-	top: 0;
-	right: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 27px;
-	height: 27px;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	color: rgba(226, 232, 240, 0.65);
-	cursor: pointer;
-	transition: color 0.2s ease, background-color 0.2s ease;
-}
-
-.filemanager .AssetSearchStyle .asset-search-toggle:hover,
-.filemanager .AssetSearchStyle.expanded .asset-search-toggle {
-	background: rgba(16, 185, 129, 0.14);
-	color: #d1fae5;
-}
-
-.filemanager .AssetSearchStyle .asset-search-toggle svg {
-	width: 14px;
-	height: 14px;
-}
-
-/*-------------------------
-	Content area
--------------------------*/
-
-/* The container of the folders */
-.filemanager .data {
+.AssetVisibilityFilterStyle button { font-size: 13px; padding: 0 14px; min-height: 28px; }
+.AssetVisibilityFilterStyle button.active { background: var(--workspace-active); color: white; }
+.AssetSearchStyle {
 	flex: 1;
-	overflow-y: auto;
+	max-width: 380px;
+	min-width: 0;
+	border-radius: 7px;
+	border: 1px solid var(--workspace-edge);
+	background: #1c2b39;
+	padding: 0 10px;
+}
+#addNewAssetBtnAssetsList { margin-left: auto; }
+.AssetSearchStyle:focus-within { border-color: #73f3d2; }
+#assetBrowserSearchInput {
+	background: transparent;
+	border: 0;
+	font: inherit;
+	color: white;
+	min-width: 0;
+	width: 100%;
+	height: 31px;
+	outline: 0;
+}
+#assetBrowserSearchInput::placeholder { color: #b6c4d2; }
+#assetCategTab { top: auto; bottom: calc(100% + 6px); max-height: min(45dvh, 360px); max-width: 85vw; }
+#asset-categories:has(.active:not(#allAssetsViewBt)) summary { color: #73f3d2; }
+#asset-close { border-left: 1px solid var(--workspace-edge); border-radius: 0; }
+#filesList {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	gap: 12px;
 	margin: 0;
-	padding: 10px;
-	display: grid;
-	grid-template-columns: repeat(2, 1fr); /* 2 columns requested */
-	gap: 10px;
-	align-content: flex-start;
-}
-
-.filemanager .data li {
+	padding: 0 0 6px;
 	list-style: none;
-	height: 125px; /* Increased for better 2-column presence */
+	overflow: auto hidden;
+	scrollbar-width: thin;
+	scrollbar-color: #486176 transparent;
+	overscroll-behavior: contain;
 }
-
+#filesList > li:not(.asset-empty-state) {
+	position: relative;
+	flex: none;
+	height: 100%;
+	aspect-ratio: 1 / 1.05;
+	border-radius: 10px;
+	border: 1px solid #304253;
+	background: #1e2d3b;
+}
+#filesList > li:is(:hover, :focus-within) { border-color: #75efd4; }
+.assetImg { width: 100%; height: calc(100% - 25px); object-fit: cover; }
 .vrodos-asset-card-title {
-	word-break: break-all;
+	display: block;
+	padding: 3px 6px;
+	font-size: 13px;
+	text-align: center;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
-
+.asset-card-actions {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	position: absolute;
+	inset: 5px 5px auto;
+}
+.asset-card-actions :is(button, svg) { width: 16px; height: 16px; }
+.asset-card-actions > svg, .asset-card-actions button {
+	box-sizing: content-box;
+	background: #0f172aca;
+	color: #f1f5f9;
+	border-radius: 5px;
+	padding: 4px;
+	border: 0;
+}
+.asset-card-actions button { cursor: pointer; opacity: 0; }
+.vrodos-asset-card:is(:hover, :focus-within) button { opacity: 1; }
+.asset-card-actions button:hover { background: var(--workspace-active); }
 .vrodos-asset-card-meta {
 	position: absolute;
 	top: 31px;
@@ -155,106 +123,29 @@
 	gap: 4px;
 }
 
-.assetImg {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-}
 
-.editAssetbutton, .viewAssetbutton, .deleteAssetbutton {
-	display: none !important; /* Managed by new internal card buttons */
-}
-
-.editor-asset-tile-style:hover {
-	background-color: rgba(63,81,181,0.1);
-}
-
-/*Tabs for filebrowser*/
-/* Style the tab */
-.AssetCategoryTabStyle {
-	height: auto;
-	width: 100%;
-	background-color: rgba(255, 255, 255, 0.03);
-	display: flex;
-	flex-wrap: nowrap; /* Force single line */
-	gap: 2px;
-	padding: 4px 6px;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-	overflow-x: auto;
-}
-
-.AssetCategoryTabStyle button {
-	flex: 0 1 auto;
-	min-width: 0;
-	cursor: pointer;
-	display: flex;
-	align-items: center;
+#filesList .asset-empty-state {
+	flex: 1;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.3);
-	border: 1px solid rgba(255, 255, 255, 0.05);
-	padding: 2px 4px;
-	border-radius: 4px;
-	transition: all 0.2s;
-	color: rgba(255, 255, 255, 0.4);
-	font-size: 8px !important;
-	white-space: nowrap;
-}
-
-.AssetCategoryTabStyle button:hover {
-	background-color: rgba(255, 255, 255, 0.1);
-	color: #fff;
-}
-
-.AssetCategoryTabStyle button.active {
-	background-color: #10b981; /* Emerald-500 */
-	color: #fff;
-	border-color: #059669;
-}
-
-.AssetVisibilityFilterStyle {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 4px;
 	margin: 0;
-	padding: 3px;
-	background: rgba(15, 23, 42, 0.55);
-	border: 1px solid rgba(255, 255, 255, 0.06);
-	border-radius: 6px;
-	flex: 1 1 auto;
-	min-width: 0;
+	padding: 6px;
 }
+.asset-empty-state > div { display: none; }
 
-.AssetVisibilityFilterStyle button {
-	min-width: 0;
-	padding: 4px 6px;
-	border: 1px solid transparent;
-	border-radius: 4px;
-	background: transparent;
-	color: rgba(226, 232, 240, 0.55);
-	font-size: 9px;
-	font-weight: 700;
-	cursor: pointer;
-	transition: all 0.2s;
+@container (max-width: 860px) {
+	.AssetBrowserFilterRow strong, #addNewAssetBtnAssetsList span { display: none; }
+	.AssetBrowserFilterRow { gap: 5px; }
+	.AssetVisibilityFilterStyle button { padding: 0 8px; }
 }
-
-.AssetVisibilityFilterStyle button:hover {
-	background: rgba(255, 255, 255, 0.08);
-	color: #fff;
+@container (max-width: 600px) {
+	.AssetBrowserFilterRow { gap: 2px; }
+	.AssetBrowserFilterRow :is(button, summary), #addNewAssetBtnAssetsList { padding-inline: 5px; }
+	.AssetVisibilityFilterStyle button { font-size: 12px; }
+	#assetCategTab { left: -100px; }
+	.AssetSearchStyle { padding: 0 5px; gap: 3px; }
 }
-
-.AssetVisibilityFilterStyle button.active {
-	background: rgba(16, 185, 129, 0.2);
-	border-color: rgba(16, 185, 129, 0.45);
-	color: #d1fae5;
-}
-
-/* Empty State */
-.asset-empty-state {
-	grid-column: 1 / -1;
-	display: flex !important;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	height: auto !important;
-	min-height: 200px;
+@container (max-width: 410px) {
+	.AssetBrowserFilterRow { flex-wrap: wrap; }
+	.AssetSearchStyle { order: 2; flex: 1 0 100%; }
+	#asset-categories { margin-right: auto; }
 }

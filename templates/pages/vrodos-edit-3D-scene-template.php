@@ -25,8 +25,6 @@ extract( $data );
 			if you don't have an account</p>
 	</div>
 
-
-
 <?php } else {
 	$can_edit_diary = VRodos_Spatial_Diary::can_edit( (int) $project_id, (int) $current_scene_id );
 	?>
@@ -45,10 +43,8 @@ extract( $data );
 					<span id="metric-reading" hidden></span>
 				</div>
 
-				<!-- Upper Toolbar -->
-				<div class="scene_editor_upper_toolbar tw-flex tw-items-center tw-gap-4 tw-px-4 tw-bg-slate-800 tw-text-white tw-w-full tw-left-0 tw-h-11">
-
-					<!-- Display Breadcrump about projectType>project>scene -->
+				<header class="scene_editor_upper_toolbar">
+					<!-- Project and editable scene title -->
 					<?php
 					VRodos_Core_Manager::vrEditorBreadcrumpDisplay(
 						$scene_post,
@@ -58,70 +54,96 @@ extract( $data );
 						$project_post
 					);
 					?>
-
-					<!-- Undo - Save - Redo -->
-					<div id="save-scene-elements" class="tw-flex tw-items-center tw-gap-4">
-						<div class="tw-flex tw-items-center tw-gap-2">
-							<a id="undo-scene-button" title="Undo last change" class="tw-p-1 hover:tw-bg-white/10 tw-rounded tw-transition-colors">
-								<i data-lucide="undo-2" class="tw-w-4 tw-h-4"></i>
-							</a>
-
-							<a id="redo-scene-button" title="Redo last change" class="tw-p-1 hover:tw-bg-white/10 tw-rounded tw-transition-colors">
-								<i data-lucide="redo-2" class="tw-w-4 tw-h-4"></i>
-							</a>
-						</div>
-
-
-
-
+					<button type="button" id="scenesList-toggle-btn" aria-controls="scenesDrawerWrapper" aria-expanded="false" aria-label="Switch scenes" title="Switch scenes"><i data-lucide="chevron-down"></i></button>
+					<div id="save-scene-elements">
+						<button type="button" id="undo-scene-button" title="Undo last change" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+						<button type="button" id="redo-scene-button" title="Redo last change" aria-label="Redo"><i data-lucide="redo-2"></i></button>
 					</div>
-
-
-					<div class="tw-flex-1 tw-flex tw-items-center tw-justify-center">
-						<?php if ( ! empty( $immerse_scene_info['content'] ) ) : ?>
-                        <a id="toggleImmerseSceneInfoBtn" type="button"
-                           class="tw-flex tw-items-center tw-gap-1 tw-px-2 tw-py-1 tw-text-xs tw-font-bold tw-opacity-70 hover:tw-opacity-100 tw-transition-all tw-cursor-pointer"
-                           title="View imported Immerse scene information">
-                            <i data-lucide="file-text" class="tw-w-3.5 tw-h-3.5"></i> Scene Info
-                        </a>
+					<div class="environmentBar">
+						<details id="create-object-menu" class="tw-relative">
+							<summary title="Add object" aria-label="Add object">
+								<i data-lucide="plus" class="tw-w-4 tw-h-4"></i>
+								<span>Add</span>
+							</summary>
+							<div class="workspace-menu">
+								<button id="create-plane-button" type="button"
+										title="Create a procedural walkable plane">
+									<i data-lucide="grid-3x3" class="tw-w-4 tw-h-4 tw-shrink-0" aria-hidden="true"></i>
+									<span>Plane</span>
+								</button>
+								<button id="create-teleport-point-button" type="button"
+										title="Create a teleport destination at foot level">
+									<i data-lucide="circle-dot" class="tw-w-4 tw-h-4 tw-shrink-0" aria-hidden="true"></i>
+									<span>Teleport point</span>
+								</button>
+								<?php if ( $can_edit_diary ) : ?>
+									<button id="vrodos-diary-toggle" type="button"
+										aria-expanded="false" aria-controls="vrodos-diary-workspace">
+										<i data-lucide="shovel" class="diary-icon" aria-hidden="true"></i>
+										<span>Excavation diary</span>
+									</button>
+									<button id="vrodos-diary-add-find" type="button"
+										aria-controls="vrodos-diary-workspace">
+										<i data-lucide="amphora" class="diary-icon" aria-hidden="true"></i>
+										<span>Find diary</span>
+									</button>
+								<?php endif; ?>
+								<small>Drag into scene</small>
+								<?php if ( ! VRodos_Project_Type::uses_exhibition_runtime( (string) ( $project_type_slug ?? '' ) ) ) : ?>
+									<div title="An entry point for Actors, they can choose one of multiple points when logging in" class="lightpawnbutton" data-lightPawn="Pawn" draggable="true">
+										<i data-lucide="user-round"></i>Actor
+									</div>
+								<?php endif; ?>
+								<div class="lightpawnbutton" data-lightPawn="Sun" draggable="true" title="When adding a Sun, an automatic horizon is added to the scene, negating any Background color you have selected.">
+									<i data-lucide="sun"></i>Sun
+								</div>
+								<div class="lightpawnbutton" data-lightPawn="Lamp" draggable="true" title="The lamp emits lighting close to objects.">
+									<i data-lucide="lightbulb"></i>Lamp
+								</div>
+								<div class="lightpawnbutton" data-lightPawn="Spot" draggable="true" title="The Spot light is a directional light to a specific target.">
+									<i data-lucide="lamp-ceiling"></i>Spot
+								</div>
+								<div class="lightpawnbutton" data-lightPawn="Ambient" draggable="true" title="Ambient light emits a strong light to illuminate areas.">
+									<i data-lucide="sun-medium"></i>Ambient
+								</div>
+							</div>
+						</details>
+						<button type="button" id="bt_close_file_toolbar" title="Assets" aria-label="Assets" aria-controls="assetBrowserToolbar" aria-expanded="false"><i data-lucide="box"></i><span>Assets</span></button>
+						<?php if ( $can_edit_diary ) : ?>
+							<button id="vrodos-diary-edit" type="button" hidden
+								title="Diary" aria-label="Diary"
+								aria-controls="vrodos-diary-workspace" aria-expanded="false">
+								<i data-lucide="shovel" class="diary-icon" aria-hidden="true"></i>
+								<span>Diary</span>
+							</button>
 						<?php endif; ?>
+						<div id="view-controls" role="group" aria-label="View controls">
+							<button type="button" id="dim-change-btn" title="Switch to 2D plan" aria-label="2D plan" aria-pressed="false">3D</button>
+							<button type="button" id="projection-change-btn" title="Switch to orthographic projection" aria-label="Orthographic projection" aria-pressed="false">Persp</button>
+							<button type="button" id="firstPersonBlockerBtn" aria-pressed="false" aria-label="First-person preview" title="First-person preview · W/A/S/D move, drag to look, Q/E adjust height"><i data-lucide="footprints"></i></button>
+							<?php if ( $can_edit_diary ) : ?>
+								<button type="button" id="excavation-grid-toggle" aria-label="Edit excavation grid" title="Edit excavation grid in 2D" aria-controls="excavation-grid-panel" aria-pressed="false" aria-expanded="false" disabled><i data-lucide="grid-2x2"></i></button>
+								<button type="button" id="excavation-grid-preview-toggle" aria-label="Preview grid areas in 3D" title="Preview grid areas in 3D" aria-pressed="false" disabled><i data-lucide="square-dashed"></i></button>
+							<?php endif; ?>
+						</div>
+						<button type="button" id="workspace-focus" aria-label="Focus" title="Focus (Shift+F)" aria-pressed="false" aria-keyshortcuts="Shift+F"><i data-lucide="maximize"></i><span>Focus</span></button>
 					</div>
-
-					<?php if ( $can_edit_diary ) : ?>
-						<button id="vrodos-diary-edit" type="button" hidden
-							class="tw-btn tw-btn-sm tw-flex-nowrap tw-gap-2 tw-whitespace-nowrap tw-border-white/10 tw-bg-slate-800 tw-text-white hover:tw-bg-slate-700"
-							aria-controls="vrodos-diary-workspace" aria-expanded="false">
-							<i data-lucide="shovel" class="diary-icon" aria-hidden="true"></i>
-							<span>Edit diary</span>
-						</button>
-					<?php endif; ?>
-
-					<div class="tw-ml-auto tw-flex tw-items-center tw-gap-2">
-                        <a id="toggleUIBtn" data-toggle='on' type="button"
-                           class="tw-p-1.5 hover:tw-bg-white/10 tw-rounded tw-transition-colors tw-cursor-pointer tw-text-white"
-                           title="Toggle interface">
-                            <i data-lucide="eye" class="tw-w-4 tw-h-4"></i>
-                        </a>
-
-                        <!-- View Json code UI -->
-                        <a id="toggleViewSceneContentBtn" type="button"
-                           class="tw-flex tw-items-center tw-gap-1 tw-px-2 tw-py-1 tw-text-xs tw-font-bold tw-opacity-60 hover:tw-opacity-100 tw-transition-all tw-cursor-pointer"
-                           title="View scene JSON data">
-                            <i data-lucide="braces" class="tw-w-3.5 tw-h-3.5"></i> JSON
-                        </a>
-
-                        <a id="save-scene-button" title="Save changes" class="tw-px-3 tw-py-1 tw-text-xs tw-font-bold tw-uppercase tw-tracking-wider hover:tw-bg-white/10 tw-rounded tw-transition-colors">
-                            Save Scene
-                        </a>
-
-						<button id="compileGameBtn"
-							class="tw-btn tw-btn-primary tw-text-white tw-font-bold"
-							title="Build Project">
-							<i data-lucide="hammer" class="tw-w-4 tw-h-4"></i>&nbsp;Build Project
-						</button>
-					</div>
-
-				</div>
+					<details id="workspace-more">
+						<summary title="More actions" aria-label="More actions"><i data-lucide="ellipsis"></i></summary>
+						<div class="workspace-menu">
+							<?php if ( ! empty( $immerse_scene_info['content'] ) ) : ?>
+								<button id="toggleImmerseSceneInfoBtn" type="button" title="View imported Immerse scene information">
+									<i data-lucide="file-text"></i>Scene info
+								</button>
+							<?php endif; ?>
+							<button type="button" id="takeScreenshotBtn"><i data-lucide="camera"></i>Take screenshot</button>
+							<button type="button" id="toggleViewSceneContentBtn"><i data-lucide="braces"></i>Scene JSON</button>
+							<button type="button" id="pauseRendering"><i data-lucide="pause"></i><span>Pause rendering</span></button>
+						</div>
+					</details>
+					<button type="button" id="save-scene-button" aria-label="Save changes" title="Save changes" aria-live="polite"><i data-lucide="save"></i><span>Save</span></button>
+					<button type="button" id="compileGameBtn" title="Build project" aria-label="Build project"><i data-lucide="hammer"></i><span>Build</span></button>
+				</header>
 				<?php if ( $can_edit_diary ) : ?>
 					<div id="vrodos-diary-timeline" role="group" aria-label="Excavation timeline preview" hidden></div>
 					<section id="vrodos-diary-workspace" class="tw-overflow-hidden tw-rounded-xl tw-border tw-border-white/10 tw-bg-slate-900 tw-text-slate-100 tw-shadow-2xl" aria-label="Diary editor" hidden>
@@ -333,138 +355,8 @@ extract( $data );
 				</div>
 				<?php endif; ?>
 
-
-
-				<!-- Lights -->
-				<div class="environmentBar hidable tw-flex tw-items-center tw-gap-2">
-					<details id="create-object-menu" class="tw-relative">
-						<summary class="EditorToolbarBtnStyle tw-btn tw-btn-sm tw-list-none tw-cursor-pointer tw-flex tw-items-center tw-gap-1"
-								 title="Create scene object">
-							<i data-lucide="plus" class="tw-w-4 tw-h-4"></i>
-							<span>Create</span>
-						</summary>
-						<div class="tw-absolute tw-left-0 tw-top-full tw-mt-1 tw-flex tw-w-max tw-min-w-[13rem] tw-flex-col tw-rounded-lg tw-border tw-border-white/15 tw-bg-slate-800 tw-p-1 tw-shadow-xl tw-z-[1200]">
-							<button id="create-plane-button" type="button"
-									class="tw-btn tw-btn-ghost tw-btn-sm tw-w-full tw-flex-nowrap tw-justify-start tw-gap-2 tw-whitespace-nowrap tw-text-left tw-text-white"
-									title="Create a procedural walkable plane">
-								<i data-lucide="grid-3x3" class="tw-w-4 tw-h-4 tw-shrink-0" aria-hidden="true"></i>
-								<span>Plane</span>
-							</button>
-							<button id="create-teleport-point-button" type="button"
-									class="tw-btn tw-btn-ghost tw-btn-sm tw-w-full tw-flex-nowrap tw-justify-start tw-gap-2 tw-whitespace-nowrap tw-text-left tw-text-white"
-									title="Create a teleport destination at foot level">
-								<i data-lucide="circle-dot" class="tw-w-4 tw-h-4 tw-shrink-0" aria-hidden="true"></i>
-								<span>Teleport point</span>
-							</button>
-							<?php if ( $can_edit_diary ) : ?>
-								<button id="vrodos-diary-toggle" type="button"
-									class="tw-btn tw-btn-ghost tw-btn-sm tw-w-full tw-flex-nowrap tw-justify-start tw-gap-2 tw-whitespace-nowrap tw-text-left tw-text-white"
-									aria-expanded="false" aria-controls="vrodos-diary-workspace">
-									<i data-lucide="shovel" class="diary-icon" aria-hidden="true"></i>
-									<span>Excavation diary</span>
-								</button>
-								<button id="vrodos-diary-add-find" type="button"
-									class="tw-btn tw-btn-ghost tw-btn-sm tw-w-full tw-flex-nowrap tw-justify-start tw-gap-2 tw-whitespace-nowrap tw-text-left tw-text-white"
-									aria-controls="vrodos-diary-workspace">
-									<i data-lucide="amphora" class="diary-icon" aria-hidden="true"></i>
-									<span>Find diary</span>
-								</button>
-							<?php endif; ?>
-						</div>
-					</details>
-
-					<div class="tw-w-px tw-h-[45px] tw-bg-white/30 tw-mx-0.5"></div>
-
-					<?php if ( ! VRodos_Project_Type::uses_exhibition_runtime( (string) ( $project_type_slug ?? '' ) ) ) : ?>
-					<div title="An entry point for Actors, they can choose one of multiple points when logging in" class="lightpawnbutton" data-lightPawn="Pawn" draggable="true">
-						<header draggable="false" class="notdraggable">Actor</header>
-						<img draggable="false" class="lighticon notdraggable" style="padding:2px; margin-top:0"
-							src="<?php echo esc_url( VRodos_Path_Manager::image_url( 'lights/pawn.png' ) ); ?>"/>
-					</div>
-
-					<div class="tw-w-px tw-h-[45px] tw-bg-white/30 tw-mx-0.5"></div>
-					<?php endif; ?>
-
-					<div class="lightpawnbutton" data-lightPawn="Sun" draggable="true" title="When adding a Sun, an automatic horizon is added to the scene, negating any Background color you have selected.">
-						<header draggable="false" class="notdraggable">Sun</header>
-						<img draggable="false" class="lighticon notdraggable"
-							src="<?php echo esc_url( VRodos_Path_Manager::image_url( 'lights/sun.png' ) ); ?>"/>
-					</div>
-
-					<div class="lightpawnbutton" data-lightPawn="Lamp" draggable="true" title="The lamp emits lighting close to objects.">
-						<header draggable="false" class="notdraggable">Lamp</header>
-						<img draggable="false" class="lighticon notdraggable"
-							src="<?php echo esc_url( VRodos_Path_Manager::image_url( 'lights/lamp.png' ) ); ?>"/>
-					</div>
-
-					<div class="lightpawnbutton" data-lightPawn="Spot" draggable="true" title="The Spot light is a directional light to a specific target.">
-						<header draggable="false" class="notdraggable">Spot</header>
-						<img draggable="false" class="lighticon notdraggable"
-							src="<?php echo esc_url( VRodos_Path_Manager::image_url( 'lights/spot.png' ) ); ?>"/>
-					</div>
-
-					<div class="lightpawnbutton" data-lightPawn="Ambient" draggable="true" title="Ambient light emits a strong light to illuminate areas.">
-						<header draggable="false" class="notdraggable" style="font-size: 7pt">Ambient</header>
-						<img draggable="false" class="lighticon notdraggable"
-							src="<?php echo esc_url( VRodos_Path_Manager::image_url( 'lights/ambient_light.png' ) ); ?>"/>
-					</div>
-
-					<div class="tw-w-px tw-h-[45px] tw-bg-white/30 tw-mx-0.5"></div>
-
-					<div class="environmentButton">
-						<!--  Dimensionality 2D 3D toggle -->
-						<a id="dim-change-btn"
-							title="Toggle between 2D mode (top view) and 3D mode (view with angle)."
-							class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn toggle-active">3D</a>
-					</div>
-					<?php if ( $can_edit_diary ) : ?>
-						<button type="button" id="excavation-grid-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn" aria-controls="excavation-grid-panel" aria-pressed="false" aria-expanded="false" hidden>Excavation Grid</button>
-						<button type="button" id="excavation-grid-preview-toggle" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
-							aria-label="Show grid areas" aria-pressed="false" title="Show grid areas" hidden>
-							<i data-lucide="square-dashed" class="tw-w-4 tw-h-4" aria-hidden="true"></i>
-						</button>
-					<?php endif; ?>
-					<div class="environmentButton">
-						<button type="button" id="projection-change-btn" class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
-							aria-label="Switch angled 3D view to orthographic projection" aria-pressed="false"
-							title="3D projection: Perspective">PERS</button>
-					</div>
-
-					<!-- The button to start walking in the 3d environment -->
-					<div class="environmentButton">
-						<div id="firstPersonBlocker">
-							<a type="button" id="firstPersonBlockerBtn" data-toggle='on'
-								class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
-								title="First-person preview: W/A/S/D move, drag to look, Q/E adjust height">
-								<i data-lucide="user" class="tw-w-4 tw-h-4"></i>
-							</a>
-						</div>
-					</div>
-
-					<!--  Toggle Around Tour -->
-					<div class="environmentButton">
-						<a type="button" id="toggle-tour-around-btn" data-toggle='off'
-							title="Auto-rotate 3D tour"
-							class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn">
-							<i data-lucide="rotate-ccw" class="tw-w-4 tw-h-4"></i>
-						</a>
-					</div>
-
-					<!-- Scene screenshot -->
-					<div class="environmentButton">
-						<button type="button" id="takeScreenshotBtn"
-								class="EditorToolbarBtnStyle tw-btn tw-btn-sm toggle-btn"
-								title="Take screenshot">
-							<i data-lucide="camera" class="tw-w-4 tw-h-4"></i>
-						</button>
-					</div>
-
-				</div>
-
-				<!-- toggleUIBtn moved into upper toolbar -->
-
 				<!-- Editor Compass -->
-				<div id="scene-editor-compass" class="scene-editor-compass hidable" aria-hidden="true">
+				<div id="scene-editor-compass" class="scene-editor-compass" aria-hidden="true">
 					<div class="scene-editor-compass__card">
 						<div class="scene-editor-compass__rose">
 							<div class="scene-editor-compass__ring"></div>
@@ -484,135 +376,80 @@ extract( $data );
 				require __DIR__ . '/vrodos-edit-3D-scene-HierarchyViewer.php';
 				?>
 
-				<!-- Floating Object Controls Panel -->
-				<div id="object-controls-panel" class="tw-hidden" role="region" aria-labelledby="object-controls-title">
-					<div id="object-controls-header">
-						<i data-lucide="grip-vertical" aria-hidden="true"></i>
-						<div class="object-heading">
-							<div id="object-controls-title">Object controls</div>
-							<div class="object-type"><i data-lucide="box" aria-hidden="true"></i><span id="object-controls-badge" class="tw-hidden"></span></div>
-						</div>
-						<button type="button" id="object-controls-close" title="Close panel" aria-label="Close panel"><i data-lucide="x"></i></button>
+				<div id="transform-bar" hidden role="group" aria-label="Object transform">
+					<div id="object-manipulation-toggle" role="radiogroup" aria-label="Transform tool">
+						<input type="radio" id="translate-switch" name="object-manipulation-switch" value="translate" checked>
+						<label for="translate-switch" title="Move"><i data-lucide="move"></i><span>Move</span></label>
+						<input type="radio" id="rotate-switch" name="object-manipulation-switch" value="rotate">
+						<label for="rotate-switch" title="Rotate"><i data-lucide="rotate-cw"></i><span>Rotate</span></label>
+						<input type="radio" id="scale-switch" name="object-manipulation-switch" value="scale">
+						<label for="scale-switch" title="Scale"><i data-lucide="move-diagonal"></i><span>Scale</span></label>
 					</div>
-
-					<div class="object-controls-body">
-						<div id="object-manipulation-toggle" role="radiogroup" aria-label="Transform tool">
-							<input type="radio" id="translate-switch" name="object-manipulation-switch" value="translate" checked>
-							<label for="translate-switch"><i data-lucide="move"></i>Move</label>
-							<input type="radio" id="rotate-switch" name="object-manipulation-switch" value="rotate">
-							<label for="rotate-switch"><i data-lucide="rotate-cw"></i>Rotate</label>
-							<input type="radio" id="scale-switch" name="object-manipulation-switch" value="scale">
-							<label for="scale-switch"><i data-lucide="move-diagonal"></i>Scale</label>
-						</div>
-						<div class="transform-heading" data-tool="translate">
-							Position
-							<div id="axis-manipulation-buttons">
-								Gizmo
-								<button type="button" id="axis-size-decrease-btn" title="Decrease gizmo size" aria-label="Decrease gizmo size"><i data-lucide="minus"></i></button>
-								<button type="button" id="axis-size-increase-btn" title="Increase gizmo size" aria-label="Increase gizmo size"><i data-lucide="plus"></i></button>
-							</div>
-						</div>
-						<div class="transform-heading" data-tool="rotate">Rotation <small>15° steps</small></div>
-						<div class="transform-heading" data-tool="scale">
-							Scale factors
-							<label for="scaleLockCheckbox"><i data-lucide="link-2"></i>Uniform
-								<input type="checkbox" id="scaleLockCheckbox" name="scaleLockCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm" checked>
-							</label>
-						</div>
-						<div id="numerical_gui-container"></div>
-
-						<details id="metric-panel" name="object-inspector" open hidden>
-							<summary><i data-lucide="chevron-right"></i>Dimensions<small id="metric-summary"></small></summary>
-							<div id="metric-size" title="Model axes at the current scale, before placement rotation">
-								<span>Width<b></b></span><span>Height<b></b></span><span>Depth<b></b></span>
-							</div>
-							<div id="metric-actions">
-								<button type="button" id="metric-start"><i data-lucide="ruler"></i>Calibrate scale</button>
-								<button type="button" id="metric-frame"><i data-lucide="maximize"></i>Fit model in view</button>
-							</div>
-							<div id="metric-calibration" hidden>
-								<div class="calibration-heading">
-									<i data-lucide="ruler"></i>Calibrate scale
-									<span id="metric-status" role="status"></span>
-								</div>
-								<div id="metric-entry" hidden>
-									<label for="metric-distance">Real distance</label>
-									<input id="metric-distance" type="number" step="any" min="0" required>
-									<select id="metric-unit" aria-label="Distance unit">
-										<option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
-									</select>
-								</div>
-								<div class="calibration-actions">
-									<button type="button" id="metric-cancel">Cancel</button>
-									<button type="button" id="metric-apply">Apply scale</button>
-								</div>
-							</div>
-						</details>
-
-						<details id="object-properties-container" name="object-inspector" style="display:none;">
-							<summary><i data-lucide="chevron-right"></i>Scene settings<small id="object-settings-summary"></small></summary>
-							<?php require __DIR__ . '/vrodos-edit-3D-scene-Popups.php'; ?>
-							<div id="object-category-settings"></div>
-							<div id="object-physical-settings"></div>
-						</details>
+					<div id="numerical_gui-container"></div>
+					<button type="button" id="translation-snap" data-tool="translate" title="Snap movement to 10 cm" aria-label="Snap movement to 10 cm" aria-pressed="false"><i data-lucide="magnet"></i></button>
+					<div class="transform-heading" data-tool="scale">
+						<label for="scaleLockCheckbox"><i data-lucide="link-2"></i>Uniform
+							<input type="checkbox" id="scaleLockCheckbox" name="scaleLockCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm" checked>
+						</label>
+					</div>
+					<div id="axis-manipulation-buttons" role="group" aria-label="Gizmo size" title="Gizmo size">
+						<button type="button" id="axis-size-decrease-btn" title="Decrease gizmo size" aria-label="Decrease gizmo size"><i data-lucide="minus"></i></button>
+						<i data-lucide="axis-3d" aria-hidden="true"></i>
+						<button type="button" id="axis-size-increase-btn" title="Increase gizmo size" aria-label="Increase gizmo size"><i data-lucide="plus"></i></button>
 					</div>
 				</div>
 
-				<!-- Pause rendering-->
-				<div id="divPauseRendering" class="pauseRenderingDivStyle">
-					<a id="pauseRendering" class="tw-btn tw-btn-sm tw-btn-primary"
-						title="Pause rendering">
-						<i data-lucide="play" style="width:18px; height:18px;"></i>
-					</a>
+				<div id="metric-calibration" hidden>
+					<div class="calibration-heading">
+						<i data-lucide="ruler"></i>Calibrate scale
+						<span id="metric-status" role="status"></span>
+					</div>
+					<div id="metric-entry" hidden>
+						<label for="metric-distance">Real distance</label>
+						<input id="metric-distance" type="number" step="any" min="0" required>
+						<select id="metric-unit" aria-label="Distance unit">
+							<option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+						</select>
+					</div>
+					<div class="calibration-actions">
+						<button type="button" id="metric-cancel">Cancel</button>
+						<button type="button" id="metric-apply">Apply scale</button>
+					</div>
 				</div>
 
-
-				<!--  Make form to submit user changes -->
+				<!-- Loading status -->
 				<div id="progressWrapper" class="VrInfoPhpStyle" style="visibility: visible">
 					<div id="progress" class="ProgressContainerStyle tw-text-slate-300 tw-text-base">
 					</div>
 
 					<div id="result_download" class="result"></div>
 				</div>
-				<div id="editorPreviewLoadActions" class="tw-hidden tw-space-y-2" style="position:absolute;right:16px;bottom:16px;z-index:30;max-width:320px;max-height:40%;overflow:auto" aria-live="polite"></div>
+				<div id="editorPreviewLoadActions" class="tw-hidden tw-space-y-2" aria-live="polite"></div>
 
-
-				<!--  Asset browse Left panel  -->
-
-				<!-- The panel -->
-				<div class="filemanager" id="assetBrowserToolbar">
-
-					<!-- Open/Close button (Nested for seamless extension) -->
-					<a id="bt_close_file_toolbar" data-toggle="on" type="button"
-					   class="AssetsToggleStyle AssetsToggleOn hidable"
-					   title="Toggle asset viewer">
-						<div class="tw-flex tw-items-center tw-justify-center">
-							<i data-lucide="chevron-left" class="tw-w-3 tw-h-3"></i>
-						</div>
-					</a>
-
-					<!-- Categories of assets -->
-					<div id="assetCategTab" class="AssetCategoryTabStyle">
-						<button id="allAssetsViewBt" class="tablinks tw-btn tw-btn-xs tw-btn-ghost active">All</button>
-					</div>
-
+				<!-- Asset tray -->
+				<section class="filemanager closed" id="assetBrowserToolbar" aria-label="Assets">
+					<div class="workspace-resize" data-resize="tray" role="separator" aria-label="Resize assets" aria-orientation="horizontal" tabindex="0"></div>
 					<div class="AssetBrowserFilterRow">
+						<strong><i data-lucide="folder"></i>Assets</strong>
 						<!-- Asset visibility -->
 						<div class="AssetVisibilityFilterStyle" role="group" aria-label="Filter assets by visibility">
 							<button type="button" class="asset-visibility-filter active" data-asset-visibility-filter="all" aria-pressed="true" title="Show private and shared assets">All</button>
 							<button type="button" class="asset-visibility-filter" data-asset-visibility-filter="private" aria-pressed="false" title="Show private assets">Private</button>
 							<button type="button" class="asset-visibility-filter" data-asset-visibility-filter="shared" aria-pressed="false" title="Show assets shared across projects">Shared</button>
 						</div>
-
-						<!-- Expandable asset search -->
-						<div class="search AssetSearchStyle">
-							<input id="assetBrowserSearchInput" type="search" placeholder="Find assets..." aria-label="Search assets" />
-							<button type="button" class="asset-search-toggle" aria-controls="assetBrowserSearchInput" aria-expanded="false" title="Search assets">
-								<i data-lucide="search"></i>
-							</button>
-						</div>
+						<details id="asset-categories">
+							<summary title="Filter by category" aria-label="Filter by category"><i data-lucide="funnel"></i></summary>
+							<div id="assetCategTab" class="workspace-menu">
+								<button id="allAssetsViewBt" class="tablinks active" type="button">All categories</button>
+							</div>
+						</details>
+						<label class="search AssetSearchStyle"><i data-lucide="search"></i><input id="assetBrowserSearchInput" type="search" placeholder="Find assets" aria-label="Search assets"></label>
+						<a id="addNewAssetBtnAssetsList" title="Add new private asset"
+							href="<?php echo esc_url( get_permalink( $newAssetPage[0]->ID ) . $parameter_pass . $project_id . '&vrodos_scene=' . $current_scene_id . '&scene_type=scene&preview=0&singleproject=true' ); ?>">
+							<i data-lucide="plus" class="tw-w-5 tw-h-5"></i><span>New asset</span></a>
+						<button type="button" id="asset-pin" title="Keep assets open after placement" aria-label="Pin assets" aria-pressed="false"><i data-lucide="pin"></i></button>
+						<button type="button" id="asset-close" title="Close assets" aria-label="Close assets"><i data-lucide="chevron-down"></i></button>
 					</div>
-
 					<ul id="filesList" class="data">
 						<?php /* Skeleton placeholders — removed by JS when real assets arrive */ ?>
 						<?php for ( $i = 0; $i < 6; $i++ ) : ?>
@@ -623,28 +460,8 @@ extract( $data );
 						</li>
 						<?php endfor; ?>
 					</ul>
-
-					<!-- ADD NEW ASSET FROM ASSETS LIST -->
-					<a id="addNewAssetBtnAssetsList"
-					   class="tw-flex tw-items-center tw-justify-center tw-w-10 tw-h-10 tw-btn-secondary tw-bg-secondary tw-text-white tw-rounded-full tw-shadow-lg hover:tw-bg-secondary-focus tw-transition-all tw-absolute tw-bottom-4 tw-right-4 tw-z-[1001]"
-					   title="Add new private asset"
-					   href="<?php echo esc_url( get_permalink( $newAssetPage[0]->ID ) . $parameter_pass . $project_id . '&vrodos_scene=' . $current_scene_id . '&scene_type=scene&preview=0&singleproject=true' ); ?>">
-						<i data-lucide="plus" class="tw-w-5 tw-h-5"></i>
-					</a>
-
-				</div>
-
-				<!-- Popups are now inside the floating Object Controls panel -->
-
-				<!-- Scenes Drawer Wrapper for dynamic centering -->
-				<div id="scenesDrawerWrapper" class="tw-absolute tw-bottom-0 tw-left-[320px] tw-z-[1000] tw-flex tw-flex-col tw-items-center">
-					<!--  Open/Close Scene list panel-->
-					<a id="scenesList-toggle-btn" data-toggle='on' type="button" class="scenesListToggleStyle scenesListToggleOn hidable" title="Toggle scenes list">
-						<div class="tw-flex tw-items-center tw-justify-center">
-							<i data-lucide="chevron-down" class="tw-w-3 tw-h-3"></i>
-						</div>
-					</a>
-
+				</section>
+				<div id="scenesDrawerWrapper" class="closed-drawer">
 					<!-- Scenes Credits and Main menu List -->
 					<?php require __DIR__ . '/vrodos-edit-3D-scene-OtherScenes.php'; ?>
 				</div>

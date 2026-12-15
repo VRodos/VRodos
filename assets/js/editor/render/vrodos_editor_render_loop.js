@@ -48,10 +48,6 @@ VRODOS.api = VRODOS.api || {};
         );
     }
 
-    function hasAutoRotate(envir) {
-        return !isAvatarControlsEnabled() && !envir.is2d && Boolean(envir.orbitControls?.autoRotate);
-    }
-
     function mixerIsActive(mixer) {
         const root = mixer.getRoot();
         return mixer.timeScale !== 0 && root.parent && VRODOS.editorRender.isObjectVisible(root);
@@ -87,7 +83,7 @@ VRODOS.api = VRODOS.api || {};
 
     function updateOrbitControls(envir, deltaSeconds) {
         const orbitControls = envir.orbitControls || null;
-        if (isAvatarControlsEnabled() || !orbitControls || (!orbitControls.enableDamping && !hasAutoRotate(envir))) {
+        if (isAvatarControlsEnabled() || !orbitControls?.enableDamping) {
             return;
         }
 
@@ -301,7 +297,6 @@ VRODOS.api = VRODOS.api || {};
         return (isAvatarControlsEnabled() && VRODOS.api.hasAvatarMovement()) ||
             isTransformDragging() ||
             (loop.cameraInteractionNeedsFinalFrame && isCameraInteractionActiveForLoop(loop)) ||
-            hasAutoRotate(envir) ||
             hasActiveAnimation(envir);
     };
 

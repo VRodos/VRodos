@@ -1,4 +1,5 @@
 <aside id="right-elements-panel" aria-label="Scene sidebar">
+    <div class="workspace-resize" data-resize="dock" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" tabindex="0"></div>
     <div class="sidebar-head">
         <div role="tablist" aria-label="Scene tools" class="scene-segments">
             <button type="button" id="hierarchy-viewer-title" role="tab" aria-selected="true" aria-controls="hierarchy-viewer-container">
@@ -8,7 +9,7 @@
                 <i data-lucide="sliders-horizontal"></i>Scene options
             </button>
         </div>
-        <button id="bt_close_hierarchy_toolbar" data-toggle="on" type="button" class="HierarchyToggleOn"
+        <button id="bt_close_hierarchy_toolbar" type="button"
                 aria-label="Toggle scene sidebar" aria-expanded="true" title="Toggle scene sidebar">
             <i data-lucide="chevron-last"></i>
         </button>
@@ -156,5 +157,34 @@
             <label class="scene-option">Global chat<input type="checkbox" id="enableGeneralChatCheckbox" name="enableGeneralChatCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm"></label>
             <label class="scene-option">Avatar selection<input type="checkbox" id="enableAvatarCheckbox" name="enableAvatarCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm"></label>
         </details>
+    </div>
+    <div id="object-controls-panel" class="tw-hidden" role="region" aria-labelledby="object-controls-title">
+        <div id="object-controls-header">
+            <div class="object-heading">
+                <div id="object-controls-title">Object controls</div>
+                <div class="object-type"><i data-lucide="box" aria-hidden="true"></i><span id="object-controls-badge" class="tw-hidden"></span></div>
+            </div>
+            <button type="button" id="object-controls-close" title="Close panel" aria-label="Close panel"><i data-lucide="x"></i></button>
+        </div>
+
+        <div class="object-controls-body">
+            <details id="metric-panel" name="object-inspector" open hidden>
+                <summary><i data-lucide="chevron-right"></i>Dimensions<small id="metric-summary"></small></summary>
+                <div id="metric-size" title="Model axes at the current scale, before placement rotation">
+                    <span>Width<b></b></span><span>Height<b></b></span><span>Depth<b></b></span>
+                </div>
+                <div id="metric-actions">
+                    <button type="button" id="metric-start"><i data-lucide="ruler"></i>Calibrate scale</button>
+                    <button type="button" id="metric-frame"><i data-lucide="maximize"></i>Fit model in view</button>
+                </div>
+            </details>
+
+            <details id="object-properties-container" name="object-inspector" style="display:none;">
+                <summary><i data-lucide="chevron-right"></i>Scene settings<small id="object-settings-summary"></small></summary>
+                <?php require __DIR__ . '/vrodos-edit-3D-scene-Popups.php'; ?>
+                <div id="object-category-settings"></div>
+                <div id="object-physical-settings"></div>
+            </details>
+        </div>
     </div>
 </aside>

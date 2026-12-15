@@ -74,9 +74,8 @@
 }
 #metric-bar {
 	position: absolute;
-	top: 108px;
-	left: 50%;
-	transform: translateX(-50%);
+	bottom: calc(var(--tray-space) + 18px);
+	left: 18px;
 	background: rgb(15 23 42 / 88%);
 	border-radius: 4px;
 	color: white;
@@ -106,29 +105,30 @@
 	font: 600 14px/1.3 "Segoe UI", system-ui, sans-serif;
 }
 #vr_editor_main_div canvas[data-calibrating] { cursor: crosshair; }
-/* Floating scene inspector. The header stays reachable on short screens. */
-#object-controls-panel {
+/* Inspector and viewport controls */
+:is(#object-controls-panel, #transform-bar, #metric-calibration) {
 	--line: #435060;
 	--muted: #b1bdcc;
 	--action: #68e6c6;
 	--field: #151e2a;
-	position: fixed;
-	z-index: 9999;
-	width: min(384px, calc(100vw - 16px));
-	max-height: calc(100dvh - 48px);
-	flex-direction: column;
-	background: #202a37;
 	color: #f5f7fb;
-	border-radius: 13px;
-	box-shadow: 0 12px 36px #07111f45;
 	font: 600 14px/1.35 "Segoe UI", system-ui, sans-serif;
 	font-variant-numeric: tabular-nums;
 	color-scheme: dark;
 }
+#object-controls-panel {
+	flex-direction: column;
+	max-height: 57%;
+	min-height: 0;
+	margin: 0 -12px -12px;
+	border-top: 1px solid var(--line);
+	background: #192735;
+}
+#scene-options:not([hidden]) ~ #object-controls-panel { display: none; }
 #object-controls-panel:not(.tw-hidden) { display: flex; }
-#object-controls-panel [hidden] { display: none !important; }
-#object-controls-panel :is(svg, i) { width: 18px; height: 18px; flex: none; }
-#object-controls-panel :where(button:not(.tw-btn)) {
+:is(#object-controls-panel, #transform-bar, #metric-calibration) [hidden] { display: none !important; }
+:is(#object-controls-panel, #transform-bar, #metric-calibration) :is(svg, i) { width: 18px; height: 18px; flex: none; }
+:is(#object-controls-panel, #transform-bar, #metric-calibration) :where(button:not(.tw-btn)) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -141,7 +141,7 @@
 	font: inherit;
 	cursor: pointer;
 }
-#object-controls-panel button:disabled { opacity: .45; cursor: default; }
+:is(#object-controls-panel, #transform-bar, #metric-calibration) button:disabled { opacity: .45; cursor: default; }
 #object-controls-panel button:not(:disabled):hover { background-color: #ffffff10; }
 #object-controls-panel :is(button, summary, select, textarea, input):focus-visible,
 #object-manipulation-toggle input:focus-visible + label {
@@ -153,11 +153,8 @@
 	align-items: flex-start;
 	gap: 11px;
 	padding: 10px 13px 12px;
-	cursor: move;
 	user-select: none;
-	touch-action: none;
 }
-#object-controls-header > svg { width: 22px; height: 22px; margin-top: 3px; color: #d3dae6; }
 .object-heading { min-width: 0; flex: 1; }
 #object-controls-title, #object-controls-badge { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #object-controls-title { font-weight: 700; font-size: 18px; }
@@ -175,20 +172,18 @@
 #object-manipulation-toggle {
 	display: flex;
 	position: relative;
-	background: #2b3543;
-	border: 1px solid var(--line);
-	border-radius: 10px;
+	flex: none;
 }
 #object-manipulation-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #object-manipulation-toggle label {
-	flex: 1;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	height: 38px;
+	gap: 7px;
+	padding: 0 12px;
+	height: 34px;
 	cursor: pointer;
-	border-radius: 9px;
+	border-radius: 6px;
 	font-weight: 650;
 }
 #object-manipulation-toggle label:hover { background: #ffffff09; }
@@ -201,7 +196,7 @@
 	font-size: 16px;
 	font-weight: 700;
 }
-.transform-heading { justify-content: space-between; min-height: 26px; margin: 11px 0 7px; }
+.transform-heading { min-height: 26px; }
 .transform-heading label, #axis-manipulation-buttons, #object-controls-panel small {
 	display: flex;
 	align-items: center;
@@ -210,19 +205,19 @@
 	font-weight: 600;
 	font-size: 13px;
 }
-#axis-manipulation-buttons { font-size: 12px; gap: 4px; }
-#object-controls-panel #axis-manipulation-buttons button { background: #ffffff0a; }
-#object-controls-panel #axis-manipulation-buttons svg { width: 15px; height: 15px; }
-#object-controls-panel #axis-manipulation-buttons button:hover { color: var(--action); }
-#object-controls-panel .tw-toggle {
+#axis-manipulation-buttons { gap: 4px; padding-left: 10px; border-left: 1px solid var(--line); }
+#axis-manipulation-buttons button { width: 26px; height: 28px; background: #ffffff0a; }
+#axis-manipulation-buttons svg { width: 15px; height: 15px; }
+#axis-manipulation-buttons button:hover { color: var(--action); }
+:is(#object-controls-panel, #transform-bar, #metric-calibration) .tw-toggle {
 	--tglbg: #556477;
 	color: white;
 	border-color: var(--tglbg);
 }
-#object-controls-panel .tw-toggle:checked { --tglbg: #0bb584; }
+:is(#object-controls-panel, #transform-bar, #metric-calibration) .tw-toggle:checked { --tglbg: #0bb584; }
 
 /* Keep lil-gui's native controls and scrub listeners in one three-axis row. */
-#numerical_gui-container { margin-bottom: 16px; }
+#numerical_gui-container { width: 386px; min-width: 0; }
 #numerical_gui-container .lil-gui { background: none; font: inherit; }
 #numerical_gui-container .lil-children, #metric-size {
 	display: flex;
@@ -237,9 +232,9 @@
 	margin: 0;
 	padding: 0;
 }
-#object-controls-panel:has(#translate-switch:checked) [data-tool]:not([data-tool="translate"]),
-#object-controls-panel:has(#rotate-switch:checked) [data-tool]:not([data-tool="rotate"]),
-#object-controls-panel:has(#scale-switch:checked) [data-tool]:not([data-tool="scale"]) { display: none; }
+#transform-bar:has(#translate-switch:checked) [data-tool]:not([data-tool="translate"]),
+#transform-bar:has(#rotate-switch:checked) [data-tool]:not([data-tool="rotate"]),
+#transform-bar:has(#scale-switch:checked) [data-tool]:not([data-tool="scale"]) { display: none; }
 #numerical_gui-container .lil-name, .transform-unit {
 	position: absolute;
 	top: 0;
@@ -282,8 +277,8 @@
 #numerical_gui-container .wide-number { flex-basis: 100%; }
 #numerical_gui-container .wide-number input { font-size: 15px; padding: 0 24px; }
 #numerical_gui-container input:focus { outline: none; border-color: var(--action); }
-#object-controls-panel .vrodos-transform-shortcut { color: #dde6f3; background: #2b3747; border: 1px solid var(--line); min-height: 26px; }
-#object-controls-panel .vrodos-transform-shortcut svg { width: 16px; height: 16px; }
+#transform-bar .vrodos-transform-shortcut { color: #dde6f3; background: #2b3747; border: 1px solid var(--line); min-height: 26px; }
+#transform-bar .vrodos-transform-shortcut svg { width: 16px; height: 16px; }
 
 #object-controls-panel details { border-top: 1px solid var(--line); }
 #object-controls-panel summary { cursor: pointer; min-height: 44px; list-style: none; padding: 6px 3px; }
@@ -296,47 +291,14 @@
 #metric-size b { display: block; font-weight: 700; font-size: 16px; color: #f5f7fb; margin-top: 3px; }
 #metric-actions, .calibration-actions { display: flex; justify-content: space-evenly; gap: 6px; margin: 11px 0; }
 #metric-actions, #object-controls-panel #inspectDecorationCollider { color: var(--action); }
-#metric-calibration { margin: 12px 0; border-top: 1px solid var(--line); }
+#metric-calibration { width: min(370px, 96%); padding: 4px 14px; }
 #metric-calibration .calibration-heading { display: flex; align-items: center; gap: 7px; color: var(--action); margin: 11px 0; }
 #metric-status { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
 #metric-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) 70px; gap: 8px; align-items: center; }
 .calibration-actions { justify-content: flex-end; }
-#object-controls-panel .calibration-actions button { flex: 1; padding: 7px 15px; background: #354354; }
-#object-controls-panel #metric-apply { background: #0b976f; }
+#metric-calibration .calibration-actions button { flex: 1; padding: 7px 15px; background: #354354; }
+#metric-calibration #metric-apply { background: #0b976f; }
 #metric-entry[hidden] + .calibration-actions #metric-apply { display: none; }
-
-/* rightPanelToggleOnOff*/
-.scenesListToggleStyle {
-	position: absolute;
-	bottom: 0;
-	width: 40px;
-	left: 0;
-	z-index: 1001;
-	min-width: 30px;
-	height: 120px;
-	padding: 0;
-	display: flex;
-}
-
-.scenesListToggleStyle i {
-	display: block;
-	cursor: pointer;
-}
-
-.scenesListToggleOn {
-	height: 120px;
-}
-
-.scenesListToggleOff {
-	height: 4%;
-}
-
-
-#compileGameBtn {
-	height: 20px;
-	line-height: 1.4em;
-}
-
 
 .HeaderButtonStyle {
 	float: right;
@@ -402,7 +364,7 @@
 #object-properties-container .light-shadows { margin: 8px 0; }
 .prop-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .prop-label { flex: 0 0 36%; line-height: 1.25; }
-#object-controls-panel :is(.prop-select, .prop-input, #metric-entry input, #metric-unit, .prop-row input[type=color]) {
+#metric-entry input, #metric-unit, #object-controls-panel :is(.prop-select, .prop-input, .prop-row input[type=color]) {
 	width: 100%;
 	min-width: 0;
 	flex: 1;
@@ -447,63 +409,12 @@
 	#metric-size b { font-size: 13px; }
 }
 
-/* leftPanelToggleOnOff*/
-.AssetsToggleStyle {
-	position: absolute;
-	width: 18px !important;
-	height: 48px !important;
-	right: -18px !important;
-	left: auto !important;
-	top: 50% !important;
-	bottom: auto !important;
-	transform: translateY(-50%);
-	z-index: 1001;
-	cursor: pointer;
-	padding: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background-color: rgba(15, 23, 42, 0.25) !important;
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-	border: 1px solid rgba(255, 255, 255, 0.07);
-	border-left: none;
-	border-radius: 0 8px 8px 0 !important;
-	transition: background-color 0.2s ease;
-}
-
-.AssetsToggleStyle:hover {
-	background-color: rgba(15, 23, 42, 0.2) !important;
-	transform: translateY(-50%) !important;
-}
-
-.AssetsToggleStyle i, .AssetsToggleStyle svg {
-	color: rgba(255, 255, 255, 0.7) !important;
-}
-
-.AssetsToggleStyle:hover i, .AssetsToggleStyle:hover svg {
-	color: rgba(255, 255, 255, 0.9) !important;
-}
-
-
-.AssetCategoryTabStyle {
-	background-color: rgba(255,255,255,0.12);
-	padding: 0;
-}
-
-
-
-/* Scene sidebar */
-#vrodos-scene-editor {
-	--scene-sidebar-width: min(360px, 100vw);
-}
-
 #right-elements-panel {
 	--line: #54677b;
 	--mint: #73f3d2;
 	--field: #121e2a;
 	position: absolute;
-	inset: 44px 0 0 auto;
+	inset: var(--toolbar-height) 0 0 auto;
 	z-index: 1000;
 	width: var(--scene-sidebar-width);
 	display: flex;
@@ -521,13 +432,13 @@
 
 #right-elements-panel.closed { transform: translateX(100%); }
 #right-elements-panel [hidden] { display: none !important; }
-#right-elements-panel :is(button, input, select) { font: inherit; color: inherit; }
-#right-elements-panel :is(button, summary, select) { cursor: pointer; }
-#right-elements-panel button { border: 0; background: transparent; padding: 0; }
-#right-elements-panel button:disabled { opacity: .46; cursor: not-allowed; }
-#right-elements-panel button:enabled:hover { background-color: #ffffff10; }
+#right-elements-panel :is(button, input, select):where(:not(#object-controls-panel *)) { font: inherit; color: inherit; }
+#right-elements-panel :is(button, summary, select):where(:not(#object-controls-panel *)) { cursor: pointer; }
+#right-elements-panel button:where(:not(#object-controls-panel *)) { border: 0; background: transparent; padding: 0; }
+#right-elements-panel button:disabled:where(:not(#object-controls-panel *)) { opacity: .46; cursor: not-allowed; }
+#right-elements-panel button:enabled:hover:where(:not(#object-controls-panel *)) { background-color: #ffffff10; }
 #right-elements-panel svg { width: 18px; height: 18px; flex: none; stroke-width: 1.65; }
-#right-elements-panel summary {
+#right-elements-panel summary:where(:not(#object-controls-panel *)) {
 	list-style: none;
 	display: flex;
 	gap: 10px;
@@ -855,21 +766,21 @@
 #FogDensitySlider { accent-color: var(--mint); }
 @media (max-width: 350px) {
 	#right-elements-panel { padding: 8px; }
+	#object-controls-panel { margin: 0 -8px -8px; }
 	#right-elements-panel [role="tab"] svg { display: none; }
 }
 
 .scene-editor-compass {
 	position: absolute;
-	top: calc(var(--wp-admin-bar-height, 0px) + 18px);
-	right: calc(var(--scene-sidebar-width) + 16px);
+	top: calc(var(--toolbar-height) + 12px);
+	right: calc(var(--dock-space) + 16px);
 	z-index: 1000;
 	pointer-events: none;
-	transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+	transform: scale(.8);
+	transform-origin: top right;
 }
 
-.scene-editor-compass.panel-closed {
-	right: 22px;
-}
+#vr_editor_main_div:has(#right-elements-panel.closed) .scene-editor-compass { right: 36px; }
 
 .scene-editor-compass__card {
 	width: 88px;
@@ -984,173 +895,6 @@
 	transform: translateY(-50%);
 }
 
-.ThirdPersonVrWalkInButtonStyle {
-	width: 25%;
-	min-width: 20px;
-	padding-top: 4px;
-}
-
-/*row3*/
-.ObjectManipulationToggle {
-	background: transparent;
-	display: inline-flex;
-}
-
-.ObjectManipulationToggle input {
-	position: absolute !important;
-	clip: rect(0, 0, 0, 0);
-	height: 1px;
-	width: 1px;
-	border: 0;
-	overflow: hidden;
-}
-
-.ObjectManipulationToggle label {
-	width: 80px;
-	background-color: #e4e4e4;
-	color: rgba(0, 0, 0, 0.6);
-	font-size: 12px;
-	font-weight: normal;
-	text-align: center;
-	text-shadow: none;
-	padding: 3px 8px;
-	border: 1px solid rgba(0, 0, 0, 0.2);
-	-webkit-box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px rgba(255, 255, 255, 0.1);
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px rgba(255, 255, 255, 0.1);
-	-webkit-transition: all 0.1s ease-in-out;
-	-moz-transition: all 0.1s ease-in-out;
-	-ms-transition: all 0.1s ease-in-out;
-	-o-transition: all 0.1s ease-in-out;
-	transition: all 0.1s ease-in-out;
-}
-
-.ObjectManipulationToggle label:hover {
-	cursor: pointer;
-}
-
-.ObjectManipulationToggle input:checked+label {
-	background-color: #3f51b5;
-	color: #ffffff;
-	-webkit-box-shadow: none;
-	box-shadow: none;
-}
-
-.ObjectManipulationToggle label:first-of-type {
-	border-radius: 0 0 0 0;
-}
-
-.ObjectManipulationToggle label:last-of-type {
-	border-radius: 0 0 0 0;
-}
-
-/*row5 Axis size*/
-.AxisManipulationBtns {
-	margin-left: 10px;
-	margin-top: 3px;
-}
-
-.ToggleUIButtonStyle {
-	position: absolute;
-	top: 64px;
-	left: 25%;
-	z-index: 1000;
-	background: transparent;
-	-webkit-appearance: none;
-	-moz-appearance: none;
-	appearance: none;
-}
-
-.ToggleUIButtonStyle i {
-	font-size: 30px;
-	cursor: pointer;
-}
-
-.RemoveAssetFromSceneBtnStyle {
-	position: absolute;
-	left: 372px;
-	top: 40px;
-	width: 48px;
-	min-width: 0;
-	padding: 0;
-	margin: 0;
-}
-
-.SaveSceneBtnStyle {
-	position: absolute;
-	right: 1px;
-	top: 2px;
-	padding: 0;
-	margin: 0;
-	/*width: 130px;*/
-}
-
-.environmentBar {
-	position: absolute;
-	left: 330px; /* Offset from fixed sidebar */
-	top: 48px;
-	height: auto;
-	min-height: 40px;
-	width: auto;
-	align-items: center;
-	padding: 4px 12px;
-	background-color: rgba(15, 23, 42, 0.3);
-	backdrop-filter: blur(4px);
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	z-index: 1001;
-}
-
-#create-object-menu {
-	flex-shrink: 0;
-}
-
-#create-object-menu > summary {
-	flex-wrap: nowrap;
-	white-space: nowrap;
-	width: max-content;
-}
-
-
-.SaveBtnContainerStyle {
-	text-align: center;
-}
-
-
-.RemoveAssetFromSceneBtnStyle i,
-.VrEditorOptionsBtnStyle i,
-.EditorTourToggleBtn a i,
-.ThirdPersonVrWalkInButtonStyle a i {
-	padding-top: 4px;
-}
-
-
-.pauseRenderingDivStyle {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	width: 40px;
-	padding: 0;
-	margin: 0;
-	z-index: 999;
-	display: none;
-}
-
-#pauseRendering {
-	width: 40px;
-	min-width: 30px;
-	padding: 4px 0 0 0;
-	margin: 0;
-	background: gray;
-}
-
-.AxisManipulationBtns a {
-	min-width: 0;
-	margin: 0 0 0 0;
-	height: 18px;
-	vertical-align: top;
-	line-height: 1.5em;
-}
-
 #vrodos-scene-editor button,
 #vrodos-scene-editor [type="button"],
 #vrodos-scene-editor [type="reset"],
@@ -1161,19 +905,6 @@
 }
 
 /*CARD STYLING*/
-#scenesInsideVREditor {
-	position: absolute;
-	display: inline-flex;
-	height: 120px;
-	width: auto;
-	left: 0;
-	bottom: 0;
-	z-index: 500;
-	background: rgba(0, 0, 0, 0.12);
-	padding-top: 5px;
-	padding-right: 20px;
-}
-
 .SceneCardContainer {
 	width: 150px;
 	padding-left: 20px;
@@ -1236,41 +967,6 @@
 	overflow: hidden;
 }
 
-#save-scene-elements {
-	width: auto;
-	display: flex;
-	align-items: center;
-	gap: 1.5rem;
-}
-
-#save-scene-button {
-	color: #ffffff;
-	opacity: 0.9;
-	position: relative;
-	font-size: 0.75rem;
-	font-weight: 700;
-	text-transform: uppercase;
-	cursor: pointer;
-}
-
-#undo-scene-button {
-	color: #ffffff;
-	opacity: 0.6;
-	cursor: pointer;
-	transition: opacity 0.2s;
-}
-
-#undo-scene-button:hover, #redo-scene-button:hover, #save-scene-button:hover {
-	opacity: 1;
-}
-
-#redo-scene-button {
-	color: #ffffff;
-	opacity: 0.6;
-	cursor: pointer;
-	transition: opacity 0.2s;
-}
-
 /* Lights Drag and Drop bar*/
 /* Prevent the text contents of draggable elements from being selectable. */
 [draggable] {
@@ -1283,56 +979,6 @@
 	-webkit-user-drag: element;
 }
 
-
-.environmentButton {
-	float: left;
-	min-width: 20px;
-	margin-left: 2px;
-}
-
-.lightpawnbutton {
-	height: 42px;
-	width: 40px;
-	float: left;
-	background-color: #ccc;
-	-webkit-border-radius: 10px;
-	-ms-border-radius: 10px;
-	-moz-border-radius: 10px;
-	border-radius: 10px;
-	text-align: center;
-	cursor: move;
-	vertical-align: center;
-}
-
-.lightpawnbutton:not(:last-child) {
-	margin-right: 2px;
-}
-
-.lightpawnbutton header {
-	color: #fff;
-	text-shadow: #000 0 1px;
-	padding: 1px;
-	background: black;
-	font-size: 8pt;
-	-webkit-border-top-left-radius: 10px;
-	-moz-border-radius-topleft: 10px;
-	-ms-border-radius-topleft: 10px;
-	border-top-left-radius: 10px;
-	-webkit-border-top-right-radius: 10px;
-	-ms-border-top-right-radius: 10px;
-	-moz-border-radius-topright: 10px;
-	border-top-right-radius: 10px;
-}
-
-.lightpawnbutton.over {
-	border: 2px dashed #000;
-}
-
-.lighticon {
-	width: 20px;
-	margin-top: 3px;
-	margin-bottom: 2px;
-}
 
 body#vrodos-scene-editor .custom-header {
 	display: none;
@@ -1365,20 +1011,6 @@ body#vrodos-scene-editor #content {
 	border-bottom: 1px solid rgba(0, 0, 0, 0.3);
 	box-shadow: none;
 	border-radius: 0;
-}
-
-/* Shared frosted glass for the editor header and asset drawer. */
-#vrodos-scene-editor .scene_editor_upper_toolbar,
-#vrodos-scene-editor .filemanager {
-	background-color: rgba(15, 23, 42, 0.25) !important;
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.scene_editor_upper_toolbar {
-	position: fixed;
-	z-index: 1000;
 }
 
 #sceneInfoBreadcrump {
@@ -1581,6 +1213,268 @@ body.admin-bar #vr_editor_main_div {
 	top: 32px;
 }
 
-body.admin-bar .scene_editor_upper_toolbar {
-	top: 32px;
+/* The canvas stays full size. Floating controls follow the unobstructed area. */
+#vr_editor_main_div {
+	--toolbar-height: 50px;
+	--scene-sidebar-width: min(var(--dock-size, 368px), max(320px, 42vw), 100vw);
+	--dock-space: var(--scene-sidebar-width);
+	--tray-height: clamp(150px, var(--tray-size, 220px), 45dvh);
+	--tray-space: 0px;
+	--workspace-center: calc((100% - var(--dock-space)) / 2);
+	--workspace-edge: #425669;
+	--workspace-surface: #162431;
+	--workspace-active: #078873;
+}
+#vr_editor_main_div:has(#right-elements-panel.closed),
+#vr_editor_main_div.workspace-focused { --dock-space: 0px; }
+#vr_editor_main_div:not(.workspace-focused):has(#assetBrowserToolbar:not(.closed, [inert])) {
+	--tray-space: var(--tray-height);
+}
+#vr_editor_main_div.workspace-focused :is(#right-elements-panel, #assetBrowserToolbar, #vrodos-diary-workspace, #vrodos-diary-timeline),
+#vr_editor_main_div:has(#excavation-grid-panel:not([hidden])) #assetBrowserToolbar { display: none; }
+.workspace-resize {
+	position: absolute;
+	z-index: 1;
+	touch-action: none;
+	user-select: none;
+}
+.workspace-resize[data-resize=dock] { inset: 0 auto 0 -4px; width: 9px; cursor: ew-resize; }
+.workspace-resize[data-resize=tray] { inset: -4px 0 auto; height: 9px; cursor: ns-resize; }
+.workspace-resize:is(:hover, :focus-visible, :active) { background: #5eead466; }
+
+.scene_editor_upper_toolbar, #assetBrowserToolbar, #scenesDrawerWrapper, .workspace-menu {
+	color: #f5f8fc;
+	background: var(--workspace-surface);
+	font: 500 14px/1.35 "Segoe UI", system-ui, sans-serif;
+	color-scheme: dark;
+}
+.scene_editor_upper_toolbar {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 1100;
+	height: var(--toolbar-height);
+	padding: 0 12px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	border-bottom: 1px solid var(--workspace-edge);
+}
+.scene_editor_upper_toolbar > :not(.vrodos-scene-breadcrumb) { flex-shrink: 0; }
+#save-scene-elements, .environmentBar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+#save-scene-elements { border-left: 1px solid var(--workspace-edge); padding-left: 8px; }
+#current-scene-number {
+	flex: none;
+	display: grid;
+	place-items: center;
+	background: #164341;
+	color: #85ffe2;
+	border: 1px solid #296661;
+	border-radius: 6px;
+	height: 24px;
+	min-width: 24px;
+	padding: 0 5px;
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+#current-scene-number:empty { display: none; }
+#view-controls {
+	display: flex;
+	align-items: center;
+	background: #203140;
+	border: 1px solid #354c5f;
+	border-radius: 8px;
+	padding: 2px;
+	gap: 2px;
+}
+#view-controls button { min-height: 28px; padding: 0 8px; font-size: 13px; font-weight: 600; }
+#view-controls button[aria-pressed=true] { color: #85ffe2; background: #16544e; }
+#view-controls button:disabled { opacity: .48; }
+#projection-change-btn { min-width: 55px; }
+#dim-change-btn { min-width: 36px; }
+#view-controls svg { width: 17px; height: 17px; }
+.environmentBar { margin-inline: auto; gap: 8px; }
+#asset-pin[aria-pressed=true] svg { transform: rotate(30deg); }
+.vrodos-scene-breadcrumb, .projectNameBreadcrump { min-width: 0; }
+.projectNameBreadcrump span { white-space: nowrap; overflow: hidden; max-width: 13vw; text-overflow: ellipsis; }
+.projectNameBreadcrump > a, .projectNameBreadcrump svg { flex: none; }
+#sceneTitleInput {
+	field-sizing: content;
+	width: auto;
+	min-width: 6ch;
+	max-width: 15vw !important;
+	height: 32px;
+	padding: 0 5px;
+	color: white;
+	background: transparent;
+	border: 0;
+}
+#sceneTitleInput:is(:hover,:focus) { background: #ffffff10; }
+#editorPreviewLoadActions {
+	position: absolute;
+	left: 16px;
+	top: calc(var(--toolbar-height) + 16px);
+	z-index: 30;
+	max-width: min(320px, 90%);
+	max-height: 40%;
+	overflow: auto;
+}
+.scene_editor_upper_toolbar details, #asset-categories { position: relative; }
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) :where(button, summary, .lightpawnbutton, a:not(.projectNameBreadcrump a)) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	white-space: nowrap;
+	font: inherit;
+	padding: 0 9px;
+	min-height: 34px;
+	list-style: none;
+}
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) summary::-webkit-details-marker { display: none; }
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) :is(button,summary,a, .lightpawnbutton):hover,
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) details[open] > summary { background: #ffffff12; }
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) :is(button:disabled, .LinkDisabled) { opacity: .6; cursor: default; }
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) svg { width: 19px; height: 19px; flex: none; stroke-width: 1.7; }
+:is(.scene_editor_upper_toolbar, .AssetBrowserFilterRow) [hidden] { display: none !important; }
+#vr_editor_main_div:not(.workspace-focused) .environmentBar [aria-expanded=true],
+#workspace-focus[aria-pressed=true], #asset-pin[aria-pressed=true], #translation-snap[aria-pressed=true],
+#assetCategTab .active {
+	background: #174a48;
+	color: #85ffe2;
+}
+#save-scene-button, #compileGameBtn, #addNewAssetBtnAssetsList {
+	border: 1px solid var(--workspace-edge);
+	padding-inline: 14px;
+	font-weight: 600;
+}
+#compileGameBtn { background: var(--workspace-active); border-color: transparent; }
+#compileGameBtn:hover { background: #069e84; }
+#scenesList-toggle-btn { padding: 0 4px; }
+.workspace-menu, #scenesDrawerWrapper {
+	position: absolute;
+	top: calc(100% + 6px);
+	z-index: 1100;
+	padding: 6px;
+	width: max-content;
+	max-height: calc(100dvh - 100px);
+	overflow: auto;
+	border-radius: 10px;
+	border: 1px solid var(--workspace-edge);
+	box-shadow: 0 8px 24px #0004;
+}
+#scenesDrawerWrapper { left: 10px; top: var(--toolbar-height); max-width: calc(100% - 20px); }
+#scenesDrawerWrapper.closed-drawer { display: none; }
+#scenesInsideVREditor { display: flex; padding: 6px 6px 6px 0; }
+#scenesInsideVREditor > .SceneCardContainer { flex-shrink: 0; }
+#workspace-more .workspace-menu { right: 0; }
+#vr_editor_main_div .workspace-menu :is(button, a, .lightpawnbutton) {
+	display: flex;
+	width: 100%;
+	justify-content: flex-start;
+}
+.workspace-menu small { display: flex; padding: 6px 9px; border-top: 1px solid var(--workspace-edge); margin-top: 4px; color: #b1bdcc; }
+.workspace-menu .lightpawnbutton { cursor: grab; }
+.lightpawnbutton > * { pointer-events: none; }
+
+#transform-bar, #metric-calibration {
+	position: absolute;
+	bottom: calc(var(--tray-space) + 16px);
+	left: var(--workspace-center);
+	transform: translateX(-50%);
+	background: var(--workspace-surface);
+	border-radius: 12px;
+	border: 1px solid var(--workspace-edge);
+	box-shadow: 0 4px 16px #0004;
+	z-index: 995;
+	max-width: calc(100% - var(--dock-space) - 24px);
+}
+#transform-bar {
+	display: none;
+	width: max-content;
+	align-items: center;
+	gap: 12px;
+	padding: 7px 10px;
+}
+#transform-bar:not([hidden], [inert]) { display: flex; }
+#vr_editor_main_div:has(#metric-calibration:not([hidden])) #transform-bar { display: none; }
+#object-manipulation-toggle input:not(:checked) + label span { position: absolute; clip-path: inset(50%); }
+#translation-snap { width: 34px; height: 34px; flex: none; }
+#translation-snap:hover { color: var(--action); }
+#transform-bar .transform-heading label { cursor: pointer; }
+#transform-bar .transform-heading label svg { display: none; }
+#transform-bar .vrodos-transform-shortcut:hover { background: #3a4b60; }
+@media (max-width: 1620px) {
+	#vr_editor_main_div:has(#object-controls-panel:not(.tw-hidden)) #metric-bar {
+		bottom: calc(var(--tray-space) + 116px);
+	}
+}
+
+@media (max-width: 1280px) {
+	.scene_editor_upper_toolbar, .environmentBar { gap: 2px; }
+	.scene_editor_upper_toolbar { padding: 0 6px; }
+	.projectNameBreadcrump span { max-width: 10vw; }
+}
+@media (max-width: 1150px) {
+	.projectNameBreadcrump { flex: none; }
+	.projectNameBreadcrump > :not(a) { display: none; }
+}
+@media (max-width: 1120px) {
+	#vr_editor_main_div:not(.workspace-focused):has(#right-elements-panel:not(.closed)) #transform-bar {
+		width: 406px;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+	}
+	#vr_editor_main_div:not(.workspace-focused):has(#right-elements-panel:not(.closed)) #numerical_gui-container { order: 2; flex: 1 0 100%; }
+	#vr_editor_main_div:has(#object-controls-panel:not(.tw-hidden)) #metric-bar { bottom: calc(var(--tray-space) + 156px); }
+}
+@media (max-width: 1080px) {
+	.environmentBar > button span, #create-object-menu summary span { display: none; }
+	#sceneTitleInput { max-width: 18vw !important; }
+}
+@media (max-width: 900px) {
+	#save-scene-button span, #compileGameBtn span { display: none; }
+	#save-scene-button, #compileGameBtn { padding-inline: 6px; }
+}
+@media (max-width: 740px) {
+	#vr_editor_main_div { --dock-space: 0px; }
+	#view-controls button { padding-inline: 5px; }
+	#projection-change-btn { min-width: 46px; }
+	#dim-change-btn { min-width: 29px; }
+	.scene_editor_upper_toolbar :is(button, summary) { padding-inline: 6px; }
+	#right-elements-panel { z-index: 1060; }
+	#right-elements-panel.closed { z-index: 1000; }
+	#transform-bar { width: 406px; flex-wrap: wrap; justify-content: center; gap: 6px; }
+	#numerical_gui-container { order: 2; flex: 1 0 100%; }
+}
+@media (max-width: 720px) {
+	#vr_editor_main_div { --toolbar-height: 86px; --tray-height: clamp(185px, var(--tray-size, 220px), 45dvh); }
+	.scene_editor_upper_toolbar .vrodos-scene-breadcrumb { height: 36px !important; }
+	.scene_editor_upper_toolbar { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); }
+	.environmentBar { grid-area: 2 / 1 / 3 / -1; justify-content: center; gap: 10px; }
+	#sceneTitleInput { max-width: 100% !important; min-width: 0; }
+	#save-scene-elements { gap: 0; padding-left: 2px; }
+	#workspace-more .workspace-menu { right: -60px; }
+	#transform-bar { width: min(406px, calc(100% - 22px)); }
+}
+@media (max-width: 430px) {
+	.environmentBar { gap: 3px; }
+	#axis-manipulation-buttons > svg { display: none; }
+	#axis-manipulation-buttons { padding-left: 4px; }
+	#object-manipulation-toggle label { padding-inline: 8px; }
+}
+@media (max-width: 370px) {
+	#view-controls button, .environmentBar :is(button, summary) { padding-inline: 4px; }
+	#transform-bar .transform-heading label { font-size: 0; gap: 0; }
+	#transform-bar .transform-heading label svg { display: block; margin-right: 4px; }
 }

@@ -7,7 +7,7 @@ const timers = [];
 let authored = { position: [0, 0, 0], scale: [1, 1, 1] };
 const classes = new Set();
 const saveButton = {
-    innerHTML: 'Save Scene',
+    lastElementChild: { textContent: 'Save' },
     classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
     // The toolbar ignores clicks while the save control is disabled.
     click() { if (!classes.has('LinkDisabled')) context.VRODOS.api.saveChanges({ force: true }); }
@@ -43,6 +43,7 @@ api.writeCurrentSceneJsonToInput = () => { input.value = JSON.stringify(authored
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
 api.triggerAutoSave();
+assert.equal(saveButton.lastElementChild.textContent, 'Saving...');
 assert.equal(requests.length, 1, 'the initial edit starts a save');
 const saves = api.whenSceneSaveSettles();
 authored = { position: [-30, 70, 0], scale: [20, 20, 20] };
@@ -55,6 +56,7 @@ assert.deepEqual(requests[1].scene, authored, 'the queued request contains the l
 requests[1].complete();
 await saves;
 
+assert.equal(saveButton.lastElementChild.textContent, 'Saved');
 assert.ok(classes.has('LinkDisabled'), 'the saved notice still disables the button for two seconds');
 authored.position = [-31, 70, 0];
 api.triggerAutoSave();
@@ -73,4 +75,7 @@ requests[3].complete();
 await api.whenSceneSaveSettles();
 assert.equal(api.isSceneSavePending, false);
 assert.equal(api.isSceneSaveQueued, false);
+timers.forEach(callback => callback());
+assert.equal(saveButton.lastElementChild.textContent, 'Save');
+assert.equal(classes.has('LinkDisabled'), false);
 console.log('Editor scene autosave queue tests passed.');

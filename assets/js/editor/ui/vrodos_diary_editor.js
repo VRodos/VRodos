@@ -1313,7 +1313,7 @@
             const hasDiary = Boolean(diary && (diary.stages.length || diary.finds.length));
             const hasChanges = Boolean(hasDraftChanges());
             const expanded = !workspace.hidden || !viewport.hidden;
-            edit.hidden = !hasDiary;
+            edit.hidden = false;
             save.hidden = !hasDiary && !hasChanges;
             save.disabled = busy || !hasChanges;
             renderStatus(hasChanges);
@@ -1417,7 +1417,7 @@
             viewport.hidden = true;
             setWorkspaceOpen(false);
             render();
-            (edit.hidden ? menu.querySelector('summary') : edit).focus();
+            edit.focus();
         }
 
         toggle.addEventListener('click', () => {

@@ -4,7 +4,7 @@ Updated 14 December 2026. Phases 1–10 are implemented locally. Remaining check
 
 ## Phase 1 — Rendering and interaction
 
-- [x] Carry fractional frame time across callbacks at the existing 30 and 45 FPS targets. Drive auto-rotation by elapsed seconds.
+- [x] Carry fractional frame time across callbacks at the existing 30 and 45 FPS targets. Check frame pacing with an animated model and damped orbit controls.
 - [x] Stop rendering when the avatar or held orbit is still. Pause mixers under hidden parents and resume them without restarting the clip.
 - [x] Let selection outlines inherit mesh culling. Exclude hidden placements and hidden child hits while preserving selection cycling.
 - [x] Cache ground-guide candidates and avoid forcing a whole-scene matrix update for teleport markers.

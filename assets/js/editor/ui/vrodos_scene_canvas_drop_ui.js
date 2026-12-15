@@ -129,6 +129,7 @@ VRODOS.utils = VRODOS.utils || {};
         addDroppedAssetToCanvas(dataDrag, translation);
         showDroppedObjectPanel();
         set2dDropTranslateMode();
+        VRODOS.ui.editorShell.assetPlaced();
 
         ev.preventDefault();
     };

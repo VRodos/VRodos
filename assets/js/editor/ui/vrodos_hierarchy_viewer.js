@@ -164,31 +164,20 @@ function _hierarchySyncResetSideEffects(obj) {
 }
 
 VRODOS.ui.resetInScene = function(name) {
-    let obj = null;
-
-    if (name === HIERARCHY_DIRECTOR_NAME) {
-        if (typeof VRODOS.editor.envir.resetDirectorTransform === 'function') {
-            VRODOS.editor.envir.resetDirectorTransform();
-        }
-        obj = VRODOS.editor.envir.getDirectorObject();
-    } else {
-        obj = _hierarchyGetObjectByName(name);
-        if (obj) {
-            if (_hierarchyIsLockedObject(obj)) {
-                if (typeof VRODOS.ui.updateHierarchyLockIcon === 'function') {
-                    VRODOS.ui.updateHierarchyLockIcon(obj);
-                }
-                if (typeof VRODOS.editor.requestRender === 'function') {
-                    VRODOS.editor.requestRender('hierarchy-reset-locked');
-                }
-                return;
-            }
-            const oldTRS = _hierarchyCaptureTRS(obj);
-            _hierarchyApplyDefaultTRS(obj);
-            _hierarchyCommitResetUndo(obj, oldTRS);
-        }
+    const director = name === HIERARCHY_DIRECTOR_NAME;
+    const obj = director ? VRODOS.editor.envir.getDirectorObject() : _hierarchyGetObjectByName(name);
+    if (!obj) return;
+    if (_hierarchyIsLockedObject(obj)) {
+        VRODOS.ui.updateHierarchyLockIcon(obj);
+        return;
     }
-
+    if (director) {
+        VRODOS.editor.envir.resetDirectorTransform();
+    } else {
+        const oldTRS = _hierarchyCaptureTRS(obj);
+        _hierarchyApplyDefaultTRS(obj);
+        _hierarchyCommitResetUndo(obj, oldTRS);
+    }
     _hierarchySyncResetSideEffects(obj);
 }
 
@@ -667,9 +656,9 @@ VRODOS.ui.updateHierarchyLockIcon = function(object) {
 
     const isLocked = _hierarchyIsLockedObject(object);
     const newIcon = isLocked ? 'lock' : 'lock-open';
-    const newLabel = isLocked ? 'Unlock asset' : 'Lock asset';
+    const newLabel = _hierarchyLockLabel(object);
     lockAnchor.setAttribute('aria-label', newLabel);
-    lockAnchor.setAttribute('title', `${newLabel} object`);
+    lockAnchor.setAttribute('title', newLabel);
     lockAnchor.innerHTML = `<i data-lucide="${  newIcon  }" class="tw-w-4 tw-h-4"></i>`;
 
     const resetButton = hierarchyItem.querySelector('[data-hierarchy-action="reset"]');
@@ -740,12 +729,17 @@ function CreateDeleteButton(obj) {
 }
 
 
+function _hierarchyLockLabel(obj) {
+    const action = _hierarchyIsLockedObject(obj) ? 'Unlock' : 'Lock';
+    return action + (_hierarchyIsDirector(obj) ? ' Director' : ' asset');
+}
+
 function CreateLockButton(obj) {
     const isLocked = _hierarchyIsLockedObject(obj);
     const lock_ic = isLocked ? 'lock' : 'lock-open';
-    const lock_label = isLocked ? 'Unlock asset' : 'Lock asset';
+    const lock_label = _hierarchyLockLabel(obj);
     return `<button type="button" aria-label="${  lock_label  }"` +
-        ` title="${  lock_label  } object" data-hierarchy-action="lock" data-uuid="${  _hierarchyAttribute(obj.uuid)  }"` +
+        ` title="${  lock_label  }" data-hierarchy-action="lock" data-uuid="${  _hierarchyAttribute(obj.uuid)  }"` +
         ` data-name="${  _hierarchyAttribute(obj.name)  }" data-asset-name="${  _hierarchyAttribute(_hierarchyActionLabel(obj))  }">` +
         `<i data-lucide="${  lock_ic  }" class="tw-w-4 tw-h-4"></i></button>`;
 }
@@ -764,18 +758,12 @@ function CreateResetButton(obj){
 
 }
 
-function _hierarchyCanEditObject(obj) {
-    return Boolean(obj) &&
-        !_hierarchyIsDirector(obj) &&
-        !_hierarchyIsLightTarget(obj);
-}
-
 function _hierarchyActionButtonsForObject(obj) {
-    const canEdit = _hierarchyCanEditObject(obj);
+    const canLock = !_hierarchyIsLightTarget(obj);
     return {
-        deleteButton: canEdit ? CreateDeleteButton(obj) : '',
+        deleteButton: canLock && !_hierarchyIsDirector(obj) ? CreateDeleteButton(obj) : '',
         resetButton: CreateResetButton(obj),
-        lockButton: canEdit ? CreateLockButton(obj) : ''
+        lockButton: canLock ? CreateLockButton(obj) : ''
     };
 }
 

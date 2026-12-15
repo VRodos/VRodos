@@ -32,12 +32,12 @@ VRODOS.api = VRODOS.api || {};
 
     function pauseRenderingForCompileDialog() {
         VRODOS.editor.isPaused = true;
-        VRODOS.ui.swapLucideIcon(document.getElementById('pauseRendering'), 'play');
+        VRODOS.ui.editorToolbar.syncPauseControl();
     }
 
     function resumeRenderingAfterCompileDialog() {
         VRODOS.editor.isPaused = false;
-        VRODOS.ui.swapLucideIcon(document.getElementById('pauseRendering'), 'pause');
+        VRODOS.ui.editorToolbar.syncPauseControl();
 
         if (typeof VRODOS.editor.animate === 'function') {
             VRODOS.editor.animate();

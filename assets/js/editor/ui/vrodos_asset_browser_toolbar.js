@@ -227,7 +227,7 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
 
         if (isAssessment && assessmentType) {
             typeBadgeHTML =
-                `<span class="tw-inline-flex tw-items-center tw-rounded-full tw-border tw-border-sky-400/35 tw-bg-sky-500/10 tw-px-1.5 tw-py-0.5 tw-text-[7px] tw-font-bold tw-uppercase tw-tracking-[0.12em] tw-text-sky-100">${ 
+                `<span class="tw-inline-flex tw-items-center tw-rounded-full tw-border tw-border-sky-400/35 tw-bg-sky-500/10 tw-px-1.5 tw-py-0.5 tw-text-[7px] tw-font-bold tw-uppercase tw-tracking-[0.12em] tw-text-sky-100">${
                 VRODOS.utils.escapeHTML(assessmentType)
                 }</span>`;
         }
@@ -313,43 +313,16 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
         VRODOS.ui.setHierarchyViewer();
     }
 
-    const searchBox = filemanager.querySelector('.search');
-    const searchInput = searchBox ? searchBox.querySelector('input[type=search]') : null;
-    const searchToggle = searchBox ? searchBox.querySelector('.asset-search-toggle') : null;
-    if (searchBox && searchInput && searchToggle) {
-        searchToggle.addEventListener('click', () => {
-            searchBox.classList.add('expanded');
-            searchToggle.setAttribute('aria-expanded', 'true');
-            searchInput.focus();
-        });
-        searchInput.addEventListener('input', function () {
-            filterState.search = this.value.trim().toLowerCase();
-            filemanager.classList.toggle('searching', filterState.search.length > 0);
-            applyAssetBrowserFilters();
-        });
-        searchInput.addEventListener('keyup', function (e) {
-            if (e.key !== 'Escape') {
-                return;
-            }
-
-            if (this.value) {
-                this.value = '';
-                filterState.search = '';
-                filemanager.classList.remove('searching');
-                applyAssetBrowserFilters();
-            } else {
-                searchBox.classList.remove('expanded');
-                searchToggle.setAttribute('aria-expanded', 'false');
-                searchToggle.focus();
-            }
-        });
-        searchBox.addEventListener('focusout', (event) => {
-            if (!searchBox.contains(event.relatedTarget) && !searchInput.value.trim()) {
-                searchBox.classList.remove('expanded');
-                searchToggle.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
+    const searchInput = filemanager.querySelector('#assetBrowserSearchInput');
+    searchInput.oninput = () => {
+        filterState.search = searchInput.value.trim().toLowerCase();
+        applyAssetBrowserFilters();
+    };
+    fileList.onwheel = event => {
+        if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+        event.preventDefault();
+        fileList.scrollLeft += event.deltaY * (event.deltaMode ? 30 : 1);
+    };
 
     fileList.addEventListener('dragstart', (e) => {
         const target = e.target.closest('li[draggable]') || e.target;
@@ -409,9 +382,10 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
                     //Create an input type dynamically.
                     const element = document.createElement("button");
                     //Assign different attributes to the element.
-                    element.className = "tablinks tw-btn tw-btn-xs tw-btn-ghost";
+                    element.className = "tablinks";
+                    element.type = 'button';
                     element.id = f.category_slug;
-                    element.innerHTML = `<i data-lucide='${  VRODOS.utils.escapeAttribute(lucideIconName)  }' title='${  VRODOS.utils.escapeAttribute(f.category_name)  }' style='width:18px; height:18px;'></i>`;
+                    element.innerHTML = `<i data-lucide="${VRODOS.utils.escapeAttribute(lucideIconName)}"></i>${VRODOS.utils.escapeHTML(f.category_name)}`;
 
                     categoryTabs.appendChild(element);
                 }
@@ -432,32 +406,12 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
 
                 const liHTML = `<li draggable="true" id="asset-${  f.asset_id  }" ` +
                     `class="vrodos-asset-card tw-relative tw-bg-slate-800 tw-rounded-lg tw-overflow-hidden tw-shadow-md hover:tw-shadow-xl tw-transition-all tw-group tw-cursor-move"` +
-                    ` title="Drag into scene" ${  draggable_string  }>${ 
-
-                    previewMarkup 
-
-                    }<div class="tw-absolute tw-inset-0 tw-bg-gradient-to-t tw-from-slate-900/80 tw-via-transparent tw-to-transparent tw-opacity-60 group-hover:tw-opacity-90 tw-transition-opacity"></div>` +
-
-                    `<div class="tw-absolute tw-top-1.5 tw-left-1.5 tw-bg-slate-900/60 tw-backdrop-blur-sm tw-px-1.5 tw-py-1 tw-rounded-md tw-border tw-border-white/10 tw-z-10 tw-max-w-[78%]">` +
-                         `<span class="tw-text-[9px] tw-font-bold tw-text-slate-200 tw-truncate tw-block">${  name  }</span>` +
-                    `</div>${  assetMetaHTML  }` +
-
-                    `<div class="tw-absolute tw-top-1.5 tw-right-1.5 tw-bg-slate-900/60 tw-backdrop-blur-sm tw-p-1 tw-rounded-md tw-border tw-border-white/10 tw-z-10">` +
-                        `<i data-lucide="${  VRODOS.utils.escapeAttribute(lucideIconName)  }" class="tw-w-3 tw-h-3 tw-text-slate-200"></i>` +
-                    `</div>${ 
-
-                    (function() {
-						const canEditThis = f.can_edit === true || f.can_edit === 1 || f.can_edit === '1';
-						if (canEditThis) {
-							const editUrl = buildAssetEditUrl(urlforAssetEdit, f.asset_id, f.owner_project_id);
-                            return `<div class="tw-absolute tw-bottom-0 tw-left-0 tw-w-full tw-p-2 tw-z-10 tw-transform tw-translate-y-1 group-hover:tw-translate-y-0 tw-transition-transform">` +
-                                `<button type="button" class="tw-w-full tw-bg-indigo-500/80 hover:tw-bg-indigo-500 tw-backdrop-blur-md tw-text-[9px] tw-font-bold tw-text-white tw-py-1 tw-rounded tw-transition-all tw-tracking-widest" data-vrodos-asset-edit-url="${  VRODOS.utils.escapeAttribute(editUrl)  }">EDIT</button>` +
-                            `</div>`;
-                        }
-                        return '';
-                    })() 
-
-                    }<div id="deleteAssetProgressBar-${  f.asset_id  }" class="tw-absolute tw-bottom-0 tw-left-0 tw-w-full tw-h-0.5 tw-bg-slate-700 tw-hidden tw-z-20">` +
+                    ` title="Drag into scene" ${  draggable_string  }>${previewMarkup}<span class="vrodos-asset-card-title">${name}</span>${assetMetaHTML}` +
+                    `<div class="asset-card-actions"><i data-lucide="${VRODOS.utils.escapeAttribute(lucideIconName)}"></i>` +
+                    (f.can_edit === true || Number(f.can_edit) === 1
+                        ? `<button type="button" title="Edit asset" aria-label="Edit asset" data-vrodos-asset-edit-url="${VRODOS.utils.escapeAttribute(buildAssetEditUrl(urlforAssetEdit, f.asset_id, f.owner_project_id))}"><i data-lucide="pencil"></i></button>`
+                        : '') +
+                    `</div><div id="deleteAssetProgressBar-${  f.asset_id  }" class="tw-absolute tw-bottom-0 tw-left-0 tw-w-full tw-h-0.5 tw-bg-slate-700 tw-hidden tw-z-20">` +
                         `<div class="tw-h-full tw-bg-indigo-500 tw-animate-pulse"></div>` +
                     `</div>` +
                 `</li>`;
@@ -467,10 +421,6 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
             // Re-initialize Lucide icons after dynamic DOM insertion
             VRODOS.ui.refreshLucideIcons();
         }
-
-        // Remove animation
-        if (filemanager.classList.contains('searching'))
-            {fileList.classList.remove('animated');}
 
         // Show the generated elements
         fileList.style.display = '';
@@ -560,6 +510,9 @@ VRODOS.ui.fileBrowsingByDb = function(responseData, gameProjectSlug, urlforAsset
 
     function openCategoryTab(b) {
         filterState.category = b.id;
+        const summary = categoryTabs.parentElement.querySelector('summary');
+        summary.title = 'Category: ' + b.textContent.trim();
+        summary.setAttribute('aria-label', summary.title);
         categoryTabs.querySelectorAll('.tablinks').forEach((button) => {
             button.classList.toggle('active', button === b);
         });

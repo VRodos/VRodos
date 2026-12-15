@@ -96,7 +96,7 @@ VRODOS.api.whenSceneSaveSettles = function() {
 VRODOS.api.setSceneSaveControlsSaving = function() {
 	const saveBtn = document.getElementById( "save-scene-button" );
 	if (saveBtn) {
-		saveBtn.innerHTML = "Saving...";
+		saveBtn.lastElementChild.textContent = "Saving...";
 		saveBtn.classList.add( "LinkDisabled" );
 	}
 	const compileBtn = document.getElementById( "compileGameBtn" );
@@ -110,7 +110,7 @@ VRODOS.api.setSceneSaveControlsSaved = function(saveGeneration) {
 	const compileBtn = document.getElementById( "compileGameBtn" );
 
 	if (saveBtn) {
-		saveBtn.innerHTML = "All changes saved";
+		saveBtn.lastElementChild.textContent = "Saved";
 	}
 	if (compileBtn) {
 		compileBtn.disabled = true;
@@ -126,7 +126,7 @@ VRODOS.api.setSceneSaveControlsSaved = function(saveGeneration) {
 		}
 
 		if (saveBtn) {
-			saveBtn.innerHTML = "Save Scene";
+			saveBtn.lastElementChild.textContent = "Save";
 			saveBtn.classList.remove( "LinkDisabled" );
 		}
 		if (compileBtn) {
@@ -138,7 +138,7 @@ VRODOS.api.setSceneSaveControlsSaved = function(saveGeneration) {
 VRODOS.api.setSceneSaveControlsFailed = function() {
 	const saveBtn = document.getElementById( "save-scene-button" );
 	if (saveBtn) {
-		saveBtn.innerHTML = "Save scene";
+		saveBtn.lastElementChild.textContent = "Save";
 		saveBtn.classList.remove( "LinkDisabled" );
 	}
 	const compileBtn = document.getElementById( "compileGameBtn" );

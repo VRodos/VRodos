@@ -65,10 +65,8 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function setDrawerOpen(button, wrapper, isOpen) {
-        button.classList.toggle('scenesListToggleOn', isOpen);
-        button.classList.toggle('scenesListToggleOff', !isOpen);
-        button.dataset.toggle = isOpen ? 'on' : 'off';
-        swapIcon(button, isOpen ? 'chevron-down' : 'chevron-up');
+        button.setAttribute('aria-expanded', isOpen);
+        swapIcon(button, isOpen ? 'chevron-up' : 'chevron-down');
         wrapper.classList.toggle('closed-drawer', !isOpen);
     }
 
@@ -80,10 +78,17 @@ VRODOS.ui = VRODOS.ui || {};
             return;
         }
 
-        button.addEventListener('click', function() {
-            const shouldOpen = !button.classList.contains('scenesListToggleOn');
-            setDrawerOpen(this, wrapper, shouldOpen);
-            refreshLucideIcons();
+        button.addEventListener('click', () => setDrawerOpen(button, wrapper, wrapper.classList.contains('closed-drawer')));
+        document.addEventListener('pointerdown', event => {
+            if (!wrapper.classList.contains('closed-drawer') && !wrapper.contains(event.target) && !button.contains(event.target)) {
+                setDrawerOpen(button, wrapper, false);
+            }
+        }, true);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.target.closest('dialog') && !wrapper.classList.contains('closed-drawer')) {
+                setDrawerOpen(button, wrapper, false);
+                button.focus();
+            }
         });
     }
 
@@ -91,6 +96,7 @@ VRODOS.ui = VRODOS.ui || {};
         const container = getElement(SCENE_LIST_IDS.container);
         if (!container) return;
 
+        updateSceneOrderBadges(container);
         let dragItem = null;
         let dragMidpointCache = new WeakMap();
 
@@ -159,8 +165,13 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function updateSceneOrderBadges(container) {
-        container.querySelectorAll('.SceneCardContainer[draggable] .scene-order-badge').forEach((badge, index) => {
-            badge.textContent = index + 1;
+        const currentScene = String(VRODOS.config.sceneId);
+        container.querySelectorAll(SCENE_CARD_SELECTOR).forEach((card, index) => {
+            const number = index + 1;
+            card.querySelector('.scene-order-badge').textContent = number;
+            if (card.dataset.sceneId === currentScene) {
+                getElement('current-scene-number').textContent = number;
+            }
         });
     }
 
