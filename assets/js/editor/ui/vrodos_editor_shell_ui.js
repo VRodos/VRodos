@@ -20,7 +20,6 @@ VRODOS.ui = VRODOS.ui || {};
         playerMovement: 'playerMovement',
         navigationMode: 'aframeNavigationModeSelect',
         backgroundStyle: 'background-style',
-        horizonSkyPreset: 'horizonSkyPreset',
         clearColorPicker: 'jscolorpick',
         backgroundImageInput: 'img_upload_bcg',
         fogTypeGroup: 'FogTypeRadioButtonList',
@@ -239,9 +238,6 @@ VRODOS.ui = VRODOS.ui || {};
     function bindBackgroundControls() {
         getElement(SHELL_IDS.backgroundStyle)?.addEventListener('change', event => {
             VRODOS.ui.setBackgroundStyle(Number(event.target.value));
-        });
-        getElement(SHELL_IDS.horizonSkyPreset)?.addEventListener('change', event => {
-            VRODOS.ui.handleHorizonSkyPresetChange(event.target);
         });
 
         getElement('presetsBcg')?.addEventListener('change', event => {

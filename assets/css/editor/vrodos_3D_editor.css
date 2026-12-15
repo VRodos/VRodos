@@ -539,8 +539,7 @@
 #right-elements-panel summary::-webkit-details-marker { display: none; }
 #right-elements-panel details[open] > summary > svg:first-child { transform: rotate(90deg); }
 #right-elements-panel :focus-visible,
-#right-elements-panel .scene-segments input:focus-visible + label,
-.sky-choices input:focus-visible + span {
+#right-elements-panel .scene-segments input:focus-visible + label {
 	outline: 2px solid var(--mint);
 	outline-offset: -2px;
 }
@@ -734,43 +733,74 @@
 }
 .scene-color input::-webkit-color-swatch-wrapper { padding: 0; }
 .scene-color input::-webkit-color-swatch { border: none; border-radius: 3px; }
-.sky-choices, .fog-fields {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 10px;
-	margin-top: 7px;
-}
-#scene-options legend { padding-top: 5px; }
-.sky-choices label { text-align: center; cursor: pointer; }
-#scene-options input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.sky-preview {
-	display: block;
-	aspect-ratio: 1.4;
-	position: relative;
-	margin-bottom: 3px;
+#scene-options .sky-readout {
+	margin-top: 8px;
+	padding: 4px 11px 6px;
 	border-radius: 8px;
-	background: #3478c8 url(../../images/ui/horizon-presets.webp) 0 center / 300% auto;
-	box-shadow: inset 0 0 0 1px #ffffff38;
+	background: var(--field);
+	border: 1px solid #354759;
+	color: #d9e3ec;
 }
-.sky-choices label:nth-child(2) .sky-preview { background-position: 50% center; }
-.sky-choices label:nth-child(3) .sky-preview { background-position: 100% center; }
-.sky-choices input:checked + span { box-shadow: inset 0 0 0 2px var(--mint); }
-#scene-options .sky-preview svg {
-	display: none;
-	position: absolute;
-	right: 5px;
-	top: 5px;
+.sky-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 28px;
+	font-variant-numeric: tabular-nums;
+}
+#scene-options .sky-line svg { width: 16px; height: 16px; color: #95adc1; }
+#scene-options .sky-line:first-child svg { color: #f7c77b; }
+#scene-options .sky-weather svg { color: #8acbff; }
+#sky-time:not(.dated) svg:nth-child(2), #sky-time.dated svg:first-child { display: none; }
+#sky-time > span { flex-shrink: 0; }
+.sky-line strong {
+	margin-left: auto;
+	font-weight: 600;
+	color: #f5f8fc;
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	text-align: right;
+}
+.sky-line .active { color: #82ebce; }
+.sky-line .active::before {
+	content: "";
+	width: 6px;
+	height: 6px;
 	border-radius: 50%;
-	stroke-width: 3;
-	padding: 2px;
-	background: #00ab71;
+	background: #48d6a7;
 }
-#scene-options input:checked + .sky-preview svg { display: block; }
+.sky-weather { border-top: 1px solid #304153; padding-top: 4px; margin-top: 3px; }
+#sky-coverage span:first-child {
+	height: 4px;
+	width: 62px;
+	border-radius: 3px;
+	background: linear-gradient(to right, #64e0bf var(--amount), #415263 var(--amount));
+}
+#scene-options #configure-sky {
+	position: relative;
+	margin-top: 8px;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-height: 34px;
+	gap: 8px;
+	justify-content: center;
+	color: #8ff0d6;
+	background: #123d3c;
+	border: 1px solid #277966;
+	border-radius: 6px;
+	font-weight: 600;
+}
+#scene-options #configure-sky:enabled:hover { background: #18514d; }
+#scene-options #configure-sky svg { width: 16px; height: 16px; }
+#configure-sky svg:last-child { position: absolute; right: 9px; }
+#scene-options input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 #FogTypeRadioButtonList { background: var(--field); margin: 0 -2px; }
 #right-elements-panel #FogTypeRadioButtonList label { min-height: 26px; }
 #FogValues, #fog-distances, #fog-exponential { display: flex; flex-direction: column; }
 #FogValues { margin-top: 8px; }
-.fog-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.fog-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 7px; }
 #scene-options .fog-fields span {
 	display: flex;
 	align-items: center;

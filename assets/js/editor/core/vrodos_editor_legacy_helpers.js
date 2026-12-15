@@ -45,12 +45,6 @@ VRODOS.ui.setBackgroundPresetGroundEnabled = function(isEnabled) {
     VRODOS.editor.envir.scene.backgroundPresetGroundEnabled = Boolean(isEnabled);
 };
 
-VRODOS.ui.setHorizonSkyPresetSelection = function(presetValue) {
-    if (!VRODOS.editor.envir || !VRODOS.editor.envir.scene) return;
-
-    VRODOS.editor.envir.scene.aframeHorizonSkyPreset = (presetValue === 'clear' || presetValue === 'crisp') ? presetValue : 'natural';
-};
-
 VRODOS.ui.handleBackgroundPresetChange = function(selectElement) {
     if (!selectElement) return;
 
@@ -63,14 +57,6 @@ VRODOS.ui.handleBackgroundPresetGroundToggle = function(checkboxElement) {
     if (!checkboxElement) return;
 
     VRODOS.ui.setBackgroundPresetGroundEnabled(checkboxElement.checked);
-    VRODOS.api.saveChanges();
-};
-
-VRODOS.ui.handleHorizonSkyPresetChange = function(selectElement) {
-    if (!selectElement) return;
-
-    VRODOS.ui.setHorizonSkyPresetSelection(selectElement.value);
-
     VRODOS.api.saveChanges();
 };
 
@@ -167,7 +153,6 @@ VRODOS.ui.setBackgroundStyle = function(style) {
 window.updateClearColorPicker = VRODOS.ui.updateClearColorPicker;
 window.handleBackgroundPresetChange = VRODOS.ui.handleBackgroundPresetChange;
 window.handleBackgroundPresetGroundToggle = VRODOS.ui.handleBackgroundPresetGroundToggle;
-window.handleHorizonSkyPresetChange = VRODOS.ui.handleHorizonSkyPresetChange;
 
 VRODOS.utils.hexToRgb = function(hex) {
     const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);

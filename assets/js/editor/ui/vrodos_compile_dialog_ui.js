@@ -65,7 +65,7 @@ VRODOS.api = VRODOS.api || {};
         const compileButton = document.getElementById('compileGameBtn');
         if (!compileButton) return;
 
-        compileButton.addEventListener('click', () => {
+        function openDialog() {
             if (VRODOS.ui.desktopPerformanceProfiles && typeof VRODOS.ui.desktopPerformanceProfiles.prepare === 'function') {
                 VRODOS.ui.desktopPerformanceProfiles.prepare();
             }
@@ -77,6 +77,20 @@ VRODOS.api = VRODOS.api || {};
 			if (!restored) dialogState.resetDialogStatusState();
             showDialog('compile-dialog');
             pauseRenderingForCompileDialog();
+        }
+
+        compileButton.addEventListener('click', openDialog);
+        const skyButton = document.getElementById('configure-sky');
+        if (!skyButton) return;
+
+        // Loading and save operations already control when the Build button is available.
+        const syncAvailability = () => { skyButton.disabled = compileButton.disabled; };
+        syncAvailability();
+        new MutationObserver(syncAvailability).observe(compileButton, { attributeFilter: ['disabled'] });
+        skyButton.addEventListener('click', () => {
+            if (compileButton.disabled) return;
+            openDialog();
+            VRODOS.ui.focusSkySettings();
         });
     }
 
@@ -189,6 +203,8 @@ VRODOS.api = VRODOS.api || {};
         if (!compileDialog) return;
 
         compileDialog.addEventListener('close', () => {
+            // Discard any unapplied dialog-only changes in the sidebar as well.
+            VRODOS.ui.syncCompileDialogFromSceneSettings();
             if (VRODOS.editor.isPaused) {
                 resumeRenderingAfterCompileDialog();
             }

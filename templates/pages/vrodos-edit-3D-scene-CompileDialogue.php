@@ -708,7 +708,7 @@
 						</details>
 
 						<!-- Card: Takram Atmosphere -->
-						<div class="tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 lg:tw-col-span-2">
+						<div id="compileAtmosphereCard" class="tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 lg:tw-col-span-2">
 							<div class="tw-flex tw-items-center tw-gap-2 tw-mb-4">
 								<i data-lucide="sun" class="tw-w-4 tw-h-4 tw-text-orange-500"></i>
 								<h4 class="tw-text-sm tw-font-bold tw-text-slate-800">Atmosphere &amp; Sky</h4>

@@ -40,6 +40,17 @@
 
     <div id="scene-options" role="tabpanel" aria-labelledby="scene-options-tab" hidden>
         <details open>
+            <summary><i data-lucide="chevron-right"></i><i data-lucide="footprints"></i>Navigation</summary>
+            <label class="scene-option">Mode
+                <select id="aframeNavigationModeSelect" name="aframeNavigationModeSelect" form="3dAssetForm">
+                    <option value="walk">Walk</option>
+                    <option value="walkable">Walkable Surface</option>
+                    <option value="fly">Fly</option>
+                </select>
+            </label>
+            <label class="scene-option">Player movement<input type="checkbox" id="playerMovement" class="tw-toggle tw-toggle-sm" checked></label>
+        </details>
+        <details open>
             <summary><i data-lucide="chevron-right"></i><i data-lucide="mountain-snow"></i>Background</summary>
             <label class="scene-option">Style
                 <select id="background-style">
@@ -50,17 +61,21 @@
                     <option value="3">Image</option>
                 </select>
             </label>
-            <fieldset data-background="0" id="horizonSkyPreset">
-                <legend>Sky preset</legend>
-                <div class="sky-choices">
-                    <?php foreach ( [ 'natural' => 'Natural', 'clear' => 'Clear', 'crisp' => 'Crisp' ] as $sky_value => $sky_name ) : ?>
-                        <label>
-                            <input type="radio" name="horizonSkyPreset" value="<?php echo esc_attr( $sky_value ); ?>" <?php checked( $sky_value, 'natural' ); ?>>
-                            <span class="sky-preview"><i data-lucide="check"></i></span>
-                            <?php echo esc_html( $sky_name ); ?>
-                        </label>
-                    <?php endforeach; ?>
+            <fieldset data-background="0" id="horizon-settings" aria-label="Build settings for sky and weather">
+                <div class="sky-readout">
+                    <div class="sky-line"><i data-lucide="sun"></i>Atmosphere<strong id="sky-atmosphere">Off</strong></div>
+                    <div class="sky-line" id="sky-time" hidden>
+                        <i data-lucide="clock-3"></i><i data-lucide="calendar-clock"></i><span>Sky time</span><strong></strong>
+                    </div>
+                    <div class="sky-line" id="sky-cycle" hidden><i data-lucide="orbit"></i>Day-night cycle<strong class="active">On</strong></div>
+                    <div class="sky-line sky-weather"><i data-lucide="cloud"></i>Clouds<strong id="sky-clouds">Off</strong></div>
+                    <div class="sky-line" id="sky-coverage" hidden>
+                        <i data-lucide="cloudy"></i>Cloud coverage<strong><span aria-hidden="true"></span><span></span></strong>
+                    </div>
                 </div>
+                <button type="button" id="configure-sky" aria-haspopup="dialog" aria-controls="compile-dialog">
+                    <i data-lucide="sliders-horizontal"></i>Configure sky &amp; weather<i data-lucide="arrow-up-right"></i>
+                </button>
             </fieldset>
             <fieldset data-background="1" hidden>
                 <label class="scene-option">Color
@@ -136,17 +151,6 @@
             </div>
         </details>
 
-        <details open>
-            <summary><i data-lucide="chevron-right"></i><i data-lucide="footprints"></i>Navigation</summary>
-            <label class="scene-option">Mode
-                <select id="aframeNavigationModeSelect" name="aframeNavigationModeSelect" form="3dAssetForm">
-                    <option value="walk">Walk</option>
-                    <option value="walkable">Walkable Surface</option>
-                    <option value="fly">Fly</option>
-                </select>
-            </label>
-            <label class="scene-option">Player movement<input type="checkbox" id="playerMovement" class="tw-toggle tw-toggle-sm" checked></label>
-        </details>
         <details open>
             <summary><i data-lucide="chevron-right"></i><i data-lucide="users"></i>Multiplayer</summary>
             <label class="scene-option">Global chat<input type="checkbox" id="enableGeneralChatCheckbox" name="enableGeneralChatCheckbox" form="3dAssetForm" class="tw-toggle tw-toggle-sm"></label>

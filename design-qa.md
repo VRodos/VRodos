@@ -44,3 +44,13 @@ Chromium used the PHP partial with WordPress escaping and checked-state helpers 
 Checked the diary workspace and timeline bounds from 320 to 1440 px wide. The initial short-screen layout left only 22 px of hierarchy at 375 × 540. The revised layout reserved 94 px at that size. Below 600 px wide, collapsing the sidebar reveals the timeline. Live WordPress saves, uploads and compiled rendering were outside this fixture.
 
 final result: passed
+
+## Navigation and Horizon settings
+
+The approved `sky-navigation.png` preview supersedes the earlier background thumbnails. Both the reference and the new `sky-final.png` pair are in the visualization directory above. Chromium used a 1280 × 832 viewport at 1.5× density. Each panel was normalized to 360 × 788 CSS pixels for comparison.
+
+- `sky-implemented.png` and `sky-implemented-cycle.png` match the approved section order, alignment and coverage bars. The same build controls supplied Midday at 35% and a UTC start time with a day–night cycle at 52%. `sky-implemented-narrow.png` shows the date, coverage and shortcut at 320 × 540 without horizontal overflow.
+- The initial shortcut centered the Atmosphere toggle, leaving cloud settings below the fold. `sky-open.png` shows the corrected position with both Sky & Time and Clouds & Weather visible. Standalone headset builds focus Headset sky time. When an engine prerequisite is off, the shortcut focuses that control without changing the engine.
+- Chromium ran both PHP partials and the editor's build dialog scripts. The checks exercised Save, close, Escape, disabled build controls, adaptive profile navigation, fixed UTC dates, hidden settings and the 0% and 100% endpoints. Save captured exported metadata locally. WordPress writes and publication were outside this check.
+
+final result: passed

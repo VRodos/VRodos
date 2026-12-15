@@ -49,9 +49,6 @@ VRODOS.ui.syncBackgroundControls = function() {
     document.querySelectorAll('#scene-options [data-background]').forEach(group => {
         group.hidden = group.disabled = Number(group.dataset.background) !== style;
     });
-    document.getElementsByName('horizonSkyPreset').forEach(input => {
-        input.checked = input.value === (scene.aframeHorizonSkyPreset || 'natural');
-    });
     const preset = vrodosSceneSettingsSetValue('presetsBcg', scene.backgroundPresetOption);
     if (preset && !preset.value) preset.value = 'default';
     vrodosSceneSettingsSetChecked('presetGroundToggle', scene.backgroundPresetGroundEnabled);
@@ -146,7 +143,7 @@ VRODOS.api.syncSceneSetting = function(key, value) {
         vrodosSceneSettingsSyncClearColor(parsedValue);
     }
 
-    if (key.startsWith('background') || key === 'aframeHorizonSkyPreset') {
+    if (key.startsWith('background')) {
         if (key === 'backgroundImagePath') VRODOS.editor.envir.scene.img_bcg_path = parsedValue;
         if (key === 'backgroundPresetOption') VRODOS.editor.envir.scene.preset_selection = parsedValue;
         VRODOS.ui.syncBackgroundControls();

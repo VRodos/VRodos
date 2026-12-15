@@ -263,6 +263,47 @@ window.addEventListener('DOMContentLoaded', () => {
         scene.aframePostFXVignetteEnabled = false;
     }
 
+    // Read the same controls the build dialog has resolved for the current target.
+    function syncSkySummary(controls) {
+        const panel = document.getElementById('horizon-settings');
+        if (!panel) return;
+
+        const headset = VRodosCompileUI.General.isVrHeadsetTarget(controls);
+        const atmosphere = controls.postFx.checked && controls.postFxEngine.value === 'pmndrs' &&
+            controls.pmndrsAtmosphere.checked;
+        const clouds = atmosphere && !headset && !controls.pmndrsClouds.disabled && controls.pmndrsClouds.checked;
+        const cycle = atmosphere && controls.pmndrsDayNightCycle.checked;
+        const dated = cycle || controls.pmndrsCelestialMode.value === 'datetime';
+        const setStatus = (id, on) => {
+            const status = document.getElementById(id);
+            status.textContent = on ? 'On' : 'Off';
+            status.classList.toggle('active', on);
+        };
+        setStatus('sky-atmosphere', atmosphere);
+        setStatus('sky-clouds', clouds);
+        document.getElementById('sky-cycle').hidden = !cycle;
+
+        const time = document.getElementById('sky-time');
+        time.hidden = !atmosphere;
+        time.classList.toggle('dated', dated);
+        time.querySelector('span').textContent = cycle ? 'Start time' : 'Sky time';
+        const value = time.querySelector('strong');
+        if (dated) {
+            const date = controls.pmndrsCelestialDate.valueAsDate;
+            const utc = controls.pmndrsCelestialUtcTime.value;
+            const format = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
+            value.textContent = date && utc ? date.toLocaleDateString('en-GB', format) + ' · ' + utc + ' UTC' : '—';
+        } else {
+            value.textContent = controls.pmndrsAtmospherePreset.selectedOptions[0].textContent;
+        }
+
+        const coverage = document.getElementById('sky-coverage');
+        coverage.hidden = !clouds;
+        const percent = Math.round(controls.pmndrsCloudsCoverage.valueAsNumber * 100) + '%';
+        coverage.style.setProperty('--amount', percent);
+        coverage.querySelector('span:last-child').textContent = percent;
+    }
+
     function syncCompilePostFxState() {
         const controls = getCompileDialogElements();
         if (!controls.postFx || !controls.bloomStrength || !controls.postFxColor || !controls.edgeAAStrength || !controls.exposurePreset || !controls.contrastPreset || !controls.reflectionProfile || !controls.reflectionSource) {
@@ -381,6 +422,7 @@ window.addEventListener('DOMContentLoaded', () => {
         VRodosCompileUI.Atmosphere.setAdvancedState(controls, pmndrsAtmoChecked);
         VRodosCompileUI.General.updateValueLabels(controls);
         VRodosCompileUI.General.applyRuntimeTargetUI(controls);
+        syncSkySummary(controls);
     }
 
     function updatePmndrsValueLabels() {
@@ -558,6 +600,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         // Delegate Atmosphere synchronization to module
         VRodosCompileUI.Atmosphere.syncToScene(controls);
+        syncSkySummary(controls);
         if (VRODOS.ui.desktopPerformanceProfiles && typeof VRODOS.ui.desktopPerformanceProfiles.captureActive === 'function') {
             VRODOS.ui.desktopPerformanceProfiles.captureActive();
         }
@@ -978,6 +1021,24 @@ window.addEventListener('DOMContentLoaded', () => {
     VRODOS.ui.syncCompileDialogFromSceneSettings = syncCompileDialogFromSceneSettings;
 
     const controls = getCompileDialogElements();
+    VRODOS.ui.focusSkySettings = function() {
+        let target = controls.pmndrsAtmosphere;
+        if (VRodosCompileUI.General.isVrHeadsetTarget(controls)) {
+            target = controls.vrHeadsetSkyTime;
+        } else {
+            VRODOS.ui.desktopPerformanceProfiles.switchProfile('custom');
+            // Show the prerequisite without enabling effects or changing engines.
+            if (!controls.postFx.checked) target = controls.postFx;
+            else if (controls.postFxEngine.value !== 'pmndrs') target = controls.postFxEngineTabPmndrs;
+        }
+        target.focus({ preventScroll: true });
+        if (target === controls.pmndrsAtmosphere) {
+            document.getElementById('compileAtmosphereCard').scrollIntoView({ block: 'start' });
+        } else {
+            target.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
+    };
+
     if (controls.runtimeTarget) {
         controls.runtimeTarget.addEventListener('change', () => {
             if (VRodosCompileUI.General.isVrHeadsetTarget(controls)) {
@@ -1372,6 +1433,7 @@ window.addEventListener('DOMContentLoaded', () => {
         controls.pmndrsAtmosphereQuality.addEventListener('change', syncCompilePostFxState);
     }
     if (controls.pmndrsCloudsCoverage) {
+        controls.pmndrsCloudsCoverage.addEventListener('input', () => syncSkySummary(controls));
         controls.pmndrsCloudsCoverage.addEventListener('change', () => {
             controls.pmndrsCloudsCoverage.value = Shared.clampNumber(
                 controls.pmndrsCloudsCoverage.value,
