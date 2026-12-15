@@ -12,6 +12,10 @@ Open **Scene options → Background → Style**.
 
 For a scene saved with a JPG or PNG background, upload an HDRI or select another style before rebuilding. You can still use images as scene assets.
 
+## Set the sun by date and location
+
+With **Horizon** selected, open **Configure sky & weather**. Select PMNDRS and enable **Atmosphere**. Under **Sky & Time**, choose **Advanced Time Source → Date/Time** and enter the UTC date and time. Under **World positioning**, enable **Geospatial Frame** and enter latitude, longitude and altitude. Leave **Day / Night Cycle** off for a fixed time or set **Cycle Minutes** to animate it.
+
 ## Add a panorama
 
 1. Open **Scene options → Background → Style → HDRI** and choose **Upload HDRI**. Use a 2:1 equirectangular panorama up to 16384 × 8192.

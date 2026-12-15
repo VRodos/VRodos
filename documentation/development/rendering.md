@@ -153,6 +153,8 @@ Use the contact-shadow profile for directional bias and normal bias. Apply day/n
 
 ### Horizon
 
+The [quality profiles](../../assets/js/runtime/master/vrodos_quality_profiles.js) support manual angles, time presets and UTC date/time. The day/night cycle uses date/time mode. When enabled, the geospatial frame supplies latitude, longitude and altitude for the observer. Takram calculates sun and moon directions in Earth-centered coordinates and VRodos converts them to the local scene frame. The [coordinate tests](../../scripts/test-celestial-coordinates.mjs) cover this conversion.
+
 Gate direct sun and moon lights at the horizon. Use indirect fill for night readability. Keep the sky dynamic and reuse celestial state when the fixed sun and presentation are unchanged. Recompute viewer-dependent occlusion and light transforms during movement. Emissive and flat-media readability changes do not replace lights.
 
 Cloud style controls shape, coverage controls amount, and quality controls sampling cost. High and Ultra alone permit requested celestial shafts. Keep the visible disk, haze, lens flare, direct and indirect light, reflections, star recovery and shadows consistent with sampled solar or lunar occlusion. Apply the same weather UV define to `cloudsPass.currentMaterial` and `shadowPass.currentMaterial`. Use local tangent weather for Horizon and native cube-sphere mapping for geospatial scenes.
@@ -169,6 +171,8 @@ Cloud style controls shape, coverage controls amount, and quality controls sampl
 See [sky and lighting notes](../archive/rendering-history/technical-notes.md#sky-calibration) for cloud sampling, artistic parameters, shadow/glint policy and debug fields.
 
 Route `CloudsEffect` buffers through `AerialPerspectiveEffect` with `CloudsEffect.skipRendering=true`. Keep direct `SkyMaterial.shadowLength` disabled for Horizon. Use the shared normal pass and `LightingMaskPass` on layer 30 for high-quality shafts. Cloud styles may adjust altitude, height, density scale, shape amount/detail and shadow flags. Leave sampling internals to the quality profile.
+
+The [cloud profile tests](../../scripts/test-takram-cloud-profile-safety.mjs) check the shader patch and diagnostic fields. In a desktop Horizon scene, look for `cloudWeatherUvMode=local-tangent` and `cloudWeatherUvPatchApplied=true`. Solar shafts can report `author-disabled` when unchecked, `profile-disabled` on Low or Medium and `sun-below-horizon` after sunset. Check lunar shafts separately. The [vendor patches](../../scripts/build/vendor-patches.mjs) also handle the textured moon and star occlusion in Takram’s sky shader.
 
 ### Physical surfaces
 
