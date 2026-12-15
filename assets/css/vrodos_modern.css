@@ -490,7 +490,7 @@ body.vrodos-manager-wrapper {
 /* ═══════════════════════════════════════════
    Scene Editor — Sidebar Toggle Handles
    ═══════════════════════════════════════════ */
-.AssetsToggleStyle, .HierarchyToggleStyle {
+.AssetsToggleStyle {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -517,44 +517,14 @@ body.vrodos-manager-wrapper {
   border-radius: 0 8px 8px 0 !important;
 }
 
-.HierarchyToggleStyle {
-  left: -18px !important;
-  right: auto !important;
-  border-right: none !important;
-  border-radius: 8px 0 0 8px !important;
-}
 
-
-.AssetsToggleStyle i, .HierarchyToggleStyle i {
+.AssetsToggleStyle i {
   color: rgba(255, 255, 255, 0.4) !important;
 }
 
-.AssetsToggleStyle:hover i, .HierarchyToggleStyle:hover i {
+.AssetsToggleStyle:hover i {
   color: rgba(255, 255, 255, 0.8) !important;
 }
-
-.right-elements-panel-style {
-  position: absolute;
-  right: 0;
-  top: 44px;
-  width: 300px;
-  height: calc(100% - 44px);
-  display: block;
-  z-index: 1000;
-  overflow: visible !important; /* Allow nested toggle to stick out */
-  background-color: rgba(15, 23, 42, 0.75) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom-left-radius: 12px;
-  box-shadow: -10px 10px 20px -5px rgba(0, 0, 0, 0.2);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.right-elements-panel-style.closed {
-  transform: translateX(100%) !important;
-}
-
 
 
 

@@ -6,12 +6,6 @@ VRODOS.config = VRODOS.config || {};
 VRODOS.editor = VRODOS.editor || {};
 VRODOS.ui = VRODOS.ui || {};
 
-function vrodosSceneSettingsSetDisplay(elements, displayValue) {
-    for (let i = 0; i < elements.length; i++) {
-        elements[i].style.display = displayValue;
-    }
-}
-
 function vrodosSceneSettingsSetChecked(id, checked) {
     const element = document.getElementById(id);
     if (element) {
@@ -24,6 +18,7 @@ function vrodosSceneSettingsSetValue(id, value) {
     const element = document.getElementById(id);
     if (element && value !== undefined && value !== null) {
         element.value = value;
+        if (element.type === 'color') element.nextElementSibling.value = element.value.toUpperCase();
     }
     return element;
 }
@@ -40,144 +35,39 @@ function vrodosSceneSettingsSyncClearColor(colorValue) {
     vrodosSceneSettingsSetValue('sceneClearColor', normalizedColor);
     vrodosSceneSettingsSetValue('jscolorpick', normalizedColor);
 
-    if (scene && window.THREE) {
+    if (scene && scene.backgroundStyleOption !== 4 && window.THREE) {
         scene.background = new THREE.Color(normalizedColor);
     }
 }
 
-function vrodosSceneSettingsSyncBackground(parsedValue, resources3D) {
+VRODOS.ui.syncBackgroundControls = function() {
     const scene = VRODOS.editor.envir.scene;
-    scene.bcg_selection = scene.backgroundStyleOption;
-
-    const colorSelect = document.getElementById('jscolorpick');
-    const customImageSelect = document.getElementById('img_upload_bcg');
-    const presetSelect = document.getElementById('presetsBcg');
-    const presetGroundToggle = document.getElementById('presetGroundToggle');
-    const imageThumb = document.getElementById('uploadImgThumb');
-    const horizonSkyPreset = document.getElementById('horizonSkyPreset');
-    const horizonSkyRow = document.getElementById('bcgHorizonSkyRow');
-    const colorRow = document.getElementById('bcgColorRow');
-    const presetsRow = document.getElementById('bcgPresetsRow');
-    const presetGroundRow = document.getElementById('bcgPresetGroundRow');
-    const imageRow = document.getElementById('bcgImageRow');
-    const horizonDescription = document.getElementById('sceneHorizonDescription');
-    const sceneSettings = resources3D ? resources3D.SceneSettings : null;
-    const presetGroundEnabled = Boolean(resources3D && resources3D.backgroundPresetGroundEnabled !== false);
-
-    if (horizonSkyRow) horizonSkyRow.style.display = 'none';
-    if (colorRow) colorRow.style.display = 'none';
-    if (presetsRow) presetsRow.style.display = 'none';
-    if (presetGroundRow) presetGroundRow.style.display = 'none';
-    if (imageRow) imageRow.style.display = 'none';
-    if (horizonDescription) {
-        horizonDescription.style.display = 'none';
-        horizonDescription.classList.add('tw-hidden');
+    const style = scene.backgroundStyleOption;
+    scene.bcg_selection = style;
+    if (style === 4) scene.background = null;
+    vrodosSceneSettingsSetValue('background-style', style);
+    document.querySelectorAll('#scene-options [data-background]').forEach(group => {
+        group.hidden = group.disabled = Number(group.dataset.background) !== style;
+    });
+    document.getElementsByName('horizonSkyPreset').forEach(input => {
+        input.checked = input.value === (scene.aframeHorizonSkyPreset || 'natural');
+    });
+    const preset = vrodosSceneSettingsSetValue('presetsBcg', scene.backgroundPresetOption);
+    if (preset && !preset.value) preset.value = 'default';
+    vrodosSceneSettingsSetChecked('presetGroundToggle', scene.backgroundPresetGroundEnabled);
+    const thumb = document.getElementById('uploadImgThumb');
+    if (thumb) {
+        thumb.hidden = !scene.img_bcg_path || scene.img_bcg_path === '0';
+        if (!thumb.hidden) thumb.src = scene.img_bcg_path;
     }
-    if (colorSelect) colorSelect.disabled = true;
-    if (presetSelect) presetSelect.disabled = true;
-    if (presetGroundToggle) {
-        presetGroundToggle.disabled = true;
-        presetGroundToggle.checked = presetGroundEnabled;
-    }
-    if (horizonSkyPreset) {
-        horizonSkyPreset.disabled = true;
-        horizonSkyPreset.value = (resources3D && resources3D.aframeHorizonSkyPreset) || 'natural';
-    }
-    if (customImageSelect) customImageSelect.disabled = true;
-    if (typeof VRODOS.ui.setBackgroundPresetGroundEnabled === 'function') {
-        VRODOS.ui.setBackgroundPresetGroundEnabled(presetGroundEnabled);
-    }
-
-    switch (scene.bcg_selection) {
-        case 4:
-            scene.background = null;
-            vrodosSceneSettingsSetChecked('sceneNoBackground', true);
-            break;
-        case 0:
-            vrodosSceneSettingsSetChecked('sceneHorizon', true);
-            if (horizonDescription) {
-                horizonDescription.style.display = 'block';
-                horizonDescription.classList.remove('tw-hidden');
-            }
-            if (horizonSkyPreset) horizonSkyPreset.disabled = false;
-            if (horizonSkyRow) horizonSkyRow.style.display = 'flex';
-            break;
-        case 1:
-            vrodosSceneSettingsSetChecked('sceneColorRadio', true);
-            if (colorSelect) colorSelect.disabled = false;
-            if (colorRow) colorRow.style.display = 'flex';
-            break;
-        case 2:
-            vrodosSceneSettingsSetChecked('sceneSky', true);
-            if (presetSelect) {
-                presetSelect.disabled = false;
-                const optionValue = resources3D ? (resources3D.backgroundPresetOption || (sceneSettings ? sceneSettings.backgroundPresetOption : null)) : null;
-                for (let i = 0; i < presetSelect.options.length; i++) {
-                    if (presetSelect.options[i].value === String(optionValue)) {
-                        presetSelect.options[i].selected = true;
-                    }
-                }
-            }
-            if (presetsRow) presetsRow.style.display = 'flex';
-            if (presetGroundToggle) presetGroundToggle.disabled = false;
-            if (presetGroundRow) presetGroundRow.style.display = 'flex';
-            break;
-        case 3:
-            vrodosSceneSettingsSetChecked('sceneCustomImage', true);
-            if (customImageSelect) customImageSelect.disabled = false;
-            if (imageRow) imageRow.style.display = 'flex';
-            {
-                const path = resources3D ? (resources3D.backgroundImagePath || (sceneSettings ? sceneSettings.backgroundImagePath : null)) : null;
-                if (path && String(path) !== '0' && imageThumb) {
-                    imageThumb.src = path;
-                    imageThumb.hidden = false;
-                }
-            }
-            break;
-        default:
-            break;
-    }
-
-    scene.img_bcg_path = resources3D
-        ? (resources3D.backgroundImagePath || (sceneSettings ? sceneSettings.backgroundImagePath : null))
-        : scene.img_bcg_path;
-    scene.backgroundStyleOption = parsedValue;
-}
-
-function vrodosSceneSettingsSyncFog(parsedValue) {
-    const linearElements = document.getElementsByClassName('linearElement');
-    const exponentialElements = document.getElementsByClassName('exponentialElement');
-    const colorElements = document.getElementsByClassName('colorElement');
-    const fogValueElement = document.getElementById("FogValues");
-    const fogTypeElement = document.getElementById('FogType');
-
-    if (parsedValue === 0) {
-        vrodosSceneSettingsSetChecked('RadioNoFog', true);
-        vrodosSceneSettingsSetDisplay(linearElements, "none");
-        vrodosSceneSettingsSetDisplay(exponentialElements, "none");
-        vrodosSceneSettingsSetDisplay(colorElements, "none");
-        if (fogValueElement) fogValueElement.style.display = "none";
-        if (fogTypeElement) fogTypeElement.value = "none";
-    } else if (parsedValue === 1) {
-        vrodosSceneSettingsSetChecked('RadioLinearFog', true);
-        if (fogValueElement) fogValueElement.style.display = "flex";
-        vrodosSceneSettingsSetDisplay(linearElements, "flex");
-        vrodosSceneSettingsSetDisplay(exponentialElements, "none");
-        vrodosSceneSettingsSetDisplay(colorElements, "flex");
-        if (fogTypeElement) fogTypeElement.value = "linear";
-    } else if (parsedValue === 2) {
-        if (fogTypeElement) fogTypeElement.value = "exponential";
-        vrodosSceneSettingsSetDisplay(linearElements, "none");
-        vrodosSceneSettingsSetDisplay(exponentialElements, "flex");
-        vrodosSceneSettingsSetDisplay(colorElements, "flex");
-        if (fogValueElement) fogValueElement.style.display = "flex";
-        vrodosSceneSettingsSetChecked('RadioExponentialFog', true);
-    }
-}
+};
 
 function vrodosSceneSettingsSyncFogField(key, parsedValue) {
-    if (key === 'fogtype') {
-        vrodosSceneSettingsSetValue('FogType', parsedValue);
+    const modes = document.getElementsByName('fog-mode');
+    if (key === 'fogCategory' && modes[parsedValue]) {
+        modes[parsedValue].checked = true;
+    } else if (key === 'fogtype') {
+        modes.forEach(input => { if (input.value === parsedValue) input.checked = true; });
     } else if (key === 'fogcolor') {
         const normalizedColor = vrodosSceneSettingsNormalizeHexColor(parsedValue, '#ffffff');
         vrodosSceneSettingsSetValue('jscolorpickFog', normalizedColor);
@@ -198,14 +88,7 @@ function vrodosSceneSettingsSyncFogField(key, parsedValue) {
     }
 }
 
-function vrodosSceneSettingsApplyFogPreview(key) {
-    if (!key || !key.startsWith('fog')) return;
-    if (VRODOS.ui && typeof VRODOS.ui.updateFog === 'function') {
-        VRODOS.ui.updateFog("loading");
-    }
-}
-
-VRODOS.api.syncSceneSetting = function(key, value, resources3D) {
+VRODOS.api.syncSceneSetting = function(key, value) {
     if (!VRODOS.config.SCENE_SETTINGS_SCHEMA[key]) return;
 
     const config = VRODOS.config.SCENE_SETTINGS_SCHEMA[key];
@@ -238,13 +121,13 @@ VRODOS.api.syncSceneSetting = function(key, value, resources3D) {
     const checkboxMap = {
         enableGeneralChat: 'enableGeneralChatCheckbox',
         enableAvatar: 'enableAvatarCheckbox',
-        disableMovement: 'moveDisableCheckbox'
+        disableMovement: 'playerMovement'
     };
 
     if (checkboxMap[key]) {
         const element = document.getElementById(checkboxMap[key]);
         if (element) {
-            element.checked = parsedValue;
+            element.checked = key === 'disableMovement' ? !parsedValue : parsedValue;
         }
     }
 
@@ -263,14 +146,14 @@ VRODOS.api.syncSceneSetting = function(key, value, resources3D) {
         vrodosSceneSettingsSyncClearColor(parsedValue);
     }
 
-    if (key === 'backgroundStyleOption') {
-        vrodosSceneSettingsSyncBackground(parsedValue, resources3D);
+    if (key.startsWith('background') || key === 'aframeHorizonSkyPreset') {
+        if (key === 'backgroundImagePath') VRODOS.editor.envir.scene.img_bcg_path = parsedValue;
+        if (key === 'backgroundPresetOption') VRODOS.editor.envir.scene.preset_selection = parsedValue;
+        VRODOS.ui.syncBackgroundControls();
     }
 
-    if (key === 'fogCategory') {
-        vrodosSceneSettingsSyncFog(parsedValue);
+    if (key.startsWith('fog')) {
+        vrodosSceneSettingsSyncFogField(key, parsedValue);
+        VRODOS.ui.updateFog('loading');
     }
-
-    vrodosSceneSettingsSyncFogField(key, parsedValue);
-    vrodosSceneSettingsApplyFogPreview(key);
 };

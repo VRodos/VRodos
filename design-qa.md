@@ -27,3 +27,20 @@ All source images are 1495 × 1052 pixels. The full inspector comparison in `com
 Chromium ran the editor template, styles, Three.js objects, selection, toolbar and property scripts in an isolated fixture. Checks covered keyboard commits, rotation steps, retained mode on reselection, role changes, collision preview, two-point calibration, collapse cancellation, dragging, resizing and closing. The fixture also displayed doors, POIs, images, lights, video, audio and planes. No browser errors remained. WordPress persistence, a live model pick and camera movement were outside this fixture.
 
 No open design questions or blocking visual findings remain. The existing editor uses the box icon for all object types. A dedicated walkable icon would be optional polish.
+
+## Right sidebar
+
+The approved reference is `exec-fbbbf304-4079-4324-baba-44c3d500bfa5.png` in the reference directory above. It shows two states of one sidebar. In `sidebar-comparison.png`, the left pair is the complete reference scaled to 730 px wide. The right pair shows the browser captures normalized to CSS pixels. The desktop viewport was 1280 × 772 at 1.75× density. Each panel was 360 × 728 CSS pixels.
+
+| Capture | Review |
+| --- | --- |
+| `hierarchy.png` | Selection, nesting guides, search and lock states. The fixture retains the editor's category icons, safe viewpoint, shared placements and linked finds. Only eligible rows have lock, drag and action controls. |
+| `scene-options.png` | The four section boundaries, sky tiles, aligned fields, fog handles and switches follow the reference. The sky thumbnails are illustrative. |
+| `sidebar-actions.png` | The first menu opened at the viewport's left edge. Clearing the browser's default popover inset anchored it beside the action button. |
+| `sidebar-narrow.png` and `sidebar-narrow-options.png` | At 320 × 540, a long name truncates before the actions, tabs retain their labels and scene options scroll independently. |
+
+Chromium used the PHP partial with WordPress escaping and checked-state helpers stubbed, the editor styles and scripts, Three.js and sample placements. Filtering restored collapsed branches. Dragging a placement and a find to a stage emitted the expected IDs. Tests covered keyboard tabs, sidebar collapse, lock state, diary release, background modes, fog mode and distance edits, movement, navigation and multiplayer. Exporting and reloading settings preserved the edited values without an extra save.
+
+Checked the diary workspace and timeline bounds from 320 to 1440 px wide. The initial short-screen layout left only 22 px of hierarchy at 375 × 540. The revised layout reserved 94 px at that size. Below 600 px wide, collapsing the sidebar reveals the timeline. Live WordPress saves, uploads and compiled rendering were outside this fixture.
+
+final result: passed

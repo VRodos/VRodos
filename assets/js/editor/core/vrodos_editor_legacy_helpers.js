@@ -22,6 +22,7 @@ VRODOS.utils.rgbToHex = function(red, green, blue) {
 
 VRODOS.ui.updateClearColorPicker = function(input) {
     const hex = input.value;
+    input.nextElementSibling.value = hex.toUpperCase();
     document.getElementById('sceneClearColor').value = hex;
     if (VRODOS.editor.envir && VRODOS.editor.envir.scene) {
         VRODOS.editor.envir.scene.background = new THREE.Color(hex);
@@ -55,9 +56,6 @@ VRODOS.ui.handleBackgroundPresetChange = function(selectElement) {
 
     VRODOS.ui.setBackgroundPresetSelection(selectElement.value);
 
-    const sceneSkyRadio = document.getElementById('sceneSky');
-    if (sceneSkyRadio) sceneSkyRadio.checked = true;
-
     VRODOS.api.saveChanges();
 };
 
@@ -72,9 +70,6 @@ VRODOS.ui.handleHorizonSkyPresetChange = function(selectElement) {
     if (!selectElement) return;
 
     VRODOS.ui.setHorizonSkyPresetSelection(selectElement.value);
-
-    const sceneHorizonRadio = document.getElementById('sceneHorizon');
-    if (sceneHorizonRadio) sceneHorizonRadio.checked = true;
 
     VRODOS.api.saveChanges();
 };
@@ -154,119 +149,21 @@ window.toggleBroadcastChat = VRODOS.ui.toggleBroadcastChat;
 window.toggleEnableAvatar = VRODOS.ui.toggleEnableAvatar;
 window.toggleDisableMovement = VRODOS.ui.toggleDisableMovement;
 
-VRODOS.ui.syncBackgroundStyleDescription = function(selectedValue) {
-    const horizonDescription = document.getElementById('sceneHorizonDescription');
-    if (!horizonDescription) return;
-
-    let val = selectedValue;
-    if (val === undefined || val === null || val === '') {
-        const radioMap = { 'sceneNoBackground': 4, 'sceneHorizon': 0, 'sceneColorRadio': 1, 'sceneSky': 2, 'sceneCustomImage': 3 };
-        for (const [id, value] of Object.entries(radioMap)) {
-            if (document.getElementById(id)?.checked) {
-                val = value;
-                break;
-            }
-        }
+VRODOS.ui.setBackgroundStyle = function(style) {
+    const scene = VRODOS.editor.envir.scene;
+    scene.backgroundStyleOption = style;
+    if (style === 0) {
+        scene.background = new THREE.Color(0xffffff);
+    } else if (style === 1) {
+        scene.background = new THREE.Color(document.getElementById('jscolorpick').value);
+    } else if (style === 2) {
+        VRODOS.ui.setBackgroundPresetSelection(document.getElementById('presetsBcg').value);
+        VRODOS.ui.setBackgroundPresetGroundEnabled(document.getElementById('presetGroundToggle').checked);
     }
-
-    val = parseInt(val, 10) || 0;
-    const isVisible = val === 0;
-
-    horizonDescription.style.display = isVisible ? 'block' : 'none';
-    horizonDescription.classList.toggle('tw-hidden', !isVisible);
-};
-
-VRODOS.ui.bcgRadioSelect = function(option) {
-    const els = {
-        color: document.getElementById('jscolorpick'),
-        image: document.getElementById('img_upload_bcg'),
-        presets: document.getElementById('presetsBcg'),
-        presetToggle: document.getElementById('presetGroundToggle'),
-        thumb: document.getElementById('uploadImgThumb'),
-        // Rows
-        horizonSkyRow: document.getElementById('bcgHorizonSkyRow'),
-        horizonSkyPreset: document.getElementById('horizonSkyPreset'),
-        colorRow: document.getElementById('bcgColorRow'),
-        presetsRow: document.getElementById('bcgPresetsRow'),
-        presetGroundRow: document.getElementById('bcgPresetGroundRow'),
-        imageRow: document.getElementById('bcgImageRow'),
-        horizonDesc: document.getElementById('sceneHorizonDescription')
-    };
-
-    // 1. Reset all state
-    [els.horizonSkyRow, els.colorRow, els.presetsRow, els.presetGroundRow, els.imageRow, els.horizonDesc].forEach(el => {
-        if (el) el.style.display = 'none';
-    });
-    if (els.horizonDesc) els.horizonDesc.classList.add('tw-hidden');
-    [els.color, els.presets, els.presetToggle, els.image, els.horizonSkyPreset].forEach(el => {
-        if (el) el.disabled = true;
-    });
-
-    const val = parseInt(option.value, 10) || 0;
-    VRODOS.ui.syncBackgroundStyleDescription(val);
-
-    if (els.thumb && val !== 3) {
-        els.thumb.hidden = true;
-    }
-
-    // 2. Show/Enable based on selection
-    const uiHandlers = {
-        0: () => {
-            if (els.horizonSkyPreset) els.horizonSkyPreset.disabled = false;
-            if (els.horizonSkyRow) els.horizonSkyRow.style.display = 'flex';
-        },
-        1: () => {
-            if (els.color) els.color.disabled = false;
-            if (els.colorRow) els.colorRow.style.display = 'flex';
-        },
-        2: () => {
-            if (els.presets) els.presets.disabled = false;
-            if (els.presetsRow) els.presetsRow.style.display = 'flex';
-            if (els.presetToggle) els.presetToggle.disabled = false;
-            if (els.presetGroundRow) els.presetGroundRow.style.display = 'flex';
-        },
-        3: () => {
-            if (els.image) els.image.disabled = false;
-            if (els.imageRow) els.imageRow.style.display = 'flex';
-        }
-    };
-    if (uiHandlers[val]) uiHandlers[val]();
-
-    // 3. Update Scene
-    if (VRODOS.editor.envir?.scene) {
-        const sceneHandlers = {
-            4: () => {
-                VRODOS.editor.envir.scene.background = null;
-            },
-            0: () => {
-                VRODOS.editor.envir.scene.background = new THREE.Color(VRODOS.utils.rgbToHex(255, 255, 255));
-                VRODOS.ui.setHorizonSkyPresetSelection(els.horizonSkyPreset ? els.horizonSkyPreset.value : 'natural');
-            },
-            1: () => {
-                if (els.color?.value) VRODOS.editor.envir.scene.background = new THREE.Color(els.color.value);
-            },
-            2: () => {
-                VRODOS.ui.setBackgroundPresetSelection(els.presets.value);
-                VRODOS.ui.setBackgroundPresetGroundEnabled(els.presetToggle ? els.presetToggle.checked : true);
-            },
-            3: () => {
-                if (VRODOS.editor.envir.scene.img_bcg_path && VRODOS.editor.envir.scene.img_bcg_path !== '0') {
-                    if (els.thumb) {
-                        els.thumb.src = VRODOS.editor.envir.scene.img_bcg_path;
-                        els.thumb.hidden = false;
-                    }
-                }
-            }
-        };
-        if (sceneHandlers[val]) sceneHandlers[val]();
-
-        VRODOS.editor.envir.scene.bcg_selection = val;
-        VRODOS.editor.envir.scene.backgroundStyleOption = val;
-    }
+    VRODOS.ui.syncBackgroundControls();
     VRODOS.api.saveChanges();
 };
 
-window.bcgRadioSelect = VRODOS.ui.bcgRadioSelect;
 window.updateClearColorPicker = VRODOS.ui.updateClearColorPicker;
 window.handleBackgroundPresetChange = VRODOS.ui.handleBackgroundPresetChange;
 window.handleBackgroundPresetGroundToggle = VRODOS.ui.handleBackgroundPresetGroundToggle;
@@ -283,37 +180,7 @@ VRODOS.utils.hexToRgb = function(hex) {
 
 VRODOS.ui.updateFogColorPicker = function(input) {
     document.getElementById('FogColor').value = input.value;
-    VRODOS.ui.updateFog("editing");
-};
-
-VRODOS.ui.loadFogType = function() {
-    const fogMap = {
-        'RadioNoFog': { cat: 0, val: 'none' },
-        'RadioLinearFog': { cat: 1, val: 'linear' },
-        'RadioExponentialFog': { cat: 2, val: 'exponential' }
-    };
-
-    for (const [id, data] of Object.entries(fogMap)) {
-        if (document.getElementById(id)?.checked) {
-            VRODOS.editor.envir.scene.fogCategory = data.cat;
-            document.getElementById('FogType').value = data.val;
-            break;
-        }
-    }
-
-    // Initialize or Sync Fog Slider
-    if (VRODOS.editor.envir.scene.fogCategory === 2) {
-        const density = VRODOS.editor.envir.scene.fogdensity || 0.01;
-        const slider = document.getElementById('FogDensitySlider');
-        const hiddenInput = document.getElementById('FogDensity');
-        if (slider && hiddenInput) {
-            const index = VRODOS.utils.mapDensityToSlider(density);
-            slider.value = index;
-            hiddenInput.value = density;
-            VRODOS.ui.updateFogDensityLabel(index);
-        }
-    }
-
+    input.nextElementSibling.value = input.value.toUpperCase();
     VRODOS.ui.updateFog("editing");
 };
 
@@ -349,50 +216,43 @@ VRODOS.utils.mapDensityToSlider = function(density) {
     return closestIndex;
 };
 
+// The text fields retain full precision, including values outside the initial scale.
+VRODOS.ui.syncFogRange = function(near, far, dragging = false) {
+    const start = document.getElementById('fog-near-range');
+    const end = document.getElementById('fog-far-range');
+    const max = dragging ? Number(end.max) : Math.max(60, Math.ceil(far / 60) * 60);
+    start.max = end.max = max;
+    start.value = near;
+    end.value = far;
+    start.parentElement.style.setProperty('--near', (100 * near / max) + '%');
+    start.parentElement.style.setProperty('--far', (100 * far / max) + '%');
+    document.getElementById('fog-range-max').textContent = max + ' m';
+};
+
 VRODOS.ui.updateFog = function(whencalled) {
     if (!VRODOS.editor.envir?.scene) return;
 
     const colorInput = document.getElementById('jscolorpickFog');
     if (!colorInput) return;
 
-    const fogType = document.getElementById('FogType').value;
+    const fogType = document.querySelector('input[name="fog-mode"]:checked').value;
+    document.getElementById('FogType').value = fogType;
     const fogNear = parseFloat(document.getElementById('FogNear').value || 0);
     const fogFar = parseFloat(document.getElementById('FogFar').value || 1000);
+    VRODOS.ui.syncFogRange(fogNear, fogFar);
     const fogDensity = parseFloat(document.getElementById('FogDensity').value || 0.00000001);
 
-    const standardizedColor = colorInput.value;
-
-    // 1. Update metadata for persistence
-    VRODOS.editor.envir.scene.fogcolor = standardizedColor;
-    VRODOS.editor.envir.scene.fognear = fogNear;
-    VRODOS.editor.envir.scene.fogfar = fogFar;
-    VRODOS.editor.envir.scene.fogdensity = fogDensity;
-
-    const linearElems = document.getElementsByClassName('linearElement');
-    const expoElems = document.getElementsByClassName('exponentialElement');
-    const colorElems = document.getElementsByClassName('colorElement');
-    const fogValues = document.getElementById("FogValues");
-
-    const setVisibility = (linear, expo, color, main) => {
-        if (fogValues) fogValues.style.display = main;
-        for (const el of linearElems) el.style.display = linear;
-        for (const el of expoElems) el.style.display = expo;
-        for (const el of colorElems) el.style.display = color;
-    };
-
-    if (fogType === 'linear') {
-        VRODOS.editor.envir.scene.fog = null; // show fog only in compiled stages
-        setVisibility('flex', 'none', 'flex', 'flex');
-        VRODOS.editor.envir.scene.fogCategory = 1;
-    } else if (fogType === 'exponential') {
-        VRODOS.editor.envir.scene.fog = null; // show fog only in compiled stages
-        setVisibility('none', 'flex', 'flex', 'flex');
-        VRODOS.editor.envir.scene.fogCategory = 2;
-    } else if (fogType === 'none') {
-        VRODOS.editor.envir.scene.fog = null;
-        setVisibility('none', 'none', 'none', 'none');
-        VRODOS.editor.envir.scene.fogCategory = 0;
-    }
+    const scene = VRODOS.editor.envir.scene;
+    scene.fogcolor = colorInput.value;
+    scene.fognear = fogNear;
+    scene.fogfar = fogFar;
+    scene.fogdensity = fogDensity;
+    scene.fog = null; // Fog renders in compiled scenes only.
+    scene.fogtype = fogType;
+    scene.fogCategory = ['none', 'linear', 'exponential'].indexOf(fogType);
+    document.getElementById('FogValues').hidden = fogType === 'none';
+    document.getElementById('fog-distances').hidden = fogType !== 'linear';
+    document.getElementById('fog-exponential').hidden = fogType !== 'exponential';
 
     if (whencalled !== "undo" && whencalled !== "loading") {
         VRODOS.api.saveChanges();
@@ -400,6 +260,5 @@ VRODOS.ui.updateFog = function(whencalled) {
 };
 
 window.updateFogColorPicker = VRODOS.ui.updateFogColorPicker;
-window.loadFogType = VRODOS.ui.loadFogType;
 window.handleFogDensitySlider = VRODOS.ui.handleFogDensitySlider;
 window.updateFog = VRODOS.ui.updateFog;

@@ -234,7 +234,7 @@ function initVrodosEditor() {
         sceneSettings.aframeNavigationMode = sceneSettings.aframeCollisionMode === 'off' ? 'walk' : 'walkable';
     }
 
-    // First pass: General sync using the schema
+    // Apply scene settings and defaults without triggering a save.
     for (const [key, schemaInfo] of Object.entries(VRODOS.config.SCENE_SETTINGS_SCHEMA)) {
         if (sceneSettings[key] !== undefined) {
              VRODOS.api.syncSceneSetting(key, sceneSettings[key]);
@@ -243,9 +243,6 @@ function initVrodosEditor() {
              VRODOS.api.syncSceneSetting(key, schemaInfo.default);
         }
     }
-
-    // Secondary pass: Background specific legacy logic
-    syncBackgroundInitialState(sceneSettings);
 
     // Add controls to scene
     VRODOS.editor.envir.scene.add(VRODOS.editor.transform_controls_helper);
@@ -260,9 +257,6 @@ function initVrodosEditor() {
 
     // Prevent body scroll
     document.getElementsByTagName("html")[0].style.overflow = "hidden";
-
-    // Bind event listeners for background settings
-    bindBackgroundUIEvents();
 
     // Initial compile dialog sync (Phase 2 fix)
     if (typeof VRODOS.ui.syncCompileDialogFromSceneSettings === 'function') {
@@ -320,51 +314,6 @@ VRODOS.editor.updatePositionsAndControls = function(options) {
 
     VRODOS.editor.transforms.syncGui(selectedObject);
 };
-
-/**
- * Handle background UI initialization that requires specific logic
- */
-function syncBackgroundInitialState(settings) {
-    const selOption = parseInt(settings.backgroundStyleOption, 10);
-    if (isNaN(selOption)) return;
-
-    if (typeof VRODOS.ui.syncBackgroundStyleDescription === 'function') {
-        VRODOS.ui.syncBackgroundStyleDescription(selOption);
-    }
-
-    // Call bcgRadioSelect (from vrodos_editor_legacy_helpers.js) to fix UI rows and states
-    const radioIdMap = { 0: 'sceneHorizon', 1: 'sceneColorRadio', 2: 'sceneSky', 3: 'sceneCustomImage', 4: 'sceneNoBackground' };
-    const radioEl = document.getElementById(radioIdMap[selOption]);
-    if (radioEl) {
-        radioEl.checked = true;
-        if (VRODOS.ui && typeof VRODOS.ui.bcgRadioSelect === 'function') {
-            // We pass the radio element to trigger the logic but we DON'T want to VRODOS.api.saveChanges on init
-            // bcgRadioSelect calls VRODOS.api.saveChanges internally, so we might need to block it briefly or refactor
-            // For now, let's just use the direct logic if we can
-        }
-    }
-}
-
-/**
- * Bind event listeners for background settings
- */
-function bindBackgroundUIEvents() {
-    const preset_sel = document.getElementById('presetsBcg');
-    const preset_ground_toggle = document.getElementById('presetGroundToggle');
-
-    if (preset_sel && !preset_sel.dataset.vrodosChangeBound) {
-        preset_sel.addEventListener('change', function () {
-            VRODOS.ui.handleBackgroundPresetChange(this);
-        });
-        preset_sel.dataset.vrodosChangeBound = 'true';
-    }
-    if (preset_ground_toggle && !preset_ground_toggle.dataset.vrodosChangeBound) {
-        preset_ground_toggle.addEventListener('change', function () {
-            VRODOS.ui.handleBackgroundPresetGroundToggle(this);
-        });
-        preset_ground_toggle.dataset.vrodosChangeBound = 'true';
-    }
-}
 
 VRODOS.editorApp.start = function() {
     if (VRODOS.editorApp.isStarted) {

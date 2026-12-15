@@ -17,9 +17,9 @@ VRODOS.ui = VRODOS.ui || {};
         objectControlsPanel: 'object-controls-panel',
         enableGeneralChat: 'enableGeneralChatCheckbox',
         enableAvatar: 'enableAvatarCheckbox',
-        disableMovement: 'moveDisableCheckbox',
+        playerMovement: 'playerMovement',
         navigationMode: 'aframeNavigationModeSelect',
-        backgroundToggleGroup: 'bcgToggleGroup',
+        backgroundStyle: 'background-style',
         horizonSkyPreset: 'horizonSkyPreset',
         clearColorPicker: 'jscolorpick',
         backgroundImageInput: 'img_upload_bcg',
@@ -28,14 +28,6 @@ VRODOS.ui = VRODOS.ui || {};
         fogNear: 'FogNear',
         fogFar: 'FogFar',
         fogDensitySlider: 'FogDensitySlider'
-    };
-
-    const BACKGROUND_OPTION_BY_INPUT_ID = {
-        sceneNoBackground: 4,
-        sceneHorizon: 0,
-        sceneColorRadio: 1,
-        sceneSky: 2,
-        sceneCustomImage: 3
     };
 
     const shellUi = VRODOS.ui.editorShell || {
@@ -122,20 +114,43 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function bindHierarchyToggle() {
-        document.addEventListener('click', (event) => {
-            const button = closestTarget(event, `#${SHELL_IDS.hierarchyToggle}`);
-            if (!button) return;
+        const panel = getElement(SHELL_IDS.hierarchyPanel);
+        if (!panel) return;
 
-            event.preventDefault();
+        panel.addEventListener('keydown', event => event.stopPropagation());
+        const button = getElement(SHELL_IDS.hierarchyToggle);
+        const tabs = [...panel.querySelectorAll('[role="tab"]')];
+        function selectTab(selected) {
+            tabs.forEach(tab => {
+                const active = tab === selected;
+                tab.setAttribute('aria-selected', active);
+                tab.tabIndex = active ? 0 : -1;
+                getElement(tab.getAttribute('aria-controls')).hidden = !active;
+            });
+            selected.focus();
+        }
+        tabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => selectTab(tab));
+            tab.addEventListener('keydown', event => {
+                const next = {
+                    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                    ArrowRight: (index + 1) % tabs.length,
+                    Home: 0,
+                    End: tabs.length - 1
+                }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                selectTab(tabs[next]);
+            });
+        });
 
-            const panel = getElement(SHELL_IDS.hierarchyPanel);
-            const compass = getElement(SHELL_IDS.compass);
-            if (!panel) return;
-
-            const shouldOpen = !button.classList.contains('HierarchyToggleOn');
-            setTwoStateButton(button, shouldOpen, 'HierarchyToggleOn', 'HierarchyToggleOff', 'chevron-right', 'chevron-left');
-            setClosedClass(panel, !shouldOpen);
-            setCompassPanelClosed(compass, !shouldOpen);
+        button.addEventListener('click', () => {
+            const open = panel.classList.contains('closed');
+            setTwoStateButton(button, open, 'HierarchyToggleOn', 'HierarchyToggleOff', 'chevron-last', 'chevron-first');
+            button.setAttribute('aria-expanded', open);
+            panel.querySelectorAll('[role="tablist"], [role="tabpanel"]').forEach(el => { el.inert = !open; });
+            setClosedClass(panel, !open);
+            setCompassPanelClosed(getElement(SHELL_IDS.compass), !open);
             refreshLucideIcons();
         });
     }
@@ -172,7 +187,6 @@ VRODOS.ui = VRODOS.ui || {};
             getElement(SHELL_IDS.scenesPanel),
             getElement(SHELL_IDS.assetBrowserToolbar),
             getElement(SHELL_IDS.assetBrowserToggle),
-            queryElement('.HierarchyToggleStyle'),
             getElement(SHELL_IDS.sceneListToggle)
         ].filter(Boolean);
 
@@ -207,10 +221,10 @@ VRODOS.ui = VRODOS.ui || {};
             });
         }
 
-        const disableMovementCheckbox = getElement(SHELL_IDS.disableMovement);
-        if (disableMovementCheckbox) {
-            disableMovementCheckbox.addEventListener('change', () => {
-                callIfAvailable(VRODOS.ui, 'toggleDisableMovement', [disableMovementCheckbox.checked]);
+        const movementCheckbox = getElement(SHELL_IDS.playerMovement);
+        if (movementCheckbox) {
+            movementCheckbox.addEventListener('change', () => {
+                callIfAvailable(VRODOS.ui, 'toggleDisableMovement', [!movementCheckbox.checked]);
             });
         }
 
@@ -223,25 +237,19 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function bindBackgroundControls() {
-        const backgroundToggleGroup = getElement(SHELL_IDS.backgroundToggleGroup);
-        if (backgroundToggleGroup) {
-            backgroundToggleGroup.addEventListener('change', (event) => {
-                const input = event.target && event.target.closest ? event.target.closest('input[name="sceneColorTypeRadio"]') : null;
-                if (!input) return;
+        getElement(SHELL_IDS.backgroundStyle)?.addEventListener('change', event => {
+            VRODOS.ui.setBackgroundStyle(Number(event.target.value));
+        });
+        getElement(SHELL_IDS.horizonSkyPreset)?.addEventListener('change', event => {
+            VRODOS.ui.handleHorizonSkyPresetChange(event.target);
+        });
 
-                const selectedValue = BACKGROUND_OPTION_BY_INPUT_ID[input.id];
-                if (selectedValue === undefined) return;
-
-                callIfAvailable(VRODOS.ui, 'bcgRadioSelect', [{ value: selectedValue }]);
-            });
-        }
-
-        const horizonSkyPreset = getElement(SHELL_IDS.horizonSkyPreset);
-        if (horizonSkyPreset) {
-            horizonSkyPreset.addEventListener('change', () => {
-                callIfAvailable(VRODOS.ui, 'handleHorizonSkyPresetChange', [horizonSkyPreset]);
-            });
-        }
+        getElement('presetsBcg')?.addEventListener('change', event => {
+            VRODOS.ui.handleBackgroundPresetChange(event.target);
+        });
+        getElement('presetGroundToggle')?.addEventListener('change', event => {
+            VRODOS.ui.handleBackgroundPresetGroundToggle(event.target);
+        });
 
         const clearColorPicker = getElement(SHELL_IDS.clearColorPicker);
         if (clearColorPicker) {
@@ -259,15 +267,7 @@ VRODOS.ui = VRODOS.ui || {};
     }
 
     function bindFogControls() {
-        const fogTypeGroup = getElement(SHELL_IDS.fogTypeGroup);
-        if (fogTypeGroup) {
-            fogTypeGroup.addEventListener('change', (event) => {
-                const input = event.target && event.target.closest ? event.target.closest('input[name="projectTypeRadio"]') : null;
-                if (input) {
-                    callIfAvailable(VRODOS.ui, 'loadFogType');
-                }
-            });
-        }
+        getElement(SHELL_IDS.fogTypeGroup)?.addEventListener('change', () => VRODOS.ui.updateFog());
 
         const fogColorPicker = getElement(SHELL_IDS.fogColorPicker);
         if (fogColorPicker) {
@@ -276,14 +276,30 @@ VRODOS.ui = VRODOS.ui || {};
             });
         }
 
-        [SHELL_IDS.fogNear, SHELL_IDS.fogFar].forEach((id) => {
-            const input = getElement(id);
-            if (input) {
-                input.addEventListener('change', () => {
-                    callIfAvailable(VRODOS.ui, 'updateFog');
+        const near = getElement(SHELL_IDS.fogNear);
+        const far = getElement(SHELL_IDS.fogFar);
+        if (near && far) {
+            [near, far].forEach(field => {
+                const isNear = field === near;
+                const range = getElement(isNear ? 'fog-near-range' : 'fog-far-range');
+                range.addEventListener('input', () => {
+                    const value = range.valueAsNumber;
+                    if (isNear ? value < far.valueAsNumber : value > near.valueAsNumber) {
+                        field.value = value;
+                    }
+                    VRODOS.ui.syncFogRange(near.valueAsNumber, far.valueAsNumber, true);
                 });
-            }
-        });
+                range.addEventListener('change', () => VRODOS.ui.updateFog());
+                field.addEventListener('change', () => {
+                    if (!field.validity.valid || near.valueAsNumber >= far.valueAsNumber) {
+                        field.value = VRODOS.editor.envir.scene[isNear ? 'fognear' : 'fogfar'];
+                        return;
+                    }
+                    field.value = field.valueAsNumber;
+                    VRODOS.ui.updateFog();
+                });
+            });
+        }
 
         const fogDensitySlider = getElement(SHELL_IDS.fogDensitySlider);
         if (fogDensitySlider) {

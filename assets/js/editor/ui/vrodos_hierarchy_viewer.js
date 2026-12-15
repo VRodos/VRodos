@@ -36,10 +36,6 @@ function _hierarchyGetSceneObjectRecord(name) {
 const HIERARCHY_DIRECTOR_NAME = 'avatarCamera';
 const HIERARCHY_LIGHT_TARGET_CATEGORY = 'lightTargetSpot';
 const HIERARCHY_INTERNAL_VISUAL_NAMES = new Set(['SunSphere', 'SpotSphere', 'LampSphere', 'ambientSphere']);
-const HIERARCHY_DELETE_BUTTON_CLASS = 'tw-appearance-none tw-border-0 tw-bg-transparent tw-cursor-pointer tw-p-1 tw-text-white/40 hover:tw-text-red-400 tw-transition-colors';
-const HIERARCHY_DELETE_BUTTON_LOCKED_CLASS = 'tw-appearance-none tw-border-0 tw-bg-transparent tw-cursor-not-allowed tw-p-1 tw-text-white/20 tw-transition-colors';
-const HIERARCHY_RESET_BUTTON_CLASS = 'tw-appearance-none tw-border-0 tw-bg-transparent tw-cursor-pointer tw-p-1 tw-text-white/40 hover:tw-text-blue-400 tw-transition-colors';
-const HIERARCHY_RESET_BUTTON_LOCKED_CLASS = 'tw-appearance-none tw-border-0 tw-bg-transparent tw-cursor-not-allowed tw-p-1 tw-text-white/20 tw-transition-colors';
 
 function _hierarchyCategory(obj) {
     return obj ? (obj.category_name || '') : '';
@@ -133,7 +129,6 @@ function _hierarchyApplyResetButtonState(resetButton, obj) {
     resetButton.setAttribute('aria-disabled', isLocked ? 'true' : 'false');
     resetButton.setAttribute('aria-label', label);
     resetButton.setAttribute('title', isLocked ? 'Unlock asset before resetting object' : 'Reset asset object');
-    resetButton.className = isLocked ? HIERARCHY_RESET_BUTTON_LOCKED_CLASS : HIERARCHY_RESET_BUTTON_CLASS;
 }
 
 function _hierarchyApplyDeleteButtonState(deleteButton, obj) {
@@ -147,7 +142,6 @@ function _hierarchyApplyDeleteButtonState(deleteButton, obj) {
     deleteButton.setAttribute('aria-disabled', isLocked ? 'true' : 'false');
     deleteButton.setAttribute('aria-label', label);
     deleteButton.setAttribute('title', isLocked ? 'Unlock asset before deleting object' : 'Delete asset object');
-    deleteButton.className = isLocked ? HIERARCHY_DELETE_BUTTON_LOCKED_CLASS : HIERARCHY_DELETE_BUTTON_CLASS;
 }
 
 function _hierarchySyncResetSideEffects(obj) {
@@ -211,11 +205,6 @@ function _hierarchyIconForObject(obj) {
     return VRODOS.ui.getCategoryIcon(categorySlug) !== VRODOS.ui.icons.categoryIconDefault
         ? VRODOS.ui.getCategoryIcon(categorySlug)
         : VRODOS.ui.getCategoryIcon(obj.category_name);
-}
-
-function _hierarchyIconColorForObject(obj) {
-    if (_hierarchyIsDirector(obj)) return 'tw-text-blue-400';
-    return _hierarchyIsLightCategory(obj) ? 'tw-text-amber-400' : 'tw-text-white/40';
 }
 
 /**
@@ -544,51 +533,91 @@ VRODOS.ui.updateHierarchyPreparationStatus = function(obj) {
     const label = item.querySelector('[data-hierarchy-object-label]');
     const status = _hierarchyPreparationLabel(obj);
     if (label) label.textContent = _hierarchyDisplayName(obj) + (status ? ` · ${status}` : '');
+    _filterHierarchy();
 };
 
 function _hierarchyItemHTML(obj, object_name, created, deleteButtonHTML, resetButtonHTML, lockButtonHTML) {
     const iconName = _hierarchyIconForObject(obj);
-    const iconColor = _hierarchyIconColorForObject(obj);
     const assessmentBadgesHTML = _hierarchyAssessmentBadgesHTML(obj);
     const safeId = _hierarchyAttribute(obj.uuid);
     const safeName = _hierarchyAttribute(obj.name);
     const safeIconName = _hierarchyAttribute(iconName);
-    const safeTitle = _hierarchyAttribute(obj.title || object_name);
+    const safeTitle = _hierarchyAttribute([obj.title || object_name, created].filter(Boolean).join(' · '));
     const preparationLabel = _hierarchyPreparationLabel(obj);
     const safeObjectName = _hierarchyHTML(object_name + (preparationLabel ? ` · ${preparationLabel}` : ''));
-    const safeCreated = _hierarchyHTML(created);
+    return `<li class="hierarchyItem" id="${safeId}" data-name="${safeName}" data-uuid="${safeId}">
+        <i data-lucide="${safeIconName}"></i>
+        <button type="button" class="hierarchy-label" title="${safeTitle}">
+            <span data-hierarchy-object-label>${safeObjectName}</span>${assessmentBadgesHTML}
+        </button>
+        ${lockButtonHTML}
+        <i data-lucide="grip-vertical" class="hierarchy-grip"></i>
+        <button type="button" popovertarget="hierarchy-menu-${safeId}" aria-label="Actions for ${safeTitle}">
+            <i data-lucide="ellipsis"></i>
+        </button>
+        <div popover id="hierarchy-menu-${safeId}">${resetButtonHTML}${deleteButtonHTML}</div>
+    </li>`;
+}
 
-    const itemHTML = `<li class="hierarchyItem tw-flex tw-items-center tw-gap-2 tw-py-1.5 tw-px-2 tw-border-b tw-border-white/5 hover:tw-bg-white/10 tw-cursor-pointer tw-transition-colors"` +
-        ` id="${  safeId  }" data-name="${  safeName  }" data-uuid="${  safeId  }">` +
-        `<i data-lucide="${  safeIconName  }" class="tw-w-4 tw-h-4 tw-flex-shrink-0 ${  iconColor  }"></i>` +
-        `<span class="tw-flex-1 tw-min-w-0 tw-text-[9pt] tw-leading-tight tw-text-white"` +
-        ` title="${  safeTitle  }">` +
-        `<span data-hierarchy-object-label class="tw-block tw-font-medium tw-truncate">${  safeObjectName  }</span>${
-        assessmentBadgesHTML
-        }${created ? `<span class="tw-mt-1 tw-block tw-text-[7pt] tw-text-white/50 tw-font-normal">${  safeCreated  }</span>` : ''
-        }</span>` +
-        `<span class="tw-flex tw-items-center tw-gap-0.5 tw-flex-shrink-0">${ 
-        deleteButtonHTML 
-        }${resetButtonHTML 
-        }${lockButtonHTML 
-        }</span>` +
-        `</li>`;
+function _hierarchyMatchesFilter(row, filter) {
+    if (!filter) return true;
+    const object = row.id && _hierarchyGetObjectByUuid(row.id);
+    if (!object) return false;
+    switch (filter) {
+        case 'locked': return _hierarchyIsLockedObject(object);
+        case 'unlocked': return !_hierarchyIsLockedObject(object);
+        case 'lights': return _hierarchyIsLightCategory(object);
+        case 'models': return Boolean(object.glb_path || object.editor_loaded_glb_path);
+        default: return false;
+    }
+}
 
-    return itemHTML;
+function _filterHierarchy() {
+    const viewer = document.getElementById('hierarchy-viewer');
+    const results = document.getElementById('hierarchy-results');
+    if (!viewer || !results) return;
+    const query = document.getElementById('hierarchy-search').value.trim().toLowerCase();
+    const filter = document.getElementById('hierarchy-filter').value;
+    const active = Boolean(query || filter);
+    if (!active && results.hidden) return;
+    results.hidden = !active;
+    let count = 0;
+
+    // Keep the original rows and drop targets. Restore collapsed branches on clear.
+    function filterRows(list, parentMatches) {
+        let any = false;
+        for (const row of list.children) {
+            const details = row.querySelector(':scope > details');
+            const children = (details || row).querySelector(':scope > ul');
+            const label = row.querySelector('summary, [data-hierarchy-object-label], .diary-hierarchy-entry');
+            const matches = parentMatches || label?.textContent.toLowerCase().includes(query);
+            if (children) {
+                const shown = filterRows(children, matches);
+                row.hidden = active && !shown && !(matches && !filter);
+                if (active && !('wasOpen' in row.dataset)) {
+                    row.dataset.wasOpen = details ? details.open : !children.hidden;
+                }
+                const open = active ? shown : row.dataset.wasOpen === 'true';
+                if (details) details.open = open;
+                else _setDiaryStageExpanded(row, open);
+                if (!active) delete row.dataset.wasOpen;
+            } else {
+                row.hidden = active && (!matches || !_hierarchyMatchesFilter(row, filter));
+                if (!row.hidden && label) count++;
+            }
+            if (!row.hidden) any = true;
+        }
+        return any;
+    }
+    filterRows(viewer, false);
+    document.getElementById('hierarchy-viewer-count').textContent = count + (count === 1 ? ' result' : ' results');
 }
 
 VRODOS.ui.updateHierarchyViewerCount = function() {
-    const viewer = document.getElementById('hierarchy-viewer');
-    const countElement = document.getElementById('hierarchy-viewer-count');
-    const titleElement = document.getElementById('hierarchy-viewer-title');
-    const count = viewer ? viewer.querySelectorAll('.hierarchyItem').length : 0;
-
-    if (countElement) {
-        countElement.textContent = `(${  count  })`;
-    }
-    if (titleElement) {
-        titleElement.title = `${  count  } item${count === 1 ? '' : 's'} in hierarchy viewer`;
-    }
+    _filterHierarchy();
+    const title = document.getElementById('hierarchy-viewer-title');
+    const count = document.querySelectorAll('#hierarchy-viewer .hierarchyItem').length;
+    if (title) title.title = count + (count === 1 ? ' object' : ' objects');
 };
 
 function _hierarchyItemMatches(item, uuid, objectName) {
@@ -648,6 +677,7 @@ VRODOS.ui.updateHierarchyLockIcon = function(object) {
     const deleteButton = hierarchyItem.querySelector('[data-hierarchy-action="delete"]');
     _hierarchyApplyDeleteButtonState(deleteButton, object);
     VRODOS.ui.refreshLucideIcons({ nodes: [lockAnchor] });
+    _filterHierarchy();
 };
 
 VRODOS.ui.updateHierarchyObjectType = function(object) {
@@ -659,7 +689,6 @@ VRODOS.ui.updateHierarchyObjectType = function(object) {
 
     const replacement = document.createElement('i');
     replacement.setAttribute('data-lucide', _hierarchyIconForObject(object));
-    replacement.className = `tw-w-4 tw-h-4 tw-flex-shrink-0 ${_hierarchyIconColorForObject(object)}`;
     currentIcon.replaceWith(replacement);
     VRODOS.ui.refreshLucideIcons({ nodes: [hierarchyItem] });
 };
@@ -700,15 +729,14 @@ function AppendObject(obj) {
 
 function CreateDeleteButton(obj) {
     const isLocked = _hierarchyIsLockedObject(obj);
-    const deleteClass = isLocked ? HIERARCHY_DELETE_BUTTON_LOCKED_CLASS : HIERARCHY_DELETE_BUTTON_CLASS;
     const deleteLabel = isLocked ? 'Delete disabled while asset is locked' : 'Delete asset';
     const deleteTitle = isLocked ? 'Unlock asset before deleting object' : 'Delete asset object';
     const disabledAttr = isLocked ? ' disabled aria-disabled="true"' : ' aria-disabled="false"';
 
-    return `<button type="button" class="${  deleteClass  }" aria-label="${  deleteLabel  }"` +
+    return `<button type="button" aria-label="${  deleteLabel  }"` +
         ` title="${  deleteTitle  }" data-hierarchy-action="delete" data-uuid="${  _hierarchyAttribute(obj.uuid)  }"${  disabledAttr  }` +
         ` data-name="${  _hierarchyAttribute(obj.name)  }" data-asset-name="${  _hierarchyAttribute(_hierarchyActionLabel(obj))  }">` +
-        `<i data-lucide="trash-2" class="tw-w-4 tw-h-4"></i></button>`;
+        `<i data-lucide="trash-2" class="tw-w-4 tw-h-4"></i>Delete asset</button>`;
 }
 
 
@@ -716,7 +744,7 @@ function CreateLockButton(obj) {
     const isLocked = _hierarchyIsLockedObject(obj);
     const lock_ic = isLocked ? 'lock' : 'lock-open';
     const lock_label = isLocked ? 'Unlock asset' : 'Lock asset';
-    return `<button type="button" class="tw-appearance-none tw-border-0 tw-bg-transparent tw-cursor-pointer tw-p-1 tw-text-white/40 hover:tw-text-white tw-transition-colors" aria-label="${  lock_label  }"` +
+    return `<button type="button" aria-label="${  lock_label  }"` +
         ` title="${  lock_label  } object" data-hierarchy-action="lock" data-uuid="${  _hierarchyAttribute(obj.uuid)  }"` +
         ` data-name="${  _hierarchyAttribute(obj.name)  }" data-asset-name="${  _hierarchyAttribute(_hierarchyActionLabel(obj))  }">` +
         `<i data-lucide="${  lock_ic  }" class="tw-w-4 tw-h-4"></i></button>`;
@@ -724,15 +752,14 @@ function CreateLockButton(obj) {
 
 function CreateResetButton(obj){
     const isLocked = _hierarchyIsLockedObject(obj);
-    const resetClass = isLocked ? HIERARCHY_RESET_BUTTON_LOCKED_CLASS : HIERARCHY_RESET_BUTTON_CLASS;
     const resetLabel = isLocked ? 'Reset disabled while asset is locked' : 'Reset asset';
     const resetTitle = isLocked ? 'Unlock asset before resetting object' : 'Reset asset object';
     const disabledAttr = isLocked ? ' disabled aria-disabled="true"' : ' aria-disabled="false"';
 
-    return `<button type="button" class="${  resetClass  }" aria-label="${  resetLabel  }"` +
+    return `<button type="button" aria-label="${  resetLabel  }"` +
         ` title="${  resetTitle  }" data-hierarchy-action="reset" data-uuid="${  _hierarchyAttribute(obj.uuid)  }"${  disabledAttr  }` +
         ` data-name="${  _hierarchyAttribute(obj.name)  }">` +
-        `<i data-lucide="refresh-cw" class="tw-w-4 tw-h-4"></i>` +
+        `<i data-lucide="refresh-cw" class="tw-w-4 tw-h-4"></i>Reset transform` +
         `</button>`;
 
 }
@@ -894,6 +921,7 @@ VRODOS.ui.setDiaryHierarchy = function(diary, activePoint, activeFind, safePoint
         _diaryHierarchy = state;
         _diaryHierarchySignature = signature;
         _layoutDiaryHierarchy();
+        _filterHierarchy();
     }
     if (selectionChanged) _highlightDiaryHierarchySelection(true);
 };
@@ -925,13 +953,19 @@ function _highlightDiaryHierarchySelection(expand) {
     }
 }
 
+function _hierarchyIcon(name) {
+    const icon = document.createElement('i');
+    icon.dataset.lucide = name;
+    return icon;
+}
+
 function _diaryHierarchyButton(title, id, kind) {
     const control = document.createElement('button');
     control.type = 'button';
     control.className = 'diary-hierarchy-entry';
     control.dataset[kind === 'stage' ? 'diaryStageId' : 'diaryFindId'] = id;
     control.textContent = title;
-    if (kind === 'find') control.prepend(VRODOS.ui.createDiaryIcon('find'));
+    control.prepend(kind === 'find' ? VRODOS.ui.createDiaryIcon('find') : _hierarchyIcon('folder'));
     return control;
 }
 
@@ -942,7 +976,6 @@ function _dispatchDiaryHierarchySelection(node, detail) {
 function _diaryReleaseButton(uuid) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = HIERARCHY_RESET_BUTTON_CLASS;
     button.title = 'Remove from diary';
     button.dataset.hierarchyAction = 'diary-release';
     button.dataset.uuid = uuid;
@@ -951,7 +984,7 @@ function _diaryReleaseButton(uuid) {
     icon.className = 'tw-w-4 tw-h-4';
     icon.setAttribute('data-lucide', 'unlink');
     icon.setAttribute('aria-hidden', 'true');
-    button.append(icon);
+    button.append(icon, 'Remove from diary');
     return button;
 }
 
@@ -961,9 +994,9 @@ function _layoutDiaryHierarchy() {
     const oldGroups = [...viewer.querySelectorAll(':scope > [data-diary-hierarchy-group]')];
     if (!_diaryHierarchy && !oldGroups.length) return;
     const opened = new Map([...viewer.querySelectorAll('[data-diary-hierarchy-group] > details')]
-        .map((details) => [details.parentElement.dataset.diaryHierarchyGroup, details.open]));
+        .map((details) => [details.parentElement.dataset.diaryHierarchyGroup, details.parentElement.dataset.wasOpen ?? String(details.open)]));
     const expanded = new Map([...viewer.querySelectorAll('[data-diary-hierarchy-stage]')]
-        .map((stage) => [stage.dataset.diaryHierarchyStage, !stage.lastElementChild.hidden]));
+        .map((stage) => [stage.dataset.diaryHierarchyStage, stage.dataset.wasOpen ?? String(!stage.lastElementChild.hidden)]));
     const rows = new Map([...viewer.querySelectorAll('.hierarchyItem')].map((row) => [row.id, row]));
     const sortedRows = _hierarchyGetRenderableObjects().map((object) => rows.get(object.uuid)).filter(Boolean);
     for (const row of sortedRows) {
@@ -1017,7 +1050,7 @@ function _layoutDiaryHierarchy() {
             always.rows.push(row);
             continue;
         }
-        row.lastElementChild.prepend(_diaryReleaseButton(row.id));
+        row.querySelector('[popover]').prepend(_diaryReleaseButton(row.id));
         if (timedHomes.has(row.id)) points[timedHomes.get(row.id)].rows.push(row);
         else if (membershipsForAsset.length > 1) {
             shared.rows.push(row);
@@ -1047,8 +1080,9 @@ function _layoutDiaryHierarchy() {
         const details = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = title;
-        if (kind) summary.prepend(VRODOS.ui.createDiaryIcon(kind));
-        details.open = opened.get(key) ?? true;
+        const icon = { scene: 'layers', shared: 'folder' }[key] || 'box';
+        summary.prepend(_hierarchyIcon('chevron-right'), kind ? VRODOS.ui.createDiaryIcon(kind) : _hierarchyIcon(icon));
+        details.open = opened.get(key) !== 'false';
         const list = document.createElement('ul');
         list.append(...groupRows);
         details.append(summary, list);
@@ -1081,7 +1115,7 @@ function _layoutDiaryHierarchy() {
             children.append(note);
         }
         point.append(heading, children);
-        _setDiaryStageExpanded(point, expanded.get(stage.id) ?? stage.id === _activeDiaryPoint);
+        _setDiaryStageExpanded(point, expanded.has(stage.id) ? expanded.get(stage.id) === 'true' : stage.id === _activeDiaryPoint);
         excavation.rows.push(point);
     }
     if (shared.rows.length) excavation.rows.push(groupRow(shared));
@@ -1108,7 +1142,6 @@ function _layoutDiaryHierarchy() {
         if (!group.rows.length) continue;
         const node = groupRow(group);
         viewer.append(node);
-        if (group.kind) VRODOS.ui.refreshLucideIcons({ root: node });
     }
     oldGroups.forEach((group) => group.remove());
     _highlightDiaryHierarchySelection(false);
@@ -1141,12 +1174,12 @@ VRODOS.ui.setBackgroundColorHierarchyViewer = function(id, options) {
 
     if (_previousHighlightedId) {
         const prev = document.getElementById(_previousHighlightedId);
-        if (prev) prev.style.background = '';
+        if (prev) prev.classList.remove('is-selected');
     }
 
     const el = document.getElementById(id);
     if (el) {
-        el.style.background = 'rgba(59, 130, 246, 0.3)';
+        el.classList.add('is-selected');
         if (opts.scroll) {
             _openDiaryHierarchyAncestors(el);
             _hierarchyScrollItemIntoView(el);
@@ -1224,6 +1257,29 @@ VRODOS.ui.initHierarchyViewerEvents = function() {
     }
     viewer.dataset.vrodosHierarchyEventsBound = 'true';
 
+    const search = document.getElementById('hierarchy-search');
+    const filter = document.getElementById('hierarchy-filter');
+    search.addEventListener('input', _filterHierarchy);
+    filter.addEventListener('change', _filterHierarchy);
+    document.getElementById('hierarchy-reset').addEventListener('click', () => {
+        search.value = filter.value = '';
+        _filterHierarchy();
+        search.focus();
+    });
+
+    viewer.addEventListener('beforetoggle', event => {
+        const menu = event.target;
+        if (!menu.hasAttribute('popover') || event.newState !== 'open') return;
+        const rect = menu.previousElementSibling.getBoundingClientRect();
+        menu.style.right = (window.innerWidth - rect.right) + 'px';
+        const below = window.innerHeight - rect.bottom > 120;
+        menu.style.top = below ? rect.bottom + 'px' : 'auto';
+        menu.style.bottom = below ? 'auto' : (window.innerHeight - rect.top) + 'px';
+    }, true);
+    const closeMenu = () => viewer.querySelector(':popover-open')?.hidePopover();
+    viewer.addEventListener('scroll', closeMenu);
+    window.addEventListener('resize', closeMenu);
+
     viewer.addEventListener('dragstart', (event) => {
         const row = event.target.closest('.hierarchyItem[draggable="true"], [data-diary-find-id][draggable="true"]');
         if (!row) return;
@@ -1240,6 +1296,7 @@ VRODOS.ui.initHierarchyViewerEvents = function() {
     }, true); // use capture so mouseenter fires for child elements
 
     viewer.addEventListener('click', (e) => {
+        if (e.target.closest('[popovertarget]')) return;
         const diaryToggle = e.target.closest('[data-diary-stage-toggle]');
         if (diaryToggle) {
             const stage = diaryToggle.closest('[data-diary-hierarchy-stage]');
@@ -1256,10 +1313,12 @@ VRODOS.ui.initHierarchyViewerEvents = function() {
         }
         const actionAnchor = e.target.closest('[data-hierarchy-action]');
         if (actionAnchor) {
+            actionAnchor.closest('[popover]')?.hidePopover();
             handleHierarchyActionClick(e, actionAnchor);
             return;
         }
 
+        if (e.target.closest('[popover]')) return;
         const item = e.target.closest('.hierarchyItem');
         if (!item) return;
         const uuid = item.dataset.uuid;
