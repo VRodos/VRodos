@@ -632,8 +632,19 @@
 }
 #scene-options .tw-toggle { --tglbg: #57687a; border-color: var(--tglbg); color: white; }
 #scene-options .tw-toggle:checked { --tglbg: #00b67c; }
-#scene-options input[type="file"] { width: 60%; }
-#uploadImgThumb { margin-top: 6px; max-height: 100px; border-radius: 6px; }
+#hdri-settings canvas { display: block; width: 100%; margin-top: 6px; border-radius: 6px; }
+#hdri-settings [hidden] { display: none; }
+#hdri-name, #hdri-status { margin-block: 5px; font-size: 12px; overflow-wrap: anywhere; }
+#hdri-status { color: #b6ccdf; }
+#hdri-status[data-error="true"] { color: #ffba97; }
+.hdri-actions { display: flex; gap: 6px; }
+.hdri-actions button { padding: 5px 9px; border: 1px solid var(--line); background: var(--field); border-radius: 6px; cursor: pointer; }
+#hdri-upload { flex: 1; background: #18514d; }
+.hdri-actions button:disabled { opacity: .6; cursor: progress; }
+.hdri-slider { display: grid; grid-template-columns: 1fr auto; margin-block: 8px; }
+.hdri-slider output { font-variant-numeric: tabular-nums; }
+.hdri-slider input { grid-column: 1 / -1; width: 100%; accent-color: #00b67c; }
+#hdri-settings select { width: 40%; }
 .scene-color { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 #scene-options input[type="color"] {
 	width: 25px;

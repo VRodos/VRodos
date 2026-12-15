@@ -161,7 +161,7 @@ VRODOS.ui = VRODOS.ui || {};
         const authoredEnvMap = activeScene && envMapDefinition.metadataKey && Object.prototype.hasOwnProperty.call(activeScene, envMapDefinition.metadataKey)
             ? activeScene[envMapDefinition.metadataKey]
             : envMapDefinition.default;
-        const highHasHdr = String(authoredEnvMap || 'none') !== 'none';
+        const highHasHdr = VRODOS.ui.usesHdriLighting(activeScene) || String(authoredEnvMap || 'none') !== 'none';
         preset.pmndrsAtmosphereEnabled = highAtmosphere;
         preset.pmndrsCloudsEnabled = highClouds && bool(preset.pmndrsCloudsEnabled);
         preset.reflectionsEnabled = highReflections && (String(highSettings.reflectionSource || 'hdr') === 'hdr' || highHasHdr);
@@ -333,6 +333,7 @@ VRODOS.ui = VRODOS.ui || {};
         const slot = state.profiles[profileId];
         const groupedSettings = new Map();
         editableSettings(profileId).forEach((settingKey) => {
+            if (settingKey === 'reflectionSource' && VRODOS.ui.usesHdriLighting(scene())) return;
             const group = SETTING_GROUPS[settingKey] || 'Other settings';
             if (!groupedSettings.has(group)) groupedSettings.set(group, []);
             groupedSettings.get(group).push(settingKey);

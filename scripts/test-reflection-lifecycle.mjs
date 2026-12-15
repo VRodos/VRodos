@@ -60,6 +60,20 @@ function completeLoad(load = loads.at(-1)) {
     const texture = new Three.Texture(); const count = disposals(texture);
     load.ready(texture); assert.equal(count(), 1, 'loaded input texture is released');
 }
+context.VRODOS_HDRI = { EXRLoader: HDRLoader };
+const custom = fixture();
+Object.assign(custom.settings.data, { envMapPreset: 'hdri', hdriRotation: '90', hdriIntensity: '0.5' });
+custom.settings.getEnvMapPath = () => '/media/sky-light.exr';
+custom.settings.applyEnvMapProfile();
+assert.equal(loads.at(-1).url, '/media/sky-light.exr');
+completeLoad();
+assert.equal(custom.scene.environmentRotation.y, Math.PI / 2);
+assert.equal(custom.scene.environmentIntensity, 0.5);
+custom.owner.remove();
+assert.equal(custom.scene.environment, null);
+assert.equal(custom.scene.environmentRotation.y, 0);
+assert.equal(custom.scene.environmentIntensity, 1);
+
 const f = fixture();
 assert.throws(() => { f.settings._envMapRenderTarget = null; }, TypeError);
 f.settings.applyEnvMapProfile();

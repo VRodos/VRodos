@@ -59,7 +59,7 @@
                     <option value="0" selected>Horizon</option>
                     <option value="1">Color</option>
                     <option value="2">Presets</option>
-                    <option value="3">Image</option>
+                    <option value="3">HDRI</option>
                 </select>
             </label>
             <fieldset data-background="0" id="horizon-settings" aria-label="Build settings for sky and weather">
@@ -110,9 +110,30 @@
                 </label>
                 <label class="scene-option">Preset ground<input id="presetGroundToggle" type="checkbox" class="tw-toggle tw-toggle-sm" checked></label>
             </fieldset>
-            <fieldset data-background="3" hidden>
-                <label class="scene-option">Image<input id="img_upload_bcg" type="file" name="ImgUploadBcg" accept=".jpg,.jpeg,.png"></label>
-                <div class="thumbnailImg"><img id="uploadImgThumb" alt="Background preview" hidden></div>
+            <fieldset data-background="3" id="hdri-settings" hidden>
+                <canvas width="400" height="200" aria-label="HDRI panorama preview" hidden></canvas>
+                <div id="hdri-name"></div>
+                <input id="hdri-file" type="file" accept=".exr,.hdr,.zip" hidden>
+                <div class="hdri-actions">
+                    <button id="hdri-upload" type="button">Upload HDRI</button>
+                    <button id="hdri-remove" type="button" hidden>Remove</button>
+                </div>
+                <div id="hdri-status" role="status" aria-live="polite"></div>
+                <label class="hdri-slider">Rotation <output></output>
+                    <input type="range" min="0" max="360" step="1" value="0" data-setting="hdriRotation">
+                </label>
+                <label class="hdri-slider">Sky exposure <output></output>
+                    <input type="range" min="-5" max="5" step="0.1" value="0" data-setting="hdriExposure">
+                </label>
+                <label class="scene-option">Use for lighting &amp; reflections
+                    <input type="checkbox" class="tw-toggle tw-toggle-sm" checked data-setting="hdriLighting">
+                </label>
+                <label class="hdri-slider">Lighting intensity <output></output>
+                    <input type="range" min="0" max="5" step="0.1" value="1" data-setting="hdriIntensity">
+                </label>
+                <label class="scene-option">Desktop / PC VR
+                    <select data-setting="hdriResolution"><option value="4k">4K</option><option value="8k">8K</option></select>
+                </label>
             </fieldset>
         </details>
 

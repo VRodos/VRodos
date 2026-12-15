@@ -64,6 +64,17 @@ export const runtimeBuildChunks = Object.freeze([
     sourceFiles: [runtimeSource('spatial-ui/vrodos_spatial_ui.js')]
   },
   {
+    id: 'hdri',
+    label: 'HDRI panorama and EXR decoder',
+    output: 'vrodos-runtime-hdri.bundle.js',
+    order: 13,
+    features: ['hdri'],
+    activationCapabilities: ['hdri'],
+    bundle: true,
+    entryPoint: 'scripts/build/entries/hdri.mjs',
+    sourceFiles: ['scripts/build/entries/hdri.mjs']
+  },
+  {
     id: 'spatial-diary',
     label: 'Excavation and find diaries',
     output: 'vrodos-runtime-spatial-diary.bundle.js',

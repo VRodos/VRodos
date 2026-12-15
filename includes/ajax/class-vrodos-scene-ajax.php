@@ -13,6 +13,8 @@ require_once plugin_dir_path( __FILE__ ) . '../class-vrodos-scene-settings-merge
 require_once __DIR__ . '/../class-vrodos-scene-poi-images.php';
 require_once __DIR__ . '/../class-vrodos-immerse-hub.php';
 
+require_once __DIR__ . '/../class-vrodos-scene-hdri.php';
+
 class VRodos_Scene_AJAX {
 	private const SURFACE_TEXTURE_ROLE = 'surface-textures';
 	private const SURFACE_TEXTURE_FIELDS = [
@@ -29,7 +31,9 @@ class VRodos_Scene_AJAX {
 		add_action( 'wp_ajax_vrodos_save_scene_settings_action', [ $this, 'save_scene_settings_action_callback' ] );
 		add_action( 'wp_ajax_vrodos_delete_scene_action', [ $this, 'delete_scene_frontend_callback' ] );
 		add_action( 'wp_ajax_vrodos_reorder_scenes_action', [ $this, 'reorder_scenes_callback' ] );
-		add_action( 'wp_ajax_image_upload_action', [ $this, 'image_upload_action_callback' ] );
+		add_action( 'wp_ajax_vrodos_scene_hdri', [ $this, 'scene_hdri' ] );
+		add_action( VRodos_Scene_HDRI::HOOK, [ VRodos_Scene_HDRI::class, 'process' ], 10, 2 );
+		add_action( 'delete_attachment', [ VRodos_Scene_HDRI::class, 'delete_variants' ] );
 		add_action( 'wp_ajax_vrodos_upload_surface_texture_action', [ $this, 'upload_surface_texture_action_callback' ] );
 		add_action( 'wp_ajax_vrodos_upload_poi_image_action', [ $this, 'upload_poi_image_action_callback' ] );
 		add_action( 'wp_ajax_vrodos_upload_surface_material_package_action', [ $this, 'upload_surface_material_package_action_callback' ] );
@@ -358,58 +362,33 @@ class VRodos_Scene_AJAX {
 		wp_send_json_success( [ 'title' => $title ] );
 	}
 
-	/**
-	 * Upload background image for a scene
-	 */
-	public function image_upload_action_callback() {
+	public function scene_hdri(): void {
 		$this->require_storage_schema();
-		check_ajax_referer( 'vrodos_scene_upload_image_nonce' ) || wp_die( 'Security check failed.' );
-
-		$project_id = absint( $_POST['projectid'] ?? 0 );
-		$scene_id   = absint( $_POST['sceneid'] ?? 0 );
-
-		if ( ! $project_id || ! $scene_id ) {
-			wp_send_json_error( 'Invalid project or scene ID.', 400 );
-		}
-		if ( 'vrodos_game' !== get_post_type( $project_id ) || 'vrodos_scene' !== get_post_type( $scene_id ) || ! current_user_can( 'edit_post', $project_id ) || ! current_user_can( 'edit_post', $scene_id ) ) {
+		check_ajax_referer( 'vrodos_scene_mutation', 'nonce' );
+		$scene = absint( $_POST['scene_id'] ?? 0 );
+		if ( ! $this->can_edit_project_scene( absint( $_POST['project_id'] ?? 0 ), $scene ) ) {
 			wp_send_json_error( 'Insufficient permissions.', 403 );
 		}
-
-		$image_data = $_POST['image'] ?? '';
-		$ext        = sanitize_key( $_POST['imagetype'] ?? 'jpg' );
-		if ( ! in_array( $ext, [ 'jpg', 'jpeg', 'png', 'webp' ], true ) ) {
-			wp_send_json_error( 'Unsupported scene background type.', 415 );
+		$action = sanitize_key( $_POST['operation'] ?? '' );
+		$status = VRodos_Scene_HDRI::status( $scene );
+		if ( 'status' === $action ) {
+			wp_send_json_success( $status );
 		}
-		if ( ! is_string( $image_data ) || ! preg_match( '#^data:image/(?:jpeg|jpg|png|webp);base64,#i', $image_data ) ) {
-			wp_send_json_error( 'Invalid scene background data.', 400 );
+		if ( $status['busy'] ) {
+			wp_send_json_error( 'An HDRI is already being prepared for this scene.', 409 );
 		}
-
-		// Ensure we have a unique filename
-		$hashed_filename = $project_id . '_' . time() . '_' . $scene_id . '_bg.' . $ext;
-
-		// Decode base64 image
-		$decoded_image = base64_decode( substr( $image_data, strpos( $image_data, ',' ) + 1 ), true );
-		if ( ! is_string( $decoded_image ) || '' === $decoded_image ) {
-			wp_send_json_error( 'Invalid scene background data.', 400 );
+		try {
+			if ( 'remove' === $action ) {
+				VRodos_Scene_HDRI::remove( $scene );
+			} elseif ( 'upload' === $action ) {
+				VRodos_Scene_HDRI::upload( $scene, $_FILES['panorama'] ?? [] );
+			} else {
+				wp_send_json_error( 'Invalid HDRI operation.', 400 );
+			}
+		} catch ( Throwable $error ) {
+			wp_send_json_error( $error->getMessage(), 400 );
 		}
-
-		$mime          = in_array( $ext, [ 'jpg', 'jpeg' ], true ) ? 'image/jpeg' : 'image/' . $ext;
-		$attachment_id = VRodos_Storage_Manager::store_attachment_bytes( (string) $decoded_image, $hashed_filename, $mime, $scene_id, 'scene', 'backgrounds' );
-		if ( is_wp_error( $attachment_id ) ) {
-			wp_send_json_error( $attachment_id->get_error_message(), 500 );
-		}
-
-		// Update the scene's background image meta
-		$switched = VRodos_Storage_Manager::replace_attachment_references( $scene_id, 'scene', [ 'vrodos_scene_bg_image' ], (int) $attachment_id );
-		if ( is_wp_error( $switched ) ) {
-			wp_send_json_error( $switched->get_error_message(), 500 );
-		}
-
-		// Prepare the final normalized URL for the editor
-		$final_path = VRodos_Storage_Manager::authoring_url_for_attachment( (int) $attachment_id );
-		$final_path = ( new VRodos_URL_Normalizer() )->normalize( $final_path );
-
-		wp_send_json( [ 'url' => $final_path ] );
+		wp_send_json_success( VRodos_Scene_HDRI::status( $scene ) );
 	}
 
 	/**

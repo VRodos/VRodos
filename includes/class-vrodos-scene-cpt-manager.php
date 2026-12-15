@@ -558,10 +558,6 @@ class VRodos_Scene_CPT_Manager {
 			: VRodos_Core_Manager::vrodos_getDefaultJSONscene( strtolower( $project_type ?? '' ) );
 		$decoded_scene = json_decode( html_entity_decode( (string) $scene_json_from_db ) );
 		if ( is_object( $decoded_scene ) ) {
-			$background_id = absint( get_post_meta( (int) $current_scene_id, 'vrodos_scene_bg_image', true ) );
-			if ( $background_id && isset( $decoded_scene->metadata ) && is_object( $decoded_scene->metadata ) ) {
-				$decoded_scene->metadata->backgroundImagePath = VRodos_Storage_Manager::authoring_url_for_attachment( $background_id );
-			}
 			self::hydrate_editor_surface_texture_urls( $decoded_scene, (int) $current_scene_id );
 			VRodos_Scene_POI_Images::hydrate( $decoded_scene, (int) $current_scene_id,
 				[ VRodos_Storage_Manager::class, 'authoring_url_for_attachment' ] );

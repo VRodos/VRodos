@@ -143,9 +143,6 @@ VRODOS.exporter.SceneExporter = class {
                 value = editorScene.background ? `#${  editorScene.background.getHexString()}` : '#000000';
             } else if (key === 'fogtype') {
                 value = (editorScene.fogCategory === 1) ? 'linear' : (editorScene.fogCategory === 2 ? 'exponential' : 'none');
-            } else if (key === 'backgroundImagePath') {
-                // The scene attachment ID is canonical. The editor and compiler hydrate its current URL.
-                value = '0';
             } else if (key === 'aframeNavigationMode') {
                 value = ['walk', 'walkable', 'fly'].includes(value)
                     ? value

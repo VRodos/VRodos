@@ -30,16 +30,34 @@
       "type": "number",
       "default": 0,
       "min": 0,
-      "max": 3,
+      "max": 4,
       "step": 1,
       "wireKey": "selChoice"
     },
-    "backgroundImagePath": {
-      "metadataKey": "backgroundImagePath",
-      "type": "string",
-      "default": "0",
-      "wireKey": "backgroundImagePath",
-      "wireEnabled": false
+    "hdriRotation": {
+      "metadataKey": "hdriRotation",
+      "type": "number", "default": 0, "min": 0, "max": 360, "step": 1,
+      "wireKey": "hdriRotation"
+    },
+    "hdriExposure": {
+      "metadataKey": "hdriExposure",
+      "type": "number", "default": 0, "min": -5, "max": 5, "step": 0.1,
+      "wireKey": "hdriExposure"
+    },
+    "hdriLighting": {
+      "metadataKey": "hdriLighting",
+      "type": "boolean", "default": true, "wireFormat": "one-zero",
+      "wireKey": "hdriLighting"
+    },
+    "hdriIntensity": {
+      "metadataKey": "hdriIntensity",
+      "type": "number", "default": 1, "min": 0, "max": 5, "step": 0.1,
+      "wireKey": "hdriIntensity"
+    },
+    "hdriResolution": {
+      "metadataKey": "hdriResolution",
+      "type": "enum", "default": "4k", "allowed": ["4k", "8k"],
+      "wireKey": "hdriResolution"
     },
     "backgroundPresetOption": {
       "metadataKey": "backgroundPresetOption",

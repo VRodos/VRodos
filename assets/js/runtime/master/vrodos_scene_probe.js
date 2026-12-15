@@ -19,6 +19,10 @@
         disposeRuntimeResource(this._envMapRenderTarget);
         this._envMapRenderTarget = null;
 
+        if (this._currentEnvMapPreset === 'hdri' && this.el?.object3D) {
+            this.el.object3D.environmentRotation.y = 0;
+            this.el.object3D.environmentIntensity = 1;
+        }
         this._currentEnvMapPreset = null;
         this._pendingHdrEnvMapPreset = null;
         this._pendingHdrEnvMapUrl = '';
@@ -606,7 +610,7 @@
 
         this.clearHdrEnvironmentMap(false);
 
-        const HDRLoaderClass = THREE.HDRLoader || THREE.RGBELoader;
+        const HDRLoaderClass = preset === 'hdri' ? window.VRODOS_HDRI.EXRLoader : THREE.HDRLoader || THREE.RGBELoader;
         if (typeof HDRLoaderClass === 'undefined') {
             this._hdrEnvMapFailed = true;
             this._hdrEnvMapError = 'HDRLoader not available';
@@ -622,7 +626,7 @@
         }
 
         const baseUrl = window.VRODOS_ASSET_IMAGE_URL || '../../assets/images/';
-        const hdrUrl = `${baseUrl  }hdr/${  hdrFile}`;
+        const hdrUrl = preset === 'hdri' ? hdrFile : `${baseUrl  }hdr/${  hdrFile}`;
         const renderer = this.el.renderer;
         const self = this;
 
@@ -667,6 +671,10 @@
                 disposeRuntimeResource(pmremGenerator);
             }
 
+            if (preset === 'hdri') {
+                sceneObj.environmentRotation.y = Number(self.settings.data.hdriRotation) * Math.PI / 180;
+                sceneObj.environmentIntensity = Number(self.settings.data.hdriIntensity);
+            }
             sceneObj.environment = envMapRenderTarget.texture;
             disposeRuntimeResource(self._envMapRenderTarget);
             self._envMapRenderTarget = envMapRenderTarget;

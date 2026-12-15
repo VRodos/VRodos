@@ -97,6 +97,13 @@ final class VRodos_Compiler_Plan_Resolver {
 				$settings['vrHeadsetAssetQuality'] = $request->vr_headset_asset_quality;
 				// Legacy composite metadata must not override the target policy either.
 				$settings = array_replace( $settings, $headset_baseline );
+				if ( '3' === (string) $settings['selChoice'] ) {
+					$settings['pmndrsAtmosphereEnabled'] = 'false';
+					$settings['pmndrsCloudsEnabled'] = 'false';
+					if ( '1' === $settings['hdriLighting'] ) {
+						$settings['reflectionSource'] = 'hdr';
+					}
+				}
 				if ( ! empty( $variant_scene->spatial_diary->changesWalkableLayout ) && 'walkable' !== ( $settings['navigationMode'] ?? '' ) ) {
 					throw new RuntimeException( 'Scene #' . $scene_id . ': Use Walkable Surface navigation when diary entries change collision.', 409 );
 				}

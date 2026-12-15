@@ -318,7 +318,9 @@ window.addEventListener('DOMContentLoaded', () => {
         const reflectionsEnabled = !controls.reflectionsEnabled || controls.reflectionsEnabled.checked === true;
         const reflectionControlsVisible = reflectionsEnabled;
         const reflectionControlsEnabled = postFxEnabled && reflectionsEnabled;
-        const reflectionSource = VRodosCompileUI.PostFX.normalizeReflectionSource(controls.reflectionSource.value);
+        const scene = VRODOS.editor.envir?.scene;
+        const hdri = VRODOS.ui.usesHdriLighting(scene);
+        const reflectionSource = hdri ? 'hdri' : VRodosCompileUI.PostFX.normalizeReflectionSource(controls.reflectionSource.value);
         const envLightingEnabled = reflectionControlsEnabled && reflectionSource === 'hdr';
         const sceneProbeControlsVisible = reflectionControlsVisible && reflectionSource === 'scene-probe';
         const bloomEnabled = postFxEnabled && VRodosCompileUI.PostFX.normalizeBloomStrength(controls.bloomStrength.value) !== 'off';
@@ -333,7 +335,8 @@ window.addEventListener('DOMContentLoaded', () => {
         controls.postFxColor.disabled = !postFxEnabled;
         controls.bloomStrength.disabled = !postFxEnabled;
         controls.reflectionProfile.disabled = !reflectionControlsEnabled;
-        controls.reflectionSource.disabled = !reflectionControlsEnabled;
+        controls.reflectionSource.disabled = hdri || !reflectionControlsEnabled;
+        controls.reflectionSource.hidden = Boolean(hdri);
 
         if (controls.reflectionSourceHint) {
             if (reflectionSource === 'takram-sky') {
@@ -344,7 +347,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 controls.reflectionSourceHint.classList.toggle('tw-text-amber-600', !takramReady);
                 controls.reflectionSourceHint.classList.toggle('tw-text-slate-400', takramReady);
             } else {
-                controls.reflectionSourceHint.textContent = reflectionSource === 'scene-probe'
+                controls.reflectionSourceHint.textContent = hdri
+                    ? 'Using the scene HDRI. Disable lighting under Background to change the source.'
+                    : reflectionSource === 'scene-probe'
                     ? 'Captures authored scene surroundings for reflections.'
                     : 'Uses the selected HDR environment for PBR lighting and reflections.';
                 controls.reflectionSourceHint.classList.remove('tw-text-amber-600');

@@ -135,6 +135,7 @@ function editorHarness() {
     const context = { window, document, VRODOS: window.VRODOS, console };
     context.globalThis = context;
     vm.createContext(context);
+    vm.runInContext(readFileSync(resolve(root, 'assets/js/editor/ajax/hdri.js'), 'utf8'), context);
     vm.runInContext(
         readFileSync(resolve(root, 'assets/js/editor/ui/compile/vrodos_compile_ui_profiles.js'), 'utf8'),
         context,

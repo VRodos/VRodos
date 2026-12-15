@@ -452,15 +452,6 @@ final class VRodos_Storage_CLI_Command {
 			if ( ! is_object( $data ) ) {
 				continue;
 			}
-			$background_url = is_object( $data->metadata ?? null ) ? (string) ( $data->metadata->backgroundImagePath ?? '' ) : '';
-			if ( ! absint( get_post_meta( $scene->ID, 'vrodos_scene_bg_image', true ) ) && wp_http_validate_url( $background_url ) ) {
-				$background_id = attachment_url_to_postid( strtok( $background_url, '?#' ) );
-				if ( $background_id ) {
-					if ( false === update_post_meta( $scene->ID, 'vrodos_scene_bg_image', $background_id ) ) {
-						throw new RuntimeException( 'Could not persist the discovered background attachment for scene #' . $scene->ID . '.' );
-					}
-				}
-			}
 			$this->discover_scene_asset_ids( $data );
 			$updated = wp_update_post( [ 'ID' => $scene->ID, 'post_content' => wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) ], true );
 			if ( is_wp_error( $updated ) ) {

@@ -22,6 +22,9 @@ const scene = {
         buildMode: 'custom',
         profiles: {}
     },
+    hdriExposure: -0.5,
+    hdriLighting: false,
+    hdriResolution: '8k',
     background: { getHexString: () => '102030' }
 };
 Object.defineProperty(scene, 'children', {
@@ -36,6 +39,9 @@ const VRODOS = {
         isAdmin: 'front',
         sceneId: '1099',
         SCENE_SETTINGS_SCHEMA: {
+            hdriExposure: { type: 'number', default: 0, envirKey: 'hdriExposure' },
+            hdriLighting: { type: 'boolean', default: true, envirKey: 'hdriLighting' },
+            hdriResolution: { type: 'string', default: '4k', envirKey: 'hdriResolution' },
             ClearColor: { type: 'string', default: '#000000', envirKey: 'ClearColor' },
             fogtype: { type: 'string', default: 'none', envirKey: 'fogtype' },
             aframeVrRuntimeProfile: { type: 'string', default: 'desktop', envirKey: 'aframeVrRuntimeProfile' },
@@ -120,6 +126,9 @@ for (const target of ['headset', 'desktop', 'pc-rendered-vr', 'automatic']) {
 scene.aframeVrRuntimeProfile = 'desktop';
 assert.equal(exportedMetadata.fogtype, 'linear');
 assert.equal(exportedMetadata.ClearColor, '#102030');
+assert.equal(exportedMetadata.hdriLighting, false);
+assert.equal(exportedMetadata.hdriExposure, -0.5);
+assert.equal(exportedMetadata.hdriResolution, '8k');
 assert.equal(exportedMetadata.objects, undefined, 'settings metadata contains no scene object payload or object count');
 assert.equal(exportedMetadata.urlBaseType, undefined, 'settings metadata contains no URL-base data');
 

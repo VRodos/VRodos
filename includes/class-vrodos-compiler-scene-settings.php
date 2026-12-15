@@ -41,13 +41,11 @@ class VRodos_Compiler_Scene_Settings {
 			$this->apply_shadow_profile( $ascene, $settings, $metadata );
 		}
 
-		if ( '3' === (string) $settings['selChoice'] && ! empty( $metadata->backgroundImagePath ) ) {
-			$a_asset     = VRodos_Compiler_AFrame_DOM_Helper::get_or_create_assets_container( $dom, $ascene );
-			$a_asset_sky = $dom->createElement( 'img' );
-			$a_asset_sky->setAttribute( 'id', 'custom_sky' );
-			$a_asset_sky->setAttribute( 'src', (string) call_user_func( $normalize_url, $metadata->backgroundImagePath ) );
-			$a_asset_sky->setAttribute( 'crossorigin', 'anonymous' );
-			$a_asset->appendChild( $a_asset_sky );
+		if ( '3' === (string) $settings['selChoice'] ) {
+			$ascene->setAttribute( 'data-hdri-sky', (string) call_user_func( $normalize_url, $metadata->hdriSkyUrl ) );
+			if ( ! empty( $metadata->hdriLightUrl ) ) {
+				$ascene->setAttribute( 'data-hdri-light', (string) call_user_func( $normalize_url, $metadata->hdriLightUrl ) );
+			}
 		}
 
 		$ascene->setAttribute( 'background', 'color: ' . $settings['color'] );

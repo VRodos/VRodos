@@ -1143,6 +1143,10 @@ function vrodosEnhanceMeshMaterial(material, overrides, options) {
             ? options.environmentMap
             : (reflectionsDisabled ? null : material.userData.vrodosBaseEnvMap);
 
+        // Explicit material maps use their own rotation instead of Scene.environmentRotation.
+        if (material.envMapRotation && options.hdriRotation !== undefined) {
+            material.envMapRotation.y = options.hdriRotation;
+        }
         if (material.envMap !== targetEnvMap) {
             material.envMap = targetEnvMap;
             material.needsUpdate = true;

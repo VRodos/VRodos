@@ -2031,7 +2031,7 @@
       // SSR/TRAA). Default 'legacy' for v1 — flips to 'pmndrs' once Phase 3 confirms
       // visual parity. See POSTPROCESSING_MIGRATION_PLAN.md §11.
       postFXEngine: { type: "string", default: "legacy" }
-    }, vrodosRuntimeStringSchema(VRODOS_PMNDRS_SCHEMA_DEFAULTS)),
+    }, vrodosRuntimeStringSchema(VRODOS_PMNDRS_SCHEMA_DEFAULTS), vrodosRuntimeStringSchema(vrodosRuntimeSettingsDefaultsForPrefix("hdri"))),
     getSSRStrengthValue: function() {
       switch (this.data.postFXSSRStrength) {
         case "subtle":
@@ -2128,6 +2128,7 @@
       }
     },
     getEnvMapPath: function() {
+      if (this.data.selChoice === "3" && this.data.hdriLighting === "1") return this.el.getAttribute("data-hdri-light");
       const map = {
         studio: "spot1Lux.hdr",
         quarry: "quarry_01_1k.hdr",
@@ -2136,6 +2137,7 @@
       return map[this.getEffectiveEnvMapPreset()] || null;
     },
     getEffectiveEnvMapPreset: function() {
+      if (this.data.selChoice === "3" && this.data.hdriLighting === "1") return "hdri";
       const authoredPreset = this.data.envMapPreset || "none";
       if (authoredPreset !== "none") {
         return authoredPreset;
@@ -2232,6 +2234,7 @@
       return this.data.postFXEngine === "pmndrs" && this.isDirectVrPresentationActive() && (this.isVrRuntimeHeadsetProfile() || this.isHeadsetBrowserDevice());
     },
     isPmndrsAtmosphereEnabled: function() {
+      if (this.data.selChoice === "3") return false;
       const authored = this.data.postFXEngine === "pmndrs" && this.data.pmndrsAtmosphereEnabled !== "0";
       return this.vrRuntimeAllows("takramAtmosphere", authored);
     },
@@ -2247,6 +2250,7 @@
       return this.vrRuntimeAllows("clouds", authored);
     },
     getReflectionSource: function() {
+      if (this.data.selChoice === "3" && this.data.hdriLighting === "1") return "hdr";
       switch (this.data.reflectionSource) {
         case "takram-sky":
         case "scene-probe":
@@ -3075,6 +3079,7 @@
           addPending("takram-sky", "Preparing sky...");
         }
       }
+      if (this.hdriSkyLoading) addPending("hdri-sky", "Preparing HDRI sky...");
       const wantsHdrReflections = Boolean(featurePolicy.hdrReflections) && typeof this.getEffectiveReflectionSource === "function" && this.getEffectiveReflectionSource() === "hdr";
       if (wantsHdrReflections) {
         state.hdrRequested = true;
@@ -4485,8 +4490,6 @@
         if (oldOceanPlane) oldOceanPlane.parentNode.removeChild(oldOceanPlane);
         const oldPresetSky = backgroundEl.querySelector('a-sky[data-vrodos-preset-sky="true"]');
         if (oldPresetSky) oldPresetSky.parentNode.removeChild(oldPresetSky);
-        const customSky = backgroundEl.querySelector("#sky");
-        if (customSky) customSky.parentNode.removeChild(customSky);
       };
       switch (this.data.selChoice) {
         case "4":
@@ -4538,15 +4541,22 @@
           break;
         case "3": {
           clearGeneratedBackground();
-          const customImgAsset = document.querySelector("#custom_sky");
-          if (customImgAsset && customImgAsset.getAttribute("src")) {
-            const skyElem = document.createElement("a-sky");
-            skyElem.setAttribute("id", "sky");
-            skyElem.setAttribute("src", "#custom_sky");
-            backgroundEl.appendChild(skyElem);
-          } else {
-            backgroundEl.setAttribute("background", "color", "#ffffff");
-          }
+          this.hdriSkyLoading = true;
+          new window.VRODOS_HDRI.EXRLoader().loadAsync(backgroundEl.getAttribute("data-hdri-sky")).then((texture) => {
+            var _a;
+            if (this.removed) {
+              texture.dispose();
+              return;
+            }
+            this.hdriSky = window.VRODOS_HDRI.createSky(texture);
+            this.hdriSky.update(this.data);
+            backgroundEl.object3D.add(this.hdriSky.mesh);
+            (_a = backgroundEl.components["vrodos-atmosphere"]) == null ? void 0 : _a.registerNormalPassExclusion(this.hdriSky.mesh);
+          }).catch((error) => {
+            console.error("[VRodos] Failed to load HDRI sky", error);
+          }).finally(() => {
+            this.hdriSkyLoading = false;
+          });
           break;
         }
         default:
@@ -4557,8 +4567,11 @@
       this.publishRuntimeFeatureState("init");
     },
     remove: function() {
+      var _a;
       if (this.removed) return;
       this.removed = true;
+      (_a = this.hdriSky) == null ? void 0 : _a.dispose();
+      this.hdriSky = null;
       this.disposeHardwareDiagnostics();
       if (this.runtimeResources) {
         this.runtimeResources.disposeAll();

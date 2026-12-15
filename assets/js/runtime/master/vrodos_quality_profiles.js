@@ -1781,6 +1781,12 @@
 
         syncLegacyHorizonCameraFar(this);
 
+        if (this.data.selChoice === '3' && this.data.hdriLighting === '1' && this.areReflectionsEnabled()) {
+            setAFrameDefaultLightsEnabled(this, false);
+            this.removePhotorealHelperLights();
+            return;
+        }
+
         if (shouldUsePmndrsTakramHorizonPath(this) || shouldUseVrBaselineHorizon(this) || isVrTakramLightsOnlyProfile(this)) {
             this.applyHorizonSkyPreset();
             return;

@@ -10,6 +10,7 @@ require_once __DIR__ . '/class-vrodos-surface-texture-optimizer.php';
 
 require_once __DIR__ . '/class-vrodos-text-asset-helper.php';
 require_once __DIR__ . '/class-vrodos-scene-poi-images.php';
+require_once __DIR__ . '/class-vrodos-scene-hdri.php';
 
 /** Publishes immutable, content-addressed copies required by one build. */
 final class VRodos_Compiler_Resource_Publisher {
@@ -106,12 +107,26 @@ final class VRodos_Compiler_Resource_Publisher {
 						$this->warnings[] = 'Scene #' . $scene->scene_id . ' preview could not be published; the Immerse hub will use a placeholder.';
 					}
 				}
-				$background_id = absint( get_post_meta( $scene->scene_id, 'vrodos_scene_bg_image', true ) );
-				if ( $background_id && isset( $scene->scene_json->metadata ) && is_object( $scene->scene_json->metadata ) ) {
-					if ( ! VRodos_Storage_Manager::attachment_is_owned_by( $background_id, 'scene', $scene->scene_id ) ) {
-						throw new RuntimeException( '[VRodos] Scene background must be migrated to private scene storage before compilation.' );
+				if ( '3' === (string) ( $scene->settings['selChoice'] ?? '' ) ) {
+					$headset = 'headset' === $this->runtime_profile;
+					$sky_cap = $headset ? min( 2048, VRodos_Compiler_Asset_Policy::texture_cap( $this->vr_asset_profile ) )
+						: ( '8k' === $scene->settings['hdriResolution'] ? 8192 : 4096 );
+					$files = VRodos_Scene_HDRI::variants( $scene->scene_id, $sky_cap, $headset ? 512 : 1024 );
+					if ( ! $files ) {
+						throw new RuntimeException( "[VRodos] Scene #{$scene->scene_id}: Upload an HDRI or select another background style before building." );
 					}
-					$scene->scene_json->metadata->backgroundImagePath = $this->publish_attachment( $background_id, 'scene-' . $scene->scene_id . '-background' );
+					$metadata = $scene->scene_json->metadata;
+					$metadata->hdriSkyUrl = $this->publish_attachment( $files['sky'], "scene-{$scene->scene_id}-sky" );
+					$metadata->hdriLightUrl = '';
+					if ( '1' === $scene->settings['hdriLighting'] ) {
+						foreach ( $this->desktop_profile_slots as $slot ) {
+							$settings = $scene->desktop_profiles['profiles'][ $slot ]['settings'] ?? $scene->settings;
+							if ( VRodos_Runtime_Settings_Contract::normalize_bool( $settings['reflectionsEnabled'] ?? true, true ) ) {
+								$metadata->hdriLightUrl = $this->publish_attachment( $files['lighting'], "scene-{$scene->scene_id}-lighting" );
+								break;
+							}
+						}
+					}
 				}
 			}
 		} catch ( Throwable $error ) {

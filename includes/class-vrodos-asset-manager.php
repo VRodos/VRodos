@@ -245,7 +245,7 @@ class VRodos_Asset_Manager {
 				'ajax-script_deletescene',
 				'ajax-script_filebrowse',
 				'ajax-script_savescene',
-				'ajax-script_uploadimage',
+				'ajax-script_hdri',
 				'ajax-script_deleteasset',
 				'ajax-script_fetchasset',
 			]
@@ -266,6 +266,7 @@ class VRodos_Asset_Manager {
 			]
 		);
 
+		$hdri_script = 'js/runtime/master/lib/vrodos-runtime-hdri.bundle.js';
 		$localized_data = [
 			'scene_data'          => $scene_data,
 			'pluginPath'          => $template_data['pluginpath'],
@@ -283,7 +284,8 @@ class VRodos_Asset_Manager {
 			'current_user_id'     => $template_data['current_user_id'],
 			'siteurl'             => site_url(),
 			// Phase 2 localization
-			'upload_image_nonce'  => wp_create_nonce( 'vrodos_scene_upload_image_nonce' ),
+			'hdri'                => VRodos_Scene_HDRI::status( (int) $template_data['current_scene_id'] ),
+			'hdriScript'          => add_query_arg( 'ver', filemtime( VRodos_Path_Manager::asset_path( $hdri_script ) ), VRodos_Path_Manager::asset_url( $hdri_script ) ),
 			'scene_mutation_nonce' => wp_create_nonce( 'vrodos_scene_mutation' ),
 			'asset_mutation_nonce' => wp_create_nonce( 'post_nonce' ),
 			'compile_nonce'       => wp_create_nonce( 'vrodos_compile_scene' ),
@@ -382,7 +384,7 @@ class VRodos_Asset_Manager {
       ['ajax-script_deletescene', VRodos_Path_Manager::editor_ajax_js_url( 'delete_scene.js' ), ['vrodos_namespace']],
       ['ajax-script_filebrowse', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_asset_browser_toolbar.js' ), ['vrodos_namespace', 'vrodos_editor_core_utils', 'vrodos_ui_helpers', 'vrodos_cefr_badges'], $asset_browser_version],
       ['ajax-script_savescene', VRodos_Path_Manager::editor_ajax_js_url( 'vrodos_save_scene_ajax.js' ), ['vrodos_namespace', 'vrodos_ScenePersistence'], $save_scene_version],
-      ['ajax-script_uploadimage', VRodos_Path_Manager::editor_ajax_js_url( 'uploadimage.js' ), ['vrodos_namespace', 'ajax-script_savescene']],
+      ['ajax-script_hdri', VRodos_Path_Manager::editor_ajax_js_url( 'hdri.js' ), ['vrodos_namespace', 'ajax-script_savescene'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ajax/hdri.js' ) )],
       ['ajax-script_surface_texture', VRodos_Path_Manager::editor_ajax_js_url( 'vrodos_surface_texture.js' ), ['vrodos_namespace', 'ajax-script_savescene'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ajax/vrodos_surface_texture.js' ) )],
       ['ajax-script_fetchasset', VRodos_Path_Manager::editor_ajax_js_url( 'fetch_asset.js' ), ['vrodos_namespace']],
       ['ajax-script_delete_game', VRodos_Path_Manager::editor_ajax_js_url( 'delete_game_scene_asset.js' ), ['vrodos_namespace']],
@@ -440,7 +442,7 @@ class VRodos_Asset_Manager {
       ['vrodos_scene_canvas_events_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_scene_canvas_events_ui.js' ), ['vrodos_namespace', 'vrodos_scene_canvas_drop_ui', 'vrodos_rayCasters', 'ajax-script_savescene']],
       ['vrodos_scene_list_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_scene_list_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'ajax-script_deletescene'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_scene_list_ui.js' ) )],
       ['vrodos_floating_panels', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_floating_panels.js' ), ['vrodos_namespace', 'vrodos_ui_helpers']],
-      ['vrodos_editor_shell_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_shell_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_auxControlers', 'vrodos_scripts', 'ajax-script_uploadimage'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_editor_shell_ui.js' ) )],
+      ['vrodos_editor_shell_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_shell_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_auxControlers', 'vrodos_scripts', 'ajax-script_hdri'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/ui/vrodos_editor_shell_ui.js' ) )],
       ['vrodos_editor_toolbar_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_editor_toolbar_ui.js' ), ['vrodos_namespace', 'vrodos_ui_helpers', 'vrodos_editor_services', 'vrodos_3d_editor_environmentals', 'vrodos_BordersFinder', 'vrodos_movePointerLocker', 'vrodos_scripts', 'ajax-script_savescene', 'vrodos_addRemoveOne'], $editor_toolbar_version],
       ['vrodos_compile_dialog_ui', VRodos_Path_Manager::editor_js_url( 'ui/vrodos_compile_dialog_ui.js' ), ['vrodos_namespace', 'vrodos_editor_toolbar_ui', 'vrodos_ui_helpers', 'vrodos_compile_dialogue', 'vrodos_CompileUI_Profiles', 'ajax-script_compile', 'ajax-script_savescene'], $compile_dialog_ui_version],
       ['vrodos_icons', VRodos_Path_Manager::editor_js_url( 'vrodos_icons.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/vrodos_icons.js' ) )],
@@ -450,7 +452,7 @@ class VRodos_Asset_Manager {
       ['vrodos_CompileUI_General', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_ui_general.js' ), ['vrodos_namespace', 'vrodos_CompileUI_Shared']],
       ['vrodos_CompileUI_PostFX', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_ui_postfx.js' ), ['vrodos_namespace', 'vrodos_CompileUI_Shared'], $compile_postfx_version],
       ['vrodos_CompileUI_Atmosphere', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_ui_atmosphere.js' ), ['vrodos_namespace', 'vrodos_CompileUI_Shared']],
-      ['vrodos_compile_dialogue', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_dialogue.js' ), ['vrodos_namespace', 'vrodos_CompileUI_Shared', 'vrodos_CompileUI_General', 'vrodos_CompileUI_PostFX', 'vrodos_CompileUI_Atmosphere'], $compile_dialogue_version],
+      ['vrodos_compile_dialogue', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_dialogue.js' ), ['vrodos_namespace', 'vrodos_CompileUI_Shared', 'vrodos_CompileUI_General', 'vrodos_CompileUI_PostFX', 'vrodos_CompileUI_Atmosphere', 'ajax-script_hdri'], $compile_dialogue_version],
       ['vrodos_CompileUI_Profiles', VRodos_Path_Manager::editor_js_url( 'ui/compile/vrodos_compile_ui_profiles.js' ), ['vrodos_namespace', 'vrodos_compile_dialogue', 'vrodos_runtime_settings_contract'], $compile_profiles_version],
       ['vrodos_project_manager', VRodos_Path_Manager::editor_js_url( 'vrodos_project_manager.js' ), ['vrodos_namespace', 'ajax-script_create_game', 'ajax-script_rename_game'], $project_manager_version],
       ['vrodos_EditorInitializer', VRodos_Path_Manager::editor_js_url( 'core/vrodos_editor_initializer.js' ), ['vrodos_namespace', 'vrodos_editor_core_utils', 'vrodos_ui_helpers', 'vrodos_ScenePersistence', 'vrodos_editor_diagnostics', 'vrodos_editor_services', 'vrodos_editor_render_loop', 'vrodos_scripts', 'vrodos_scene_settings_sync', 'ajax-script_savescene', 'vrodos_loader_scene_lifecycle', 'vrodos_3d_editor_environmentals', 'vrodos_addRemoveOne', 'vrodos_scene_editor_ui_controller'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/core/vrodos_editor_initializer.js' ) )],

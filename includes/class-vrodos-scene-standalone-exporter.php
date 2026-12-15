@@ -177,9 +177,12 @@ final class VRodos_Scene_Standalone_Exporter {
 			return null;
 		}
 
-		$plugin_url_path = (string) wp_parse_url( VRodos_Path_Manager::plugin_url(), PHP_URL_PATH );
+		// Literal URL scanning starts at /wp-content, including on subdirectory installs.
 		$upload_dir      = wp_upload_dir();
-		$upload_url_path = (string) wp_parse_url( (string) $upload_dir['baseurl'], PHP_URL_PATH );
+		$plugin_url_path = str_starts_with( $path, '/' . self::PLUGIN_ARCHIVE_ROOT )
+			? '/' . self::PLUGIN_ARCHIVE_ROOT : (string) wp_parse_url( VRodos_Path_Manager::plugin_url(), PHP_URL_PATH );
+		$upload_url_path = str_starts_with( $path, '/wp-content/uploads/' )
+			? '/wp-content/uploads' : (string) wp_parse_url( (string) $upload_dir['baseurl'], PHP_URL_PATH );
 
 		if ( str_starts_with( $path, $plugin_url_path ) ) {
 			$relative = ltrim( substr( $path, strlen( $plugin_url_path ) ), '/' );
@@ -331,7 +334,7 @@ if (process.platform === 'win32') {
 
 const mimeTypes = {
   '.bin': 'application/octet-stream', '.css': 'text/css; charset=utf-8',
-  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream', '.exr': 'application/octet-stream',
   '.html': 'text/html; charset=utf-8', '.ico': 'image/x-icon', '.jpeg': 'image/jpeg',
   '.jpg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.ktx2': 'image/ktx2', '.mjs': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg',

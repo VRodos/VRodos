@@ -28,6 +28,14 @@
         } = host;
         const smoothPmndrsRuntimeLightValue = VRODOSMaster.LightSmoothing.value;
 
+        function reflectionTarget(self, source, config, smoothingMs) {
+            if (self._currentEnvMapPreset === 'hdri') return Number(self.data.hdriIntensity);
+            const sun = getPmndrsCloudSunOcclusionState(self, config, smoothingMs, smoothingMs);
+            const moon = getPmndrsCloudMoonOcclusionState(self, config, smoothingMs);
+            const cloudFactor = Math.min(sun?.cloudReflectionFactor ?? 1, moon?.cloudMoonReflectionFactor ?? 1);
+            return getPmndrsNightReflectionIntensityScale(self, config, source) * cloudFactor;
+        }
+
         H.applyRenderQualityProfile = function () {
             const renderer = this.el.renderer;
             if (!renderer) {
@@ -124,16 +132,7 @@
                 (typeof this.getEffectiveShadowQuality === 'function' ? this.getEffectiveShadowQuality() : this.data.shadowQuality) !== 'off' &&
                 !(typeof this.isVrPresentationActive === 'function' && this.isVrPresentationActive());
             const reflectionSmoothingMs = getPmndrsRuntimeLightingSmoothingMs(atmosphereConfig);
-            const cloudSunOcclusion = getPmndrsCloudSunOcclusionState(this, atmosphereConfig, reflectionSmoothingMs, reflectionSmoothingMs);
-            const cloudMoonOcclusion = getPmndrsCloudMoonOcclusionState(this, atmosphereConfig, reflectionSmoothingMs);
-            const cloudSunReflectionFactor = cloudSunOcclusion && typeof cloudSunOcclusion.cloudReflectionFactor === 'number'
-                ? cloudSunOcclusion.cloudReflectionFactor
-                : 1;
-            const cloudMoonReflectionFactor = cloudMoonOcclusion && typeof cloudMoonOcclusion.cloudMoonReflectionFactor === 'number'
-                ? cloudMoonOcclusion.cloudMoonReflectionFactor
-                : 1;
-            const cloudReflectionFactor = Math.min(cloudSunReflectionFactor, cloudMoonReflectionFactor);
-            const reflectionTargetScale = getPmndrsNightReflectionIntensityScale(this, atmosphereConfig, reflectionSource) * cloudReflectionFactor;
+            const reflectionTargetScale = reflectionTarget(this, reflectionSource, atmosphereConfig, reflectionSmoothingMs);
             const reflectionIntensityScale = reflectionSmoothingMs > 0 && typeof this._vrodosReflectionEnvironmentIntensityScale === 'number'
                 ? this._vrodosReflectionEnvironmentIntensityScale
                 : reflectionTargetScale;
@@ -147,6 +146,7 @@
                 reflectionOcclusionMode,
                 shadowAwareReflections,
                 reflectionIntensityScale,
+                hdriRotation: this._currentEnvMapPreset === 'hdri' ? sceneObj.environmentRotation.y : undefined,
                 ambientOcclusionPreset: this.getAmbientOcclusionPreset(),
                 textureQualityApplied: new WeakMap(),
                 environmentMap: sceneObj ? (sceneObj.environment || null) : null
@@ -254,16 +254,7 @@
 
             const atmosphereConfig = this.getPmndrsAtmosphereConfig ? this.getPmndrsAtmosphereConfig() : null;
             const smoothingMs = getPmndrsRuntimeLightingSmoothingMs(atmosphereConfig);
-            const cloudSunOcclusion = getPmndrsCloudSunOcclusionState(this, atmosphereConfig, smoothingMs, smoothingMs);
-            const cloudMoonOcclusion = getPmndrsCloudMoonOcclusionState(this, atmosphereConfig, smoothingMs);
-            const cloudSunReflectionFactor = cloudSunOcclusion && typeof cloudSunOcclusion.cloudReflectionFactor === 'number'
-                ? cloudSunOcclusion.cloudReflectionFactor
-                : 1;
-            const cloudMoonReflectionFactor = cloudMoonOcclusion && typeof cloudMoonOcclusion.cloudMoonReflectionFactor === 'number'
-                ? cloudMoonOcclusion.cloudMoonReflectionFactor
-                : 1;
-            const cloudReflectionFactor = Math.min(cloudSunReflectionFactor, cloudMoonReflectionFactor);
-            const targetScale = getPmndrsNightReflectionIntensityScale(this, atmosphereConfig, source) * cloudReflectionFactor;
+            const targetScale = reflectionTarget(this, source, atmosphereConfig, smoothingMs);
             const owner = VRODOSMaster.Reflections.getOwner(this);
             if (!owner) return;
             const smoothedScale = owner.smoothEnvironmentIntensity(targetScale, smoothingMs, source);

@@ -262,6 +262,7 @@ VRodosCompileUI.PostFX = (function () {
         VRODOS.editor.envir.scene.aframeContrastPreset = normalizeContrastPreset(controls.contrastPreset.value);
         if (controls.reflectionsEnabled) {
             VRODOS.editor.envir.scene.aframeReflectionsEnabled = controls.reflectionsEnabled.checked === true;
+            VRODOS.ui.syncHdri?.();
         }
         VRODOS.editor.envir.scene.aframeReflectionProfile = normalizeReflectionProfile(controls.reflectionProfile.value);
         VRODOS.editor.envir.scene.aframeReflectionSource = normalizeReflectionSource(controls.reflectionSource.value);

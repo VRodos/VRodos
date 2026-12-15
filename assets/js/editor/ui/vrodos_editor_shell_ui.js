@@ -16,7 +16,6 @@ VRODOS.ui = VRODOS.ui || {};
         navigationMode: 'aframeNavigationModeSelect',
         backgroundStyle: 'background-style',
         clearColorPicker: 'jscolorpick',
-        backgroundImageInput: 'img_upload_bcg',
         fogTypeGroup: 'FogTypeRadioButtonList',
         fogColorPicker: 'jscolorpickFog',
         fogNear: 'FogNear',
@@ -310,12 +309,7 @@ VRODOS.ui = VRODOS.ui || {};
             });
         }
 
-        const backgroundImageInput = getElement(SHELL_IDS.backgroundImageInput);
-        if (backgroundImageInput) {
-            backgroundImageInput.addEventListener('change', () => {
-                callIfAvailable(VRODOS.api, 'uploadImage');
-            });
-        }
+        VRODOS.ui.bindHdriControls();
     }
 
     function bindFogControls() {

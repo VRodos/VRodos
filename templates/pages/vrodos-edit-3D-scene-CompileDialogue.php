@@ -136,7 +136,7 @@
 								<option value="medium">Medium — 2048px textures</option>
 								<option value="high">High — 4096px, fine geometry detail</option>
 							</select>
-							<span class="tw-text-xs tw-leading-relaxed tw-text-emerald-700/80 tw-mt-1">Applies to all GLB objects in this project build. Low/Medium may simplify eligible decorations. High is optimized quality, not original-source quality, and may increase headset GPU/memory load.</span>
+							<span class="tw-text-xs tw-leading-relaxed tw-text-emerald-700/80 tw-mt-1">Applies to all GLB objects in this build. Low and Medium may simplify decorations. High uses more GPU memory. HDRI skies use up to 1K on Low and 2K on Medium or High.</span>
 						</label>
 						<label class="tw-form-control">
 							<span class="tw-label-text tw-text-xs tw-font-bold tw-uppercase tw-text-emerald-700">Headset sky time</span>

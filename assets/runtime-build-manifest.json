@@ -86,6 +86,25 @@
       ],
       "generatedBy": "build:runtime"
     },
+    "hdri": {
+      "id": "hdri",
+      "label": "HDRI panorama and EXR decoder",
+      "type": "script",
+      "file": "vrodos-runtime-hdri.bundle.js",
+      "src": "js/master/lib/vrodos-runtime-hdri.bundle.js",
+      "order": 13,
+      "dependencies": [],
+      "features": [
+        "hdri"
+      ],
+      "activationCapabilities": [
+        "hdri"
+      ],
+      "sourceFiles": [
+        "scripts/build/entries/hdri.mjs"
+      ],
+      "generatedBy": "build:runtime"
+    },
     "spatial-diary": {
       "id": "spatial-diary",
       "label": "Excavation and find diaries",

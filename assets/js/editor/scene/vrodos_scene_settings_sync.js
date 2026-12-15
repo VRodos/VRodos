@@ -52,11 +52,7 @@ VRODOS.ui.syncBackgroundControls = function() {
     const preset = vrodosSceneSettingsSetValue('presetsBcg', scene.backgroundPresetOption);
     if (preset && !preset.value) preset.value = 'default';
     vrodosSceneSettingsSetChecked('presetGroundToggle', scene.backgroundPresetGroundEnabled);
-    const thumb = document.getElementById('uploadImgThumb');
-    if (thumb) {
-        thumb.hidden = !scene.img_bcg_path || scene.img_bcg_path === '0';
-        if (!thumb.hidden) thumb.src = scene.img_bcg_path;
-    }
+    VRODOS.ui.syncHdri?.();
 };
 
 function vrodosSceneSettingsSyncFogField(key, parsedValue) {
@@ -143,8 +139,8 @@ VRODOS.api.syncSceneSetting = function(key, value) {
         vrodosSceneSettingsSyncClearColor(parsedValue);
     }
 
+    if (key.startsWith('hdri') || key === 'aframeReflectionsEnabled') VRODOS.ui.syncHdri?.();
     if (key.startsWith('background')) {
-        if (key === 'backgroundImagePath') VRODOS.editor.envir.scene.img_bcg_path = parsedValue;
         if (key === 'backgroundPresetOption') VRODOS.editor.envir.scene.preset_selection = parsedValue;
         VRODOS.ui.syncBackgroundControls();
     }

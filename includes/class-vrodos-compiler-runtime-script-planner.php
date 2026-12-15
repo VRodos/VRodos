@@ -55,6 +55,9 @@ class VRodos_Compiler_Runtime_Script_Planner {
 	public function capabilities_for_scene( $scene_json, string $runtime_mode = 'networked' ): array {
 		$metadata     = $this->feature_flags->metadata( $scene_json );
 		$capabilities = [];
+		if ( 3 === (int) ( $metadata->backgroundStyleOption ?? 0 ) ) {
+			$capabilities[] = 'hdri';
+		}
 
 		if ( $this->feature_flags->has_assessment_content( $scene_json ) ) {
 			$capabilities[] = 'assessment';

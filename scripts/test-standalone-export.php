@@ -46,6 +46,8 @@ $html = <<<'HTML'
 <a-asset-item src="http://wp.local/wordpress/wp-content/uploads/vrodos/published/projects/765/media/terrain.glb"></a-asset-item>
 <img src="/wordpress/wp-content/uploads/vrodos/published/projects/765/media/poster.png">
 <a-asset-item src="../../assets/models/editor/checkmark.glb"></a-asset-item>
+<script src="/wordpress/wp-content/plugins/VRodos/assets/js/runtime/master/lib/vrodos-runtime-hdri.bundle.js"></script>
+<a-scene data-hdri-sky="/wordpress/wp-content/uploads/vrodos/published/projects/765/media/sky.exr" data-hdri-light="/wordpress/wp-content/uploads/vrodos/published/projects/765/media/light.exr"></a-scene>
 <a-scene data-vrodos-device-variants="{&quot;headset&quot;:&quot;Master_Client_766_headset.html&quot;}"></a-scene>
 HTML;
 
@@ -65,6 +67,12 @@ foreach ( [
 	standalone_assert( str_contains( $result, 'src="' . $url . '"' ), 'Missing portable dependency URL: ' . $url );
 }
 standalone_assert( str_contains( $result, '"ajaxUrl":"","standalone":true' ), 'Standalone exports must disable WordPress AJAX.' );
+$dependencies = new ReflectionMethod( VRodos_Scene_Standalone_Exporter::class, 'collect_dependencies' );
+$hdri_files = $dependencies->invoke( new VRodos_Scene_Standalone_Exporter(), $html );
+standalone_assert( isset( $hdri_files['wp-content/plugins/VRodos/assets/js/runtime/master/lib/vrodos-runtime-hdri.bundle.js'] ), 'Include the HDRI decoder on a subdirectory install.' );
+foreach ( [ 'sky', 'light' ] as $role ) {
+	standalone_assert( str_contains( $result, "./wp-content/uploads/vrodos/published/projects/765/media/$role.exr" ), 'Missing portable EXR URL.' );
+}
 $GLOBALS['standalone_plugin_url'] = 'http://wp.local/wp-content/plugins/VRodos/';
 $collector = new ReflectionMethod( VRodos_Scene_Standalone_Exporter::class, 'collect_dependencies' );
 $files = $collector->invoke( new VRodos_Scene_Standalone_Exporter(), '<a-scene vrodos-controls-hint></a-scene>' );

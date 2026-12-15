@@ -593,4 +593,9 @@ vrodos_assert_false(
 	'noninteractive fly scene keeps BVH lazy'
 );
 
+foreach ( [ 0, 1, 2, 3, 4 ] as $style ) {
+	$ids = $selection_planner->script_ids_for_scene( vrodos_test_scene( [ 'backgroundStyleOption' => $style ] ), 'single-player' );
+	vrodos_assert_true( ( 3 === $style ) === in_array( 'hdri', $ids, true ), 'EXR decoder must be selected only for HDRI skies' );
+}
+
 echo "Runtime script planner fixtures passed.\n";
