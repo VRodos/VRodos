@@ -42,7 +42,7 @@ The worker generates half-float EXRs without a server GPU. A synthetic 16K Radia
 
 Direct GLB uploads do not require Blender. Install Blender only when authors must import Blend, FBX, OBJ, DAE, or glTF sources, then configure and test its absolute executable path under **VRodos → Settings → Asset Import**. The configured executable must be runnable by the WordPress application user.
 
-For staged and queued imports, Blender exports the GLB and renders the 512×512 preview in the same process. This includes ZIP sources and GLBs that need external files repacked. A ZIP containing a self-contained GLB can use one preview-only process. Saving a prepared conversion reuses its private preview. A missing preview does not prevent saving the model or trigger a second conversion. Existing screenshots are preserved.
+For staged and queued imports, Blender exports the GLB and renders the 512×512 preview in the same process. This includes ZIP sources and GLBs that need external files repacked. A ZIP containing a self-contained GLB can use one preview-only process. Saving a prepared conversion reuses its private preview. A missing preview does not prevent saving the model or trigger a second conversion. When an editor replaces a model, the server checks the target asset before conversion. If it already has a screenshot, Blender skips preview rendering and the screenshot stays in place.
 
 Use binary FBX. For DAE, run `npm ci --include=dev` in the plugin root on the web and worker hosts. Blender 5 lacks a native COLLADA importer, so the configured optimizer Node executable runs the pinned `assimpjs` package before Blender starts. Include referenced textures with the model in a ZIP.
 

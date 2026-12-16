@@ -30,7 +30,10 @@ class FakeXHR {
     }
     open() {}
     addEventListener(name, handler) { this.handlers.set(name, handler); }
-    send() { sentChunks += 1; }
+    send(data) {
+        assert.equal(data.asset_id, '42', 'Model chunks must identify the replacement asset');
+        sentChunks += 1;
+    }
     abort() {
         cancelledRequest = true;
         this.handlers.get('abort')();
@@ -38,7 +41,7 @@ class FakeXHR {
 }
 
 class FakeFormData {
-    append() {}
+    append(key, value) { this[key] = value; }
 }
 
 const VRODOS = { utils: { getAjaxUrl: () => '/admin-ajax.php' } };
@@ -46,6 +49,7 @@ const window = {
     VRODOS,
     XMLHttpRequest: FakeXHR,
     vrodosAssetEditorProjectId: 9,
+    vrodosAssetEditorAssetId: 42,
     fetch: async (_url, options) => {
         cleanupBody = options.body;
         return { ok: true, json: async () => ({ success: true }) };

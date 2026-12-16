@@ -54,6 +54,12 @@ function sanitize_file_name( $text ) { return basename( $text ); }
 function absint( $value ) { return abs( (int) $value ); }
 function trailingslashit( $value ) { return rtrim( $value, '/\\' ) . '/'; }
 
+class VRodos_Shared_Repository_Manager {
+	public static function is_shared_asset( $id ) { return false; }
+}
+class VRodos_Immerse_Access_Manager {
+	public static function object_belongs_to_project( $asset, $project ) { return 2 === $asset && 1 === $project; }
+}
 class VRodos_Storage_Manager {
 	public static function private_site_root() { return ROOT; }
 	public static function temporary_directory( $type, $token ) {
@@ -93,7 +99,7 @@ function package( string $name, array $files ): void {
 	$zip->close();
 }
 
-function exercise( string $file, bool $queued = false, bool $existing = false ): void {
+function exercise( string $file, bool $queued = false, bool $existing = false, int $target_id = 0 ): void {
 	global $calls, $meta, $png, $featured;
 	$calls = 0;
 	file_put_contents( ROOT . 'calls', '' );
@@ -106,7 +112,7 @@ function exercise( string $file, bool $queued = false, bool $existing = false ):
 	copy( ROOT . $file, "$dir/upload.$ext" );
 	check( VRodos_Asset_Import_Execution::valid_model_signature( "$dir/upload.$ext", $ext ), "Signature $file" );
 	VRodos_Asset_Import_Session::write_staged_manifest( $dir, [
-		'file_name' => $file, 'extension' => $ext, 'project_id' => 1, 'user_id' => 3,
+		'file_name' => $file, 'extension' => $ext, 'project_id' => 1, 'user_id' => 3, 'asset_id' => $target_id,
 	] );
 	if ( ! $queued && 'glb' !== $ext ) {
 		$result = VRodos_Asset_Import_Execution::prepare_staged_upload( $token );
@@ -114,7 +120,7 @@ function exercise( string $file, bool $queued = false, bool $existing = false ):
 		$again = VRodos_Asset_Import_Execution::prepare_staged_upload( $token );
 		check( $again['success'], "Repeated prepare $file" );
 		if ( $result['requires_blender'] ) {
-			check( is_file( "$dir/thumbnail.png" ), "Missing in-process preview for $file" );
+			check( is_file( "$dir/thumbnail.png" ) === ! $existing, "Wrong staged preview decision for $file" );
 		}
 	}
 	$result = VRodos_Asset_Import_Execution::consume_staged_upload( $token, 2, 1, 7 );
@@ -125,7 +131,11 @@ function exercise( string $file, bool $queued = false, bool $existing = false ):
 	check( 'ready' === $result['status'], "$file save " . json_encode( $result ) );
 	check( ! is_dir( $dir ), 'Session leaked' );
 	if ( is_file( ROOT . 'blender' ) ) {
-		$calls = count( file( ROOT . 'calls' ) );
+		$commands = file_get_contents( ROOT . 'calls' );
+		$calls = substr_count( $commands, "\n" );
+		if ( $existing ) {
+			check( ! str_contains( $commands, '--thumbnail' ), "Requested an unused preview for $file" );
+		}
 	}
 	check( $calls === ( 'glb' === $ext ? 0 : 1 ), "Blender requests for $file = $calls" );
 	check( ! is_wp_error( VRodos_Asset_Import_Glb_Normalizer::inspect_file( ROOT . 'saved.glb' ) ), 'Invalid GLB' );
@@ -146,7 +156,10 @@ function exercise( string $file, bool $queued = false, bool $existing = false ):
 	} else {
 		check( 99 === $featured && 512 === getimagesizefromstring( $png )[0], "Missing thumbnail for $file" );
 	}
-	echo ( $queued ? 'Queued' : 'Staged' ) . " $file OK\n";
+	if ( $existing ) {
+		check( 80 === $meta['vrodos_asset3d_screenimage'], 'Existing screenshot changed' );
+	}
+	echo ( $queued ? 'Queued' : 'Staged' ) . ( $existing ? ' with screenshot' : '' ) . " $file OK\n";
 }
 
 try {
@@ -162,8 +175,10 @@ try {
 	copy( ROOT . 'direct.glb', "$dir/prepared.glb" );
 	VRodos_Asset_Import_Session::write_staged_manifest( $dir, [
 		'file_name' => 'sample.obj', 'extension' => 'obj', 'project_id' => 1, 'user_id' => 3,
-		'prepared_glb' => 'prepared.glb', 'prepared_conversion_tool' => 'blender',
+		'prepared_glb' => 'prepared.glb', 'prepared_conversion_tool' => 'blender', 'asset_id' => 2,
 	] );
+	$wrong_target = VRodos_Asset_Import_Execution::consume_staged_upload( $token, 4, 1, 7 );
+	check( ! $wrong_target['success'] && is_file( "$dir/prepared.glb" ), 'Replacement token reused for a different asset' );
 	$result = VRodos_Asset_Import_Execution::consume_staged_upload( $token, 2, 1, 7 );
 	check( 'ready' === $result['status'] && 0 === $calls && ! is_dir( $dir ), 'Preview failure should preserve the GLB without retry' );
 	if ( ! getenv( 'VRODOS_TEST_BLENDER' ) ) {
@@ -175,7 +190,7 @@ try {
 	if ( 'Linux' === PHP_OS_FAMILY ) {
 		$wrapper = <<<'SH'
 #!/bin/sh
-echo launch >> "$(dirname "$0")/calls"
+echo "$@" >> "$(dirname "$0")/calls"
 exec "$VRODOS_TEST_BLENDER" "$@"
 SH;
 		file_put_contents( ROOT . 'blender', str_replace( "\r", '', $wrapper ) );
@@ -249,7 +264,10 @@ XML
 	exercise( 'packed.zip', true );
 	exercise( 'model.obj', true );
 	exercise( 'model.obj', true, true );
-	exercise( 'model.obj', false, true );
+	exercise( 'model.obj', false, true, 2 );
+	exercise( 'model.obj', false, false, 2 );
+	exercise( 'sidecars.zip', false, true, 2 );
+	exercise( 'repack.zip', false, true, 2 );
 } finally {
 	VRodos_Asset_Import_Zip_Package::cleanup_paths( [ ROOT ] );
 }

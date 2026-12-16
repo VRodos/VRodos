@@ -327,6 +327,16 @@ class VRodos_Asset_Import_Execution {
 				'message'  => $manifest->get_error_message(),
 			];
 		}
+		$asset_id   = absint( $manifest['asset_id'] ?? 0 );
+		$project_id = absint( $manifest['project_id'] );
+		if ( $asset_id && ! self::can_mutate_import_target( $asset_id, $project_id, $manifest ) ) {
+			return [
+				'success'  => false,
+				'can_save' => false,
+				'message'  => 'The staged upload does not belong to this editable asset and project.',
+			];
+		}
+
 		$extension   = strtolower( (string) ( $manifest['extension'] ?? '' ) );
 		$source_path = trailingslashit( $session_dir ) . 'upload.' . $extension;
 		if ( ! is_file( $source_path ) || ( 'zip' !== $extension && ! self::is_conversion_extension( $extension ) ) ) {
@@ -362,7 +372,7 @@ class VRodos_Asset_Import_Execution {
 		wp_raise_memory_limit( 'admin' );
 		@set_time_limit( 600 );
 		$prepared_path  = trailingslashit( $session_dir ) . 'prepared.glb';
-		$thumbnail_path = self::thumbnail_path( $session_dir );
+		$thumbnail_path = self::needs_thumbnail( $asset_id, $project_id ) ? self::thumbnail_path( $session_dir ) : '';
 		$progress_callback = static function ( int $percent, string $message ) use ( $session_dir, &$manifest ): void {
 			$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, $percent, $message, 'converting' );
 		};
@@ -1060,7 +1070,7 @@ class VRodos_Asset_Import_Execution {
 	}
 
 	private static function needs_thumbnail( int $asset_id, int $project_id ): bool {
-		return $project_id > 0 && ! get_post_meta( $asset_id, 'vrodos_asset3d_screenimage', true );
+		return $project_id > 0 && ( ! $asset_id || ! get_post_meta( $asset_id, 'vrodos_asset3d_screenimage', true ) );
 	}
 
 	// Only self-contained ZIP models skip conversion and still need a rendering pass.
@@ -1228,8 +1238,25 @@ class VRodos_Asset_Import_Execution {
 			return false;
 		}
 
-		return null === $manifest
-			|| ( VRodos_Asset_Import_Session::can_access_staged_manifest( $manifest ) && (int) ( $manifest['project_id'] ?? 0 ) === $project_id );
+		if ( null === $manifest ) {
+			return true;
+		}
+		if ( ! VRodos_Asset_Import_Session::can_access_staged_manifest( $manifest ) || (int) $manifest['project_id'] !== $project_id ) {
+			return false;
+		}
+
+		// New uploads have no asset ID until save. Replacements belong to one editable target.
+		$target_id = absint( $manifest['asset_id'] ?? 0 );
+		if ( ! $target_id ) {
+			return true;
+		}
+		if ( $target_id !== $asset_id ) {
+			return false;
+		}
+		if ( VRodos_Shared_Repository_Manager::is_shared_asset( $asset_id ) ) {
+			return ! VRodos_Immerse_Access_Manager::is_restricted_user();
+		}
+		return VRodos_Immerse_Access_Manager::object_belongs_to_project( $asset_id, $project_id );
 	}
 
 	public static function valid_model_signature( string $path, string $extension ): bool {

@@ -155,6 +155,7 @@ class VRodos_Asset_Import_Manager {
 		$total       = isset( $_POST['total_chunks'] ) ? absint( $_POST['total_chunks'] ) : 0;
 		$file_name   = isset( $_POST['file_name'] ) ? sanitize_file_name( (string) wp_unslash( $_POST['file_name'] ) ) : '';
 		$project_id  = isset( $_POST['project_id'] ) ? absint( $_POST['project_id'] ) : 0;
+		$asset_id    = absint( $_POST['asset_id'] ?? 0 );
 		$extension   = strtolower( pathinfo( $file_name, PATHINFO_EXTENSION ) );
 		$max_bytes   = self::max_upload_bytes();
 
@@ -207,6 +208,7 @@ class VRodos_Asset_Import_Manager {
 			$state = [
 				'file_name'    => $file_name,
 				'project_id'   => $project_id,
+				'asset_id'     => $asset_id,
 				'user_id'      => $user_id,
 				'total_chunks' => $total,
 			];
@@ -218,6 +220,7 @@ class VRodos_Asset_Import_Manager {
 		if (
 			(string) ( $state['file_name'] ?? '' ) !== $file_name
 			|| (int) ( $state['project_id'] ?? 0 ) !== $project_id
+			|| (int) ( $state['asset_id'] ?? 0 ) !== $asset_id
 			|| (int) ( $state['user_id'] ?? 0 ) !== $user_id
 			|| (int) ( $state['total_chunks'] ?? 0 ) !== $total
 		) {
@@ -277,6 +280,7 @@ class VRodos_Asset_Import_Manager {
 						'file_name'  => $file_name,
 						'extension'  => $extension,
 						'project_id' => $project_id,
+						'asset_id'   => $asset_id,
 						'user_id'    => $user_id,
 						'created'    => time(),
 						'size'       => $assembled_size,

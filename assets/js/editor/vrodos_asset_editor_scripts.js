@@ -1130,6 +1130,7 @@ window.vrodos_upload_selected_model_in_chunks = async function (form, options = 
             formData.append('total_chunks', String(totalChunks));
             formData.append('file_name', file.name);
             formData.append('project_id', String(window.vrodosAssetEditorProjectId || '0'));
+            formData.append('asset_id', String(window.vrodosAssetEditorAssetId || '0'));
             formData.append('chunk', chunk, file.name);
 
             reportUploadProgress(uploadedBytes);

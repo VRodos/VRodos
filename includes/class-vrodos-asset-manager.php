@@ -372,7 +372,7 @@ class VRodos_Asset_Manager {
       ['vrodos_editor_diagnostics', VRodos_Path_Manager::editor_js_url( 'core/vrodos_editor_diagnostics.js' ), ['vrodos_namespace', 'vrodos_editor_core_utils']],
       ['vrodos_runtime_settings_contract', VRodos_Path_Manager::runtime_master_url( 'lib/vrodos-runtime-settings-contract.generated.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/runtime/master/lib/vrodos-runtime-settings-contract.generated.js' ) )],
       // General Scripts
-      ['vrodos_asset_editor_scripts', VRodos_Path_Manager::editor_js_url( 'vrodos_asset_editor_scripts.js' ), ['vrodos_namespace']],
+      ['vrodos_asset_editor_scripts', VRodos_Path_Manager::editor_js_url( 'vrodos_asset_editor_scripts.js' ), ['vrodos_namespace'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/vrodos_asset_editor_scripts.js' ) )],
       ['vrodos_scripts', VRodos_Path_Manager::editor_js_url( 'core/vrodos_editor_legacy_helpers.js' ), ['vrodos_namespace', 'vrodos_editor_core_utils'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/core/vrodos_editor_legacy_helpers.js' ) )],
       ['vrodos_UndoEngine', VRodos_Path_Manager::editor_js_url( 'scene/vrodos_undo_engine.js' ), ['vrodos_namespace', 'vrodos_ScenePersistence', 'vrodos_scene_light_artifacts', 'vrodos_scene_disposal'], (string) filemtime( VRodos_Path_Manager::asset_path( 'js/editor/scene/vrodos_undo_engine.js' ) )],
       ['vrodos_scene_settings_schema', VRodos_Path_Manager::editor_js_url( 'scene/vrodos_scene_settings_schema.js' ), ['vrodos_namespace', 'vrodos_runtime_settings_contract']],
