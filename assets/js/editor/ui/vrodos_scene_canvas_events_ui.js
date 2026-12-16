@@ -63,7 +63,7 @@ VRODOS.api = VRODOS.api || {};
         const mainDiv = getElement(CANVAS_EVENTS_IDS.editorMain);
         return {
             mainDiv,
-            canvas: mainDiv ? mainDiv.querySelector('canvas') : null
+            canvas: VRODOS.editor.envir?.renderer.domElement
         };
     }
 

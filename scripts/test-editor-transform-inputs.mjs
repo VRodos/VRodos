@@ -329,8 +329,31 @@ context.ResizeObserver = class { observe() {} };
 context.cancelAnimationFrame = () => {};
 const fields = [new Element(), new Element(), new Element()];
 metric('size').querySelectorAll = () => fields;
-context.VRODOS.editor.envir.renderer = { domElement: { toggleAttribute() {} } };
-context.VRODOS.ui.findIntersectedRaw = point => [{ point, object: { isMesh: true } }];
+// The HDRI preview precedes the renderer in the editor DOM.
+const preview = new Element();
+const canvas = new Element();
+canvas.toggleAttribute = () => {};
+context.VRODOS.editor.envir.renderer = { domElement: canvas };
+document.getElementById('vr_editor_main_div').querySelector = () => preview;
+document.querySelectorAll = () => [];
+for (const file of ['scene/vrodos_scene_raycasting', 'ui/vrodos_scene_canvas_events_ui']) {
+    vm.runInContext(readFileSync(new URL(`../assets/js/editor/${file}.js`, import.meta.url), 'utf8'), context);
+}
+let dragUpdates = 0;
+context.VRODOS.editor.updatePositionsAndControls = () => dragUpdates++;
+context.VRODOS.ui.bindSceneCanvasEventControls();
+context.VRODOS.editor.transform_controls = { dragging: true };
+preview.dispatch('mousemove');
+assert.equal(dragUpdates, 0, 'Preview interactions must not move the selection.');
+canvas.dispatch('mousemove');
+assert.equal(dragUpdates, 1, 'Gizmo drags must reach the scene canvas.');
+delete context.VRODOS.editor.transform_controls;
+function pickPoint(point) {
+    const event = { button: 0, clientX: 100, clientY: 100, point };
+    canvas.dispatch('mousedown', event);
+    canvas.dispatch('mouseup', event);
+}
+context.VRODOS.ui.findIntersectedRaw = ({ point }) => [{ point, object: { isMesh: true } }];
 context.VRODOS.utils.findParentSceneObject = () => target;
 vm.runInContext(readFileSync(new URL('../assets/js/editor/ui/vrodos_measurements.js', import.meta.url), 'utf8'), context);
 const measurements = context.VRODOS.ui.measurements;
@@ -346,10 +369,10 @@ assert.equal(metric('summary').textContent, '1 × 4 × 9 m');
 const beforeCalibration = commands.length;
 const previousSaves = saves;
 metric('start').dispatch('click');
-measurements.pick(new THREE.Vector3());
-measurements.pick(new THREE.Vector3());
+pickPoint(new THREE.Vector3());
+pickPoint(new THREE.Vector3());
 assert.equal(metric('entry').hidden, true);
-measurements.pick(new THREE.Vector3(0, 3, 4));
+pickPoint(new THREE.Vector3(0, 3, 4));
 assert.equal(metric('status').textContent, 'Measured 5 m');
 assert.equal(metric('reading').textContent, '5 m');
 metric('unit').value = '0.001';

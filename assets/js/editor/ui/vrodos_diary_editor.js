@@ -727,7 +727,7 @@
         }
 
         document.addEventListener('pointerdown', (event) => {
-            if (!pick || event.button !== 0 || !event.target.closest('#vr_editor_main_div canvas')) return;
+            if (!pick || event.button !== 0 || event.target !== window.VRODOS.editor.envir.renderer.domElement) return;
             const ray = window.VRODOS.ui.raycasterSetter(event);
             const hits = pick.model && ray ? ray.intersectObject(pick.model, true) : window.VRODOS.ui.findIntersectedRaw(event);
             const hit = hits.find(({ object }) => window.VRODOS.editorRender.isObjectVisible(object));
