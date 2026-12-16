@@ -37,6 +37,7 @@ Version inventory validated against `package-lock.json`, `services/vrodos-networ
 | @gltf-transform/core | 4.5.1; root lock | none declared | programmatic GLB read/write and document graph | build/worker only | [glTF Transform Core](https://gltf-transform.dev/modules/core.html) |
 | @gltf-transform/extensions | 4.5.1; root lock | `@gltf-transform/core` `^4.5.1` | Draco, Meshopt, and KTX2 extension registration | build/worker only | [glTF Transform Extensions](https://gltf-transform.dev/modules/extensions.html) |
 | @gltf-transform/functions | 4.5.1; root lock | `@gltf-transform/core` and extensions `^4.5.1` | in-memory prune, dedup, simplify, compression, and texture transforms | build/worker only | [glTF Transform Functions](https://gltf-transform.dev/modules/functions.html) |
+| assimpjs | 0.0.10 (root lock) | none declared | COLLADA to glTF preparation before Blender import | server only | [assimpjs](https://github.com/kovacsv/assimpjs) |
 | draco3dgltf | 1.5.9; root lock | none declared | Node Draco encoder/decoder modules for GLB transforms | build/worker only | [Draco](https://github.com/google/draco) |
 | esbuild | 0.28.2; root lock | none declared | all generated browser bundles | build only | [esbuild](https://esbuild.github.io/) |
 | meshoptimizer | 1.3.0; root lock | none declared | decoder copy/asset tooling | `assets/vendor/three-r185/meshopt/` | [meshoptimizer](https://github.com/zeux/meshoptimizer) |

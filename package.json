@@ -43,6 +43,7 @@
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
+    "assimpjs": "0.0.10",
     "autoprefixer": "10.7.0",
     "daisyui": "^4.12.24",
     "esbuild": "^0.28.2",

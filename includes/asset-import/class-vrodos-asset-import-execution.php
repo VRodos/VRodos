@@ -8,7 +8,7 @@ require_once __DIR__ . '/class-vrodos-asset-import-glb-normalizer.php';
 
 /** Import execution and lifecycle; HTTP authentication/response handling belongs to the manager. */
 class VRodos_Asset_Import_Execution {
-	public const CONVERSION_VERSION  = '2026-05-11-core-asset-import-v1';
+	public const CONVERSION_VERSION  = '2026-12-16-single-pass-v2';
 	private const STATUS_META          = '_vrodos_asset_import_status';
 	private const STATUS_UPDATED_META  = '_vrodos_asset_import_updated_at';
 	private const ERROR_META           = '_vrodos_asset_import_error';
@@ -139,7 +139,7 @@ class VRodos_Asset_Import_Execution {
 				'' !== $diagnostic ? $diagnostic : 'Prepared ZIP model package saved.',
 				(string) ( $manifest['selected_entry'] ?? ( $manifest['file_name'] ?? basename( $prepared_path ) ) )
 			);
-			self::maybe_generate_blender_thumbnail( $asset_id, (int) $attachment_id, $project_id );
+			self::attach_thumbnail( $asset_id, $project_id, $session_dir, empty( $manifest['prepared_conversion_tool'] ) ? (int) $attachment_id : 0 );
 			self::delete_directory_inside_root( $session_dir, VRodos_Asset_Import_Session::user_staged_root( (string) $upload_dir['basedir'], $user_id ) );
 			self::clear_asset_browser_cache();
 
@@ -359,21 +359,23 @@ class VRodos_Asset_Import_Execution {
 			];
 		}
 
-		if ( self::is_conversion_extension( $extension ) ) {
-			wp_raise_memory_limit( 'admin' );
-			@set_time_limit( 600 );
+		wp_raise_memory_limit( 'admin' );
+		@set_time_limit( 600 );
+		$prepared_path  = trailingslashit( $session_dir ) . 'prepared.glb';
+		$thumbnail_path = self::thumbnail_path( $session_dir );
+		$progress_callback = static function ( int $percent, string $message ) use ( $session_dir, &$manifest ): void {
+			$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, $percent, $message, 'converting' );
+		};
 
-			$prepared_path = trailingslashit( $session_dir ) . 'prepared.glb';
-			$selected      = (string) ( $manifest['file_name'] ?? basename( $source_path ) );
-			$progress_callback = static function ( int $percent, string $message ) use ( $session_dir, &$manifest ): void {
-				$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, $percent, $message, 'converting' );
-			};
+		if ( self::is_conversion_extension( $extension ) ) {
+			$selected = (string) ( $manifest['file_name'] ?? basename( $source_path ) );
 
 			$conversion = VRodos_Asset_Import_Blender_Converter::convert_to_glb(
 				$source_path,
 				$extension,
 				$prepared_path,
 				$session_dir,
+				$thumbnail_path,
 				$progress_callback
 			);
 
@@ -395,26 +397,6 @@ class VRodos_Asset_Import_Execution {
 					'success'    => false,
 					'can_save'   => false,
 					'message'    => (string) ( $conversion['message'] ?? 'Blender conversion failed.' ),
-					'diagnostic' => $diagnostic,
-				];
-			}
-
-			$converted_path = (string) ( $conversion['path'] ?? $prepared_path );
-			if ( $converted_path !== $prepared_path ) {
-				@unlink( $prepared_path );
-				@copy( $converted_path, $prepared_path );
-			}
-
-			if ( ! is_file( $prepared_path ) ) {
-				$diagnostic = trim( (string) ( $conversion['stderr'] ?? '' ) . ' ' . (string) ( $conversion['stdout'] ?? '' ) );
-				$manifest   = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, (int) ( $manifest['prepare_percent'] ?? 0 ), 'Blender conversion succeeded but the generated GLB could not be staged for asset save.', 'failed' );
-				$manifest['prepared_diagnostic'] = $diagnostic;
-				VRodos_Asset_Import_Session::write_staged_manifest( $session_dir, $manifest );
-
-				return [
-					'success'    => false,
-					'can_save'   => false,
-					'message'    => 'Blender conversion succeeded but the generated GLB could not be staged for asset save.',
 					'diagnostic' => $diagnostic,
 				];
 			}
@@ -454,7 +436,6 @@ class VRodos_Asset_Import_Execution {
 		$selection     = VRodos_Asset_Import_Zip_Package::scan( $source_path );
 		$cleanup_paths = (array) ( $selection['temp_files'] ?? [] );
 		$diagnostic    = VRodos_Asset_Import_Zip_Package::format_selection_diagnostic( $selection );
-		$prepared_path = trailingslashit( $session_dir ) . 'prepared.glb';
 		$manifest      = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, 12, 'ZIP package inspected.', 'inspecting' );
 
 		if ( empty( $selection['success'] ) ) {
@@ -471,10 +452,7 @@ class VRodos_Asset_Import_Execution {
 			$selected_glb = (array) $selection['glb'];
 			if ( ! empty( $selected_glb['requires_repack'] ) ) {
 				$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, 15, 'Blender is repacking GLB external resources...', 'converting' );
-				$progress_callback = static function ( int $percent, string $message ) use ( $session_dir, &$manifest ): void {
-					$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, $percent, $message, 'converting' );
-				};
-				$conversion = self::convert_zip_candidate_to_glb( $selected_glb, $progress_callback );
+				$conversion = self::convert_zip_candidate_to_glb( $selected_glb, $prepared_path, $thumbnail_path, $progress_callback );
 				$cleanup_paths = array_merge( $cleanup_paths, (array) ( $conversion['cleanup_paths'] ?? [] ) );
 				if ( empty( $conversion['success'] ) ) {
 					$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, (int) ( $manifest['prepare_percent'] ?? 0 ), (string) ( $conversion['message'] ?? 'Blender GLB repack failed.' ), 'failed' );
@@ -483,18 +461,6 @@ class VRodos_Asset_Import_Execution {
 						'success'    => false,
 						'can_save'   => false,
 						'message'    => (string) ( $conversion['message'] ?? 'Blender GLB repack failed.' ),
-						'diagnostic' => trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) ),
-					];
-				}
-
-				@unlink( $prepared_path );
-				if ( ! @copy( (string) ( $conversion['path'] ?? '' ), $prepared_path ) ) {
-					$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, (int) ( $manifest['prepare_percent'] ?? 0 ), 'Blender repacked the selected GLB but the generated GLB could not be staged for asset save.', 'failed' );
-					VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
-					return [
-						'success'    => false,
-						'can_save'   => false,
-						'message'    => 'Blender repacked the selected GLB but the generated GLB could not be staged for asset save.',
 						'diagnostic' => trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) ),
 					];
 				}
@@ -588,10 +554,7 @@ class VRodos_Asset_Import_Execution {
 		}
 
 		$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, 15, 'Blender is converting the selected source...', 'converting' );
-		$progress_callback = static function ( int $percent, string $message ) use ( $session_dir, &$manifest ): void {
-			$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, $percent, $message, 'converting' );
-		};
-		$conversion = self::convert_zip_candidate_to_glb( (array) $selection['candidate'], $progress_callback );
+		$conversion = self::convert_zip_candidate_to_glb( (array) $selection['candidate'], $prepared_path, $thumbnail_path, $progress_callback );
 		$cleanup_paths = array_merge( $cleanup_paths, (array) ( $conversion['cleanup_paths'] ?? [] ) );
 		if ( empty( $conversion['success'] ) ) {
 			$manifest = VRodos_Asset_Import_Session::update_staged_prepare_progress( $session_dir, $manifest, (int) ( $manifest['prepare_percent'] ?? 0 ), (string) ( $conversion['message'] ?? 'Blender conversion failed.' ), 'failed' );
@@ -600,17 +563,6 @@ class VRodos_Asset_Import_Execution {
 				'success'    => false,
 				'can_save'   => false,
 				'message'    => (string) ( $conversion['message'] ?? 'Blender conversion failed.' ),
-				'diagnostic' => trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) ),
-			];
-		}
-
-		@unlink( $prepared_path );
-		if ( ! @copy( (string) ( $conversion['path'] ?? '' ), $prepared_path ) ) {
-			VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
-			return [
-				'success'    => false,
-				'can_save'   => false,
-				'message'    => 'Blender conversion succeeded but the generated GLB could not be staged for asset save.',
 				'diagnostic' => trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) ),
 			];
 		}
@@ -890,7 +842,7 @@ class VRodos_Asset_Import_Execution {
 		$project_id   = absint( get_post_meta( $asset_id, self::PROJECT_ID_META, true ) );
 		$asset_cat_id = absint( get_post_meta( $asset_id, self::ASSET_CAT_ID_META, true ) );
 
-		if ( '' === $source_path || ! is_file( $source_path ) || ! self::is_supported_extension( $extension ) ) {
+		if ( ! is_dir( $staged_dir ) || ! is_file( $source_path ) || ! self::is_supported_extension( $extension ) ) {
 			return self::fail_job( $asset_id, 'The staged source file is missing or unsupported.' );
 		}
 
@@ -900,8 +852,10 @@ class VRodos_Asset_Import_Execution {
 		$model_tmp_path  = '';
 		$selected_entry  = (string) get_post_meta( $asset_id, self::ORIGINAL_NAME_META, true );
 		$diagnostic      = '';
-		$converted_from  = '';
+		$converted       = false;
+		$output_path     = trailingslashit( $staged_dir ) . 'converted.glb';
 		$cleanup_paths   = [];
+		$thumbnail_path  = self::needs_thumbnail( $asset_id, $project_id ) ? self::thumbnail_path( $staged_dir ) : '';
 
 		if ( 'zip' === $extension ) {
 			if ( ! class_exists( 'ZipArchive' ) ) {
@@ -921,7 +875,7 @@ class VRodos_Asset_Import_Execution {
 				$selected_glb  = (array) $selection['glb'];
 				$selected_entry = (string) $selected_glb['display_entry'];
 				if ( ! empty( $selected_glb['requires_repack'] ) ) {
-					$conversion = self::convert_zip_candidate_to_glb( $selected_glb );
+					$conversion = self::convert_zip_candidate_to_glb( $selected_glb, $output_path, $thumbnail_path );
 					$cleanup_paths = array_merge( $cleanup_paths, (array) ( $conversion['cleanup_paths'] ?? [] ) );
 					if ( empty( $conversion['success'] ) ) {
 						VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
@@ -933,7 +887,7 @@ class VRodos_Asset_Import_Execution {
 					}
 
 					$model_tmp_path = (string) ( $conversion['path'] ?? '' );
-					$converted_from = $selected_entry;
+					$converted      = true;
 					$diagnostic     = trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) );
 				} else {
 					$model_tmp_path = VRodos_Asset_Import_Zip_Package::extract_entry_from_path_to_temp_file(
@@ -948,7 +902,7 @@ class VRodos_Asset_Import_Execution {
 					$cleanup_paths[] = $model_tmp_path;
 				}
 			} elseif ( ! empty( $selection['candidate']['display_entry'] ) ) {
-				$conversion = self::convert_zip_candidate_to_glb( (array) $selection['candidate'] );
+				$conversion = self::convert_zip_candidate_to_glb( (array) $selection['candidate'], $output_path, $thumbnail_path );
 				$cleanup_paths = array_merge( $cleanup_paths, (array) ( $conversion['cleanup_paths'] ?? [] ) );
 				if ( empty( $conversion['success'] ) ) {
 					VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
@@ -961,19 +915,19 @@ class VRodos_Asset_Import_Execution {
 
 				$model_tmp_path = (string) ( $conversion['path'] ?? '' );
 				$selected_entry = (string) ( $conversion['entry'] ?? '' );
-				$converted_from = $selected_entry;
+				$converted      = true;
 				$diagnostic     = trim( $diagnostic . ' ' . (string) ( $conversion['diagnostic'] ?? '' ) );
 			} else {
 				VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
 				return self::fail_job( $asset_id, 'ZIP does not contain a usable GLB file or supported conversion source.', $diagnostic );
 			}
 		} elseif ( self::is_conversion_extension( $extension ) ) {
-			$output_path = trailingslashit( $staged_dir ) . 'converted.glb';
 			$conversion = VRodos_Asset_Import_Blender_Converter::convert_to_glb(
 				$source_path,
 				$extension,
 				$output_path,
-				is_dir( $staged_dir ) ? $staged_dir : dirname( $source_path )
+				$staged_dir,
+				$thumbnail_path
 			);
 
 			if ( empty( $conversion['success'] ) ) {
@@ -989,7 +943,7 @@ class VRodos_Asset_Import_Execution {
 			}
 
 			$model_tmp_path = (string) ( $conversion['path'] ?? $output_path );
-			$converted_from = $selected_entry;
+			$converted      = true;
 			$diagnostic     = trim( 'Blender conversion succeeded for ' . $selected_entry . '. ' . (string) ( $conversion['stdout'] ?? '' ) );
 		} else {
 			return self::fail_job( $asset_id, 'Unsupported model source .' . $extension . '.' );
@@ -1012,7 +966,7 @@ class VRodos_Asset_Import_Execution {
 			return self::fail_job( $asset_id, $switched->get_error_message(), $diagnostic );
 		}
 		update_post_meta( $asset_id, self::SELECTED_ENTRY_META, $selected_entry );
-		if ( '' !== $converted_from ) {
+		if ( $converted ) {
 			update_post_meta( $asset_id, self::CONVERSION_TOOL_META, 'blender' );
 			update_post_meta( $asset_id, self::CONVERSION_VER_META, self::CONVERSION_VERSION );
 		} else {
@@ -1021,7 +975,7 @@ class VRodos_Asset_Import_Execution {
 		}
 
 		self::mark_ready( $asset_id, (int) $attachment_id, $diagnostic, $selected_entry );
-		self::maybe_generate_blender_thumbnail( $asset_id, (int) $attachment_id, $project_id );
+		self::attach_thumbnail( $asset_id, $project_id, $staged_dir, $converted ? 0 : (int) $attachment_id );
 		self::clear_asset_browser_cache();
 		VRodos_Asset_Import_Zip_Package::cleanup_paths( $cleanup_paths );
 
@@ -1039,7 +993,7 @@ class VRodos_Asset_Import_Execution {
 		];
 	}
 
-	private static function convert_zip_candidate_to_glb( array $candidate, ?callable $progress_callback = null ): array {
+	private static function convert_zip_candidate_to_glb( array $candidate, string $output_path, string $thumbnail_path, ?callable $progress_callback = null ): array {
 		$entry          = (string) ( $candidate['display_entry'] ?? '' );
 		$extension      = strtolower( (string) ( $candidate['extension'] ?? '' ) );
 		$container_path = (string) ( $candidate['container_path'] ?? '' );
@@ -1055,15 +1009,14 @@ class VRodos_Asset_Import_Execution {
 			];
 		}
 
-		$cleanup_paths   = [ (string) ( $package['dir'] ?? '' ) ];
-		$output_path     = trailingslashit( (string) ( $package['dir'] ?? '' ) ) . 'converted.glb';
-		$cleanup_paths[] = $output_path;
+		$cleanup_paths = [ (string) ( $package['dir'] ?? '' ) ];
 
 		$conversion = VRodos_Asset_Import_Blender_Converter::convert_to_glb(
 			(string) ( $package['source_path'] ?? '' ),
 			$extension,
 			$output_path,
 			(string) ( $package['dir'] ?? '' ),
+			$thumbnail_path,
 			$progress_callback
 		);
 
@@ -1102,44 +1055,45 @@ class VRodos_Asset_Import_Execution {
 		return is_wp_error( $attachment_id ) ? $attachment_id : (int) $attachment_id;
 	}
 
-	private static function maybe_generate_blender_thumbnail( int $asset_id, int $glb_attachment_id, int $project_id ): void {
-		if ( $project_id <= 0 || get_post_meta( $asset_id, 'vrodos_asset3d_screenimage', true ) ) {
+	private static function thumbnail_path( string $session_dir ): string {
+		return trailingslashit( $session_dir ) . 'thumbnail.png';
+	}
+
+	private static function needs_thumbnail( int $asset_id, int $project_id ): bool {
+		return $project_id > 0 && ! get_post_meta( $asset_id, 'vrodos_asset3d_screenimage', true );
+	}
+
+	// Only self-contained ZIP models skip conversion and still need a rendering pass.
+	private static function attach_thumbnail( int $asset_id, int $project_id, string $session_dir, int $unconverted_glb_id ): void {
+		if ( ! self::needs_thumbnail( $asset_id, $project_id ) ) {
 			return;
 		}
 
-		$glb_path = get_attached_file( $glb_attachment_id );
-		if ( ! is_string( $glb_path ) || '' === $glb_path || ! is_file( $glb_path ) ) {
-			return;
-		}
-
-		$temp_root = VRodos_Storage_Manager::temporary_directory( 'thumbnail', wp_generate_uuid4() );
-		if ( is_wp_error( $temp_root ) ) {
-			return;
-		}
-		$temp_png = $temp_root . 'thumbnail.png';
+		$png = self::thumbnail_path( $session_dir );
 		try {
-			$rendered = VRodos_Asset_Import_Blender_Converter::render_glb_thumbnail( $glb_path, $temp_png );
+			if ( $unconverted_glb_id ) {
+				$glb = get_attached_file( $unconverted_glb_id );
+				if ( ! is_string( $glb ) || ! VRodos_Asset_Import_Blender_Converter::render_glb_thumbnail( $glb, $png ) ) {
+					return;
+				}
+			}
+			if ( ! is_file( $png ) || filesize( $png ) <= 1024 ) {
+				return;
+			}
+			$image = wp_getimagesize( $png );
+			if ( ! $image || IMAGETYPE_PNG !== $image[2] || 512 !== $image[0] || 512 !== $image[1] ) {
+				return;
+			}
+
+			$binary = file_get_contents( $png );
+			if ( false !== $binary && str_ends_with( $binary, "IEND\xaeB\x60\x82" ) ) {
+				$thumbnail_id = VRodos_Upload_Manager::upload_asset_screenshot( 'data:image/png;base64,' . base64_encode( $binary ), $asset_id, $project_id );
+				if ( $thumbnail_id ) {
+					set_post_thumbnail( $asset_id, (int) $thumbnail_id );
+				}
+			}
 		} catch ( Throwable $throwable ) {
-			@unlink( $temp_png );
-			error_log( '[VRodos Asset Import] Thumbnail render failed: ' . $throwable->getMessage() );
-			return;
-		}
-
-		if ( empty( $rendered['success'] ) || ! is_file( $temp_png ) ) {
-			@unlink( $temp_png );
-			return;
-		}
-
-		$image_binary = file_get_contents( $temp_png );
-		@unlink( $temp_png );
-		@rmdir( untrailingslashit( $temp_root ) );
-		if ( ! is_string( $image_binary ) || '' === $image_binary ) {
-			return;
-		}
-
-		$thumbnail_id = VRodos_Upload_Manager::upload_asset_screenshot( 'data:image/png;base64,' . base64_encode( $image_binary ), $asset_id, $project_id );
-		if ( $thumbnail_id ) {
-			set_post_thumbnail( $asset_id, (int) $thumbnail_id );
+			error_log( '[VRodos Asset Import] Thumbnail failed: ' . $throwable->getMessage() );
 		}
 	}
 
