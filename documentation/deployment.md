@@ -48,6 +48,8 @@ Use binary FBX. For DAE, run `npm ci --include=dev` in the plugin root on the we
 
 To exercise every format locally, set `VRODOS_TEST_BLENDER` to the absolute Blender executable and run `php scripts/test-asset-import-blender.php` with PHP ZipArchive and a working headless Workbench renderer. The test uses temporary fixtures and simulated WordPress storage.
 
+When using the Immerse connector, deploy VRodos first. Both plugins use the Blender executable configured in **VRodos Settings > Asset Import**. Run `php ../vrodos-immerse-connector/scripts/test-blender-integration.php` with the same environment to verify the connector against the shared fixtures. On Linux these tests count Blender launches.
+
 ## Persistent storage
 
 The WordPress application user and scheduler user must be able to read and write:

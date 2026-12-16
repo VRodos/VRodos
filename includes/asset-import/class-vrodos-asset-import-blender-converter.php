@@ -192,6 +192,20 @@ class VRodos_Asset_Import_Blender_Converter {
 		];
 	}
 
+	/** Return only complete preview images produced by the import renderer. */
+	public static function read_thumbnail_png( string $png ): string {
+		if ( ! is_file( $png ) || filesize( $png ) <= 1024 ) {
+			return '';
+		}
+		$image = wp_getimagesize( $png );
+		if ( ! $image || IMAGETYPE_PNG !== $image[2] || 512 !== $image[0] || 512 !== $image[1] ) {
+			return '';
+		}
+
+		$binary = file_get_contents( $png );
+		return false !== $binary && str_ends_with( $binary, "IEND\xaeB\x60\x82" ) ? $binary : '';
+	}
+
 	public static function render_glb_thumbnail( string $glb_path, string $output_png ): bool {
 		$status = self::get_configured_status();
 		if ( empty( $status['success'] ) || ! is_file( $glb_path ) ) {

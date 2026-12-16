@@ -1003,7 +1003,7 @@ class VRodos_Asset_Import_Execution {
 		];
 	}
 
-	private static function convert_zip_candidate_to_glb( array $candidate, string $output_path, string $thumbnail_path, ?callable $progress_callback = null ): array {
+	public static function convert_zip_candidate_to_glb( array $candidate, string $output_path, string $thumbnail_path, ?callable $progress_callback = null ): array {
 		$entry          = (string) ( $candidate['display_entry'] ?? '' );
 		$extension      = strtolower( (string) ( $candidate['extension'] ?? '' ) );
 		$container_path = (string) ( $candidate['container_path'] ?? '' );
@@ -1040,6 +1040,7 @@ class VRodos_Asset_Import_Execution {
 
 			return [
 				'success'       => false,
+				'code'          => (string) ( $conversion['code'] ?? 'conversion-failed' ),
 				'message'       => (string) ( $conversion['message'] ?? 'Blender conversion failed.' ),
 				'diagnostic'    => $diagnostic,
 				'cleanup_paths' => $cleanup_paths,
@@ -1087,16 +1088,8 @@ class VRodos_Asset_Import_Execution {
 					return;
 				}
 			}
-			if ( ! is_file( $png ) || filesize( $png ) <= 1024 ) {
-				return;
-			}
-			$image = wp_getimagesize( $png );
-			if ( ! $image || IMAGETYPE_PNG !== $image[2] || 512 !== $image[0] || 512 !== $image[1] ) {
-				return;
-			}
-
-			$binary = file_get_contents( $png );
-			if ( false !== $binary && str_ends_with( $binary, "IEND\xaeB\x60\x82" ) ) {
+			$binary = VRodos_Asset_Import_Blender_Converter::read_thumbnail_png( $png );
+			if ( '' !== $binary ) {
 				$thumbnail_id = VRodos_Upload_Manager::upload_asset_screenshot( 'data:image/png;base64,' . base64_encode( $binary ), $asset_id, $project_id );
 				if ( $thumbnail_id ) {
 					set_post_thumbnail( $asset_id, (int) $thumbnail_id );
