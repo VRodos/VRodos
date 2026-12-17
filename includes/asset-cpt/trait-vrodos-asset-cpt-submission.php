@@ -228,10 +228,13 @@ trait VRodos_Asset_CPT_Submission_Controller {
 				break;
 
 			case 'video':
-				if ( isset( $_FILES['videoFileInput'] ) ) {
-					VRodos_Upload_Manager::create_asset_add_video_frontend( $asset_id );
-				}
-				if ( isset( $_POST['videoSshotFileInput'] ) ) {
+				if ( UPLOAD_ERR_NO_FILE !== (int) ( $_FILES['videoFileInput']['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
+					$result = VRodos_Upload_Manager::create_asset_add_video_frontend( (int) $asset_id );
+					if ( is_wp_error( $result ) ) {
+						self::redirect_with_frontend_notice( $redirect_url, 'video-upload-failed', $submission_buffer_level );
+						return;
+					}
+				} elseif ( ! empty( $_POST['videoSshotFileInput'] ) ) {
 					VRodos_Upload_Manager::upload_asset_screenshot( $_POST['videoSshotFileInput'], $asset_id, $project_id );
 				}
 				update_post_meta( $asset_id, 'vrodos_asset3d_video_title', sanitize_text_field( $_POST['videoTitle'] ?? '' ) );

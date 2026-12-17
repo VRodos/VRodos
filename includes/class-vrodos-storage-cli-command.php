@@ -18,6 +18,7 @@ final class VRodos_Storage_CLI_Command {
 		'vrodos_asset3d_glb'              => 'source',
 		'vrodos_asset3d_audio'            => 'source',
 		'vrodos_asset3d_video'            => 'source',
+		'_vrodos_video_source'            => 'source',
 		'vrodos_asset3d_image'            => 'source',
 		'vrodos_asset3d_poi_imgtxt_image' => 'source',
 		'vrodos_asset3d_text_file'        => 'source',

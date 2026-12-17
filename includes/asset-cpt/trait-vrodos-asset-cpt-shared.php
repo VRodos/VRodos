@@ -312,6 +312,8 @@ trait VRodos_Asset_CPT_Shared {
 				return 'The model upload failed before the asset could be saved. Please try again, or reduce the file size if this package is especially large.';
 			case 'baked-model-failed':
 				return 'The prepared headset bake could not be attached. Check its GLB format, embedded lights and textures; the previous bake is unchanged.';
+			case 'video-upload-failed':
+				return 'Could not queue the video. Check the upload limit, file type and background scheduler.';
 			case 'door-image-failed':
 				return 'The door image could not be updated. Choose a valid PNG, JPEG, WebP or GIF within the upload limit. The previous picture and model are unchanged.';
 			case 'door-image-conflict':

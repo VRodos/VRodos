@@ -943,6 +943,7 @@ final class VRodos_Storage_Manager {
 				'vrodos_asset3d_headset_baked_glb',
 				'vrodos_asset3d_audio',
 				'vrodos_asset3d_video',
+				'_vrodos_video_source',
 				'vrodos_asset3d_image',
 				'vrodos_asset3d_door_image',
 				'vrodos_asset3d_poi_imgtxt_image',

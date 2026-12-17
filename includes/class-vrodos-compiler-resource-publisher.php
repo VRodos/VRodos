@@ -315,6 +315,15 @@ final class VRodos_Compiler_Resource_Publisher {
 
 	private function hydrate_asset_object( object $object, int $asset_id ): void {
 		$policy = new VRodos_Compiler_Entity_Policy();
+		if ( 'video' === $policy->physical_category( $object ) ) {
+			$job = get_post_meta( $asset_id, '_vrodos_video_job', true );
+			if ( in_array( $job['state'] ?? '', [ 'queued', 'running' ], true ) ) {
+				throw new RuntimeException( sprintf( '[VRodos] Video #%d is still processing. Retry publication when ready.', $asset_id ) );
+			}
+			if ( ! get_post_meta( $asset_id, 'vrodos_asset3d_video', true ) ) {
+				throw new RuntimeException( sprintf( '[VRodos] Video #%d has no playable file. Check its upload or import.', $asset_id ) );
+			}
+		}
 		if ( 'decoration' === $policy->physical_category( $object ) ) {
 			$bounds = VRodos_Asset_Optimization_Manager::collision_bounds_for_asset( $asset_id );
 			if ( is_wp_error( $bounds ) ) {

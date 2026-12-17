@@ -14,6 +14,7 @@ Install VRodos on a host that provides:
 
 - WordPress 6.8 or newer and PHP 8.3 or newer.
 - PHP DOM, mbstring, and ZIP extensions.
+- FFmpeg and FFprobe on the scheduler user's PATH for video preparation. Provide libx264, AAC, the SSIM and thumbnail filters, and PHP proc_open. The tested host used FFmpeg 6.1.1. The worker needs write access to private storage, enough space for a source, temporary output and published copy, and outbound HTTPS to authorized media hosts for connector imports.
 - PHP `exec` for GLB optimization and `proc_open` for HDRI preparation and optional Blender conversion.
 - Node.js 26.0.0 or newer, available to the WordPress PHP process and scheduler user. Use the latest Node.js 26 LTS patch for production.
 - The exact packages in `package-lock.json`, installed in the VRodos plugin directory with `npm ci --include=dev`. The optimizer packages are intentionally locked as development dependencies even though the installed plugin uses them at runtime.

@@ -5,10 +5,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/class-vrodos-asset-origin.php';
+require_once __DIR__ . '/class-vrodos-video-manager.php';
 
 /** Explicit, entity-owned authoring uploads. No global WordPress upload filters. */
 final class VRodos_Upload_Manager {
-	public static function register_hooks(): void {}
+	public static function register_hooks(): void {
+		VRodos_Video_Manager::register_hooks();
+	}
 
 	public static function create_asset_3dfiles_extra_frontend( $asset_new_id, $project_id, $asset_cat_id ): array {
 		$asset_id   = absint( $asset_new_id );
@@ -74,10 +77,13 @@ final class VRodos_Upload_Manager {
 		}
 	}
 
-	public static function create_asset_add_video_frontend( $asset_id ): void {
-		if ( isset( $_FILES['videoFileInput'] ) && self::file_extension_allowed( (array) $_FILES['videoFileInput'], [ 'mp4', 'webm', 'ogv' ] ) ) {
-			self::replace_asset_attachment( absint( $asset_id ), 'vrodos_asset3d_video', $_FILES['videoFileInput'] );
+	public static function create_asset_add_video_frontend( int $asset_id ): bool|WP_Error {
+		$file = (array) ( $_FILES['videoFileInput'] ?? [] );
+		if ( ! self::file_extension_allowed( $file, [ 'mp4', 'webm', 'ogv' ] ) ) {
+			return new WP_Error( 'invalid_video_upload', 'Upload a complete MP4, WebM or OGV file.' );
 		}
+		$id = VRodos_Storage_Manager::store_uploaded_attachment( $file, $asset_id, 'asset', 'source' );
+		return is_wp_error( $id ) ? $id : VRodos_Video_Manager::queue( $asset_id, (int) $id );
 	}
 
 	public static function create_asset_add_text_frontend( int $asset_id ): array {

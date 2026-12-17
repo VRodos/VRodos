@@ -709,20 +709,26 @@ else { ?>
                             </label>
                             
                             <div class="tw-bg-slate-900 tw-rounded-2xl tw-overflow-hidden tw-shadow-xl tw-max-h-[320px] tw-flex tw-items-center tw-justify-center">
-                                <video id="assetVideoTag" class="tw-w-full tw-h-full tw-max-h-[320px]" preload="auto" controls crossorigin="anonymous">
+                                <video id="assetVideoTag" class="tw-w-full tw-h-full tw-max-h-[320px]" preload="metadata" controls crossorigin="anonymous">
                                     <source id="assetVideoSource" src="<?php echo esc_url($video_attachment_file ?? ''); ?>" type="video/mp4">
                                 </video>
                             </div>
 
                             <div class="tw-w-full tw-bg-slate-50 tw-border tw-border-dashed tw-border-slate-200 tw-rounded-2xl tw-p-3 tw-text-center hover:tw-border-primary hover:tw-bg-primary/5 tw-transition-all tw-group">
-                                <input class="tw-hidden" type="file" name="videoFileInput" id="videoFileInput" accept="video/mp4,video/webm"/>
+                                <?php $video_job = $asset_id ? get_post_meta( (int) $asset_id, VRodos_Video_Manager::JOB, true ) : []; ?>
+                                <?php if ( 'failed' === ( $video_job['state'] ?? '' ) ) : ?>
+                                    <p role="alert"><?php echo esc_html( $video_job['error'] ); ?></p>
+                                <?php elseif ( in_array( $video_job['state'] ?? '', [ 'queued', 'running' ], true ) ) : ?>
+                                    <p role="status">Preparing video. Reload after processing to preview the new file.</p>
+                                <?php endif; ?>
+                                <input class="tw-hidden" type="file" name="videoFileInput" id="videoFileInput" accept="video/mp4,video/webm,video/ogg,.ogv"/>
                                 <label for="videoFileInput" class="tw-cursor-pointer tw-flex tw-flex-col tw-items-center tw-gap-2">
                                     <div class="tw-w-7 tw-h-7 tw-bg-white tw-shadow-sm tw-rounded-xl tw-flex tw-items-center tw-justify-center tw-group-hover:tw-scale-110 tw-transition-transform">
                                         <i data-lucide="video" class="tw-w-3.5 tw-h-3.5 tw-text-primary"></i>
                                     </div>
                                     <div>
                                         <p id="videoUploadInputLabel" class="tw-text-xs tw-font-bold tw-text-slate-800">Choose Video</p>
-                                        <p class="tw-text-[9px] tw-text-slate-400 tw-font-bold tw-uppercase">MP4, WEBM MAX 50MB</p>
+                                        <p class="tw-text-[9px] tw-text-slate-400 tw-font-bold tw-uppercase">MP4, WEBM, OGV · Optimized after saving</p>
                                     </div>
                                 </label>
                             </div>

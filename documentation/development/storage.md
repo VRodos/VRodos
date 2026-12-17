@@ -2,6 +2,14 @@
 
 VRodos separates private authoring files from public compiled experiences. Mutable paths are owned by `VRodos_Storage_Manager`; callers provide an entity ID and a fixed storage role. Project slugs and request globals never participate in path construction.
 
+## Video uploads and imports
+
+MP4, WebM and OGV sources enter the same background job, `vrodos_prepare_video`. The worker accepts one SDR video track and at most one audio track. It keeps the original private as `_vrodos_video_source`, creates a JPEG preview and activates an H.264 fast-start MP4 in `derivatives/video/` as `vrodos_asset3d_video`. Existing AAC passes through. Other audio is converted to 128 kb/s AAC. Silent clips stay silent.
+
+Compatible 4:2:0 H.264 at up to 2 Mb/s is repackaged without video re-encoding. Above that rate the worker tries x264 CRF 20 and keeps the encode only if it saves at least 10% and mean full-video SSIM reaches 0.99. Required format conversion and resizing to fit 1920 × 1080 use CRF 20 without that comparison. These can change detail or increase file size. The original remains available privately.
+
+The editor shows pending and failed jobs. The compiler blocks a pending asset and requires a playable reference. A failed replacement retains the previous video and preview. Retry by uploading again or repeating the import. Recompile after activation to publish the optimized file. The editor can capture another poster on a later save. Playback savings apply to delivery. Budget separately for private originals, derivatives and published media.
+
 ## Layout
 
 The default private base is `vrodos-private` beside the WordPress public directory. `VRODOS_PRIVATE_STORAGE_DIR` may override that absolute base. Every site is isolated below `site-{blog_id}`:

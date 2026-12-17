@@ -54,7 +54,7 @@ class VRodos_Core_Manager {
 	public function vrodos_mime_types( $mime_types ): array {
 		$mime_types['json'] = 'text/json';
 		$mime_types['mp4']  = 'video/mp4';
-		$mime_types['ogv']  = 'application/ogg';
+		$mime_types['ogv']  = 'video/ogg';
 		$mime_types['ogg']  = 'audio/ogg';
 		$mime_types['mp3']  = 'audio/mpeg';
 		$mime_types['m4a']  = 'audio/mp4';
