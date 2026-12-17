@@ -16,11 +16,46 @@ final class VRodos_Video_Manager {
 		add_action( self::EVENT, [ self::class, 'process' ], 10, 2 );
 	}
 
-	public static function queue( int $asset, int $source, string $import_key = '' ): bool|WP_Error {
+	/** Read-only. Never start a download or alter the active source during inventory. */
+	public static function existing_plan( int $asset ): array {
+		$job = get_post_meta( $asset, self::JOB, true );
+		$state = $job['state'] ?? '';
+		if ( in_array( $state, [ 'running', 'queued' ], true ) ) {
+			return [ 'status' => ucfirst( $state ) ];
+		}
+		$play = (string) get_post_meta( $asset, self::PLAY, true );
+		$original = (int) get_post_meta( $asset, self::SOURCE, true );
+		$retry = 'failed' === $state ? ' (retry) ' . ( $job['error'] ?? '' ) : '';
+		if ( self::has_playback( $asset ) ) {
+			return [ 'status' => 'Optimized' . ( $retry ? ' (last replacement failed)' : '' ) ];
+		}
+		if ( ctype_digit( $play ) ) {
+			$source = $original ?: (int) $play;
+			if ( self::owned_source( $asset, $source ) && ( ! $original || $source === (int) $play
+				|| ( VRodos_Storage_Manager::attachment_is_owned_by( (int) $play, 'asset', $asset )
+					&& VRodos_Storage_Manager::attachment_has_role( (int) $play, 'derivatives' ) ) ) ) {
+				return [ 'status' => 'Local' . $retry, 'source' => $source, 'key' => '' ];
+			}
+			return [ 'status' => 'Check local source or ownership' ];
+		}
+		$key = (string) apply_filters( 'vrodos_existing_video_key', '', $asset, $play );
+		if ( '' !== $key ) {
+			return [ 'status' => 'Immerse' . $retry, 'source' => 0, 'key' => $key ];
+		}
+		return [ 'status' => '' === $play ? 'Missing source' : 'Unverified external source' ];
+	}
+
+	public static function queue( int $asset, int $source, string $import_key = '', bool $existing = false ): bool|WP_Error {
 		if ( 'vrodos_asset3d' !== get_post_type( $asset ) || ( $source ? ! self::owned_source( $asset, $source ) : '' === $import_key ) ) {
 			return new WP_Error( 'invalid_video', 'The video source is missing or belongs to another asset.' );
 		}
 		$old = get_post_meta( $asset, self::JOB, true );
+		if ( $existing ) {
+			$plan = self::existing_plan( $asset );
+			if ( ( $plan['source'] ?? null ) !== $source || $plan['key'] !== $import_key ) {
+				return new WP_Error( 'changed_video', 'The video has changed since the preview.' );
+			}
+		}
 		if ( $import_key && ( $old['key'] ?? '' ) === $import_key ) {
 			$state = $old['state'] ?? '';
 			if ( 'ready' === $state && self::has_playback( $asset ) && self::owned_source( $asset, (int) get_post_meta( $asset, self::SOURCE, true ) ) ) {
@@ -32,7 +67,10 @@ final class VRodos_Video_Manager {
 			}
 		}
 		$token = wp_generate_uuid4();
-		$job = [ 'token' => $token, 'state' => 'queued', 'source' => $source, 'key' => $import_key ];
+		$job = [ 'token' => $token, 'state' => 'queued', 'source' => $source, 'key' => $import_key, 'existing' => $existing ];
+		if ( $existing ) {
+			$job['active'] = (string) get_post_meta( $asset, self::PLAY, true );
+		}
 		if ( ! update_post_meta( $asset, self::JOB, $job ) ) {
 			self::release( $asset, $source );
 			return new WP_Error( 'video_job', 'Could not save the video job.' );
@@ -89,6 +127,13 @@ final class VRodos_Video_Manager {
 		$play = $poster = 0;
 		$dir = '';
 		try {
+			$existing = ! empty( $job['existing'] );
+			$active = get_post_meta( $asset, self::PLAY, true );
+			if ( $existing && ( (string) $active !== $job['active'] || ! has_term( 'video', 'vrodos_asset3d_cat', $asset )
+				|| ( $source && $source !== (int) $active && $source !== (int) get_post_meta( $asset, self::SOURCE, true ) )
+				|| ( ! $source && $job['key'] !== apply_filters( 'vrodos_existing_video_key', '', $asset, (string) $active ) ) ) ) {
+				throw new RuntimeException( 'The existing video changed. Refresh the inventory.' );
+			}
 			if ( ! $source ) {
 				$source = (int) apply_filters( 'vrodos_import_video_source', 0, $asset, $job['key'] );
 			}
@@ -108,15 +153,25 @@ final class VRodos_Video_Manager {
 				throw new RuntimeException( 'Cannot prepare private video storage.' );
 			}
 			$metrics = VRodos_Video_Optimizer::prepare( $path, $dir );
-			VRodos_Video_Optimizer::thumbnail( $dir );
+			$keep_poster = $existing && ( get_post_meta( $asset, 'vrodos_asset3d_screenimage', true ) || get_post_thumbnail_id( $asset ) );
+			if ( ! $keep_poster ) {
+				VRodos_Video_Optimizer::thumbnail( $dir );
+				$poster = self::store( $asset, $dir . 'poster.jpg', 'image/jpeg', 'previews' );
+			}
 			$play = self::store( $asset, $dir . 'play.mp4', 'video/mp4', 'derivatives' );
-			$poster = self::store( $asset, $dir . 'poster.jpg', 'image/jpeg', 'previews' );
 			// A replacement or asset deletion while FFmpeg ran invalidates this result.
 			wp_cache_delete( $asset, 'post_meta' );
 			if ( get_post_meta( $asset, self::JOB, true ) !== $running || ! self::owned_source( $asset, $source ) ) {
 				return;
 			}
-			$refs = [ self::SOURCE => $source, 'vrodos_asset3d_screenimage' => $poster, '_thumbnail_id' => $poster, self::PLAY => $play ];
+			if ( $existing && $active !== get_post_meta( $asset, self::PLAY, true ) ) {
+				throw new RuntimeException( 'The active video changed during processing.' );
+			}
+			$refs = [ self::SOURCE => $source, self::PLAY => $play ];
+			if ( $poster ) {
+				$refs['vrodos_asset3d_screenimage'] = $poster;
+				$refs['_thumbnail_id'] = $poster;
+			}
 			$switched = VRodos_Storage_Manager::replace_attachment_reference_map( $asset, 'asset', $refs );
 			if ( is_wp_error( $switched ) ) {
 				throw new RuntimeException( 'Could not activate the optimized video.' );

@@ -6,9 +6,16 @@ VRodos separates private authoring files from public compiled experiences. Mutab
 
 MP4, WebM and OGV sources enter the same background job, `vrodos_prepare_video`. The worker accepts one SDR video track and at most one audio track. It keeps the original private as `_vrodos_video_source`, creates a JPEG preview and activates an H.264 fast-start MP4 in `derivatives/video/` as `vrodos_asset3d_video`. Existing AAC passes through. Other audio is converted to 128 kb/s AAC. Silent clips stay silent.
 
-Compatible 4:2:0 H.264 at up to 2 Mb/s is repackaged without video re-encoding. Above that rate the worker tries x264 CRF 20 and keeps the encode only if it saves at least 10% and mean full-video SSIM reaches 0.99. Required format conversion and resizing to fit 1920 × 1080 use CRF 20 without that comparison. These can change detail or increase file size. The original remains available privately.
+Compatible 4:2:0 H.264 at up to 2 Mb/s is repackaged without video re-encoding. Above that rate the worker tries x264 CRF 20 and keeps the encode only if it saves at least 10% and mean full-video SSIM reaches 0.99. Required format conversion and resizing to fit 1920 × 1080 (1080 × 1920 for portrait) use CRF 20 without that comparison. These can change detail or increase file size. The original remains available privately.
 
 The editor shows pending and failed jobs. The compiler blocks a pending asset and requires a playable reference. A failed replacement retains the previous video and preview. Retry by uploading again or repeating the import. Recompile after activation to publish the optimized file. The editor can capture another poster on a later save. Playback savings apply to delivery. Budget separately for private originals, derivatives and published media.
+
+### Optimize existing videos
+
+1. Deploy the matching connector and VRodos together. Check the scheduler and FFmpeg first. Open **VRodos → Settings → Videos** as an administrator. Choose one project or all projects. Previewing reads asset metadata without downloading or scheduling work.
+2. Review the project list and eligible count. A shared asset is processed once and changes in every project using it. Private source attachments must belong to their asset. The connector can fetch a recorded Immerse video still active at its original URL. Other external links, missing sources and unassigned assets need review.
+3. Select **Queue eligible videos**. Keep the scheduler running, then refresh for progress. The worker preserves existing posters, keeps the original private, and switches playback only after verification. Compatible H.264 with out-of-order timestamps that prevent re-encoding is remuxed with its original video packets. Queue again to retry failed items after correcting the problem. Already optimized and in-progress videos are skipped.
+4. Verify playback and recompile affected scenes after processing finishes. Existing published HTML stays unchanged until recompilation. No project reimport is needed.
 
 ## Layout
 

@@ -95,6 +95,8 @@ require_once(plugin_dir_path(__FILE__) . 'includes/class-vrodos-default-scene-ma
 // Upload Manager Class
 require_once(plugin_dir_path(__FILE__) . 'includes/class-vrodos-upload-manager.php');
 VRodos_Upload_Manager::register_hooks();
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-vrodos-video-backfill.php';
+VRodos_Video_Backfill::register_hooks();
 VRodos_Storage_Manager::register_hooks();
 
 // Asset Import Manager Class

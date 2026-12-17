@@ -161,7 +161,7 @@ Automatic applies to hosted experiences. [Export ZIP](../authoring/publishing.md
 
 The runtime version manifest is also schema 2. It is the strict provenance contract for A-Frame, Three, decoders, PMNDRS, Takram, BVH, and locally generated browser libraries. Its versions are checked against `package-lock.json`, and every declared local artifact must exist. Validation failures are compile errors and administrator diagnostics; there is no CDN/default fallback.
 
-Video publication reads the active attachment from the asset, including for placements saved before processing completed. A queued or running [video job](storage.md#video-uploads-and-imports) blocks publication. Existing remote publications stay unchanged until full import and recompilation.
+Video publication reads the active attachment from the asset, including for placements saved before processing completed. A queued or running [video job](storage.md#video-uploads-and-imports) blocks publication. Use [Optimize existing videos](storage.md#optimize-existing-videos) for older projects. Published pages keep their existing URLs until recompilation.
 
 Audio assets in `<a-assets>` use `preload="metadata"` without a native `autoplay` attribute. This lets A-Frame start the scene while long clips are still buffering. The `audio-source-controls` component handles loading and the authored playback mode after scene startup. Recompile projects containing audio to update their published clients.
 

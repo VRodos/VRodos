@@ -42,9 +42,21 @@ class VRodos_Storage_Manager {
 
 $meta = [ VRodos_Video_Manager::PLAY => 13, VRodos_Video_Manager::SOURCE => 11 ];
 $schedule = true;
+check_video( 'Optimized' === VRodos_Video_Manager::existing_plan( 7 )['status'], 'Current playback queued twice.' );
+$meta = [ VRodos_Video_Manager::PLAY => 99 ];
+check_video( ! isset( VRodos_Video_Manager::existing_plan( 7 )['source'] ), 'Foreign attachment included.' );
+$meta = [ VRodos_Video_Manager::PLAY => 11 ];
+check_video( 11 === VRodos_Video_Manager::existing_plan( 7 )['source'], 'Existing private upload missed.' );
+check_video( is_wp_error( VRodos_Video_Manager::queue( 7, 12, '', true ) ), 'Changed source accepted.' );
+$meta = [ VRodos_Video_Manager::PLAY => 13, VRodos_Video_Manager::SOURCE => 11 ];
+$resize = new ReflectionMethod( VRodos_Video_Optimizer::class, 'needs_resize' );
+foreach ( [ [ 720, 1280, false ], [ 1080, 1920, false ], [ 1920, 1080, false ], [ 1440, 2560, true ], [ 1280, 1280, true ] ] as [ $width, $height, $expected ] ) {
+	check_video( $expected === $resize->invoke( null, compact( 'width', 'height' ) ), 'Incorrect video size limit.' );
+}
 check_video( is_wp_error( VRodos_Video_Manager::queue( 7, 99 ) ), 'Unowned source accepted.' );
 check_video( is_wp_error( VRodos_Video_Manager::queue( 7, 13 ) ), 'Playback copy accepted as source.' );
 check_video( true === VRodos_Video_Manager::queue( 7, 12 ), 'Upload was not queued.' );
+check_video( 'Queued' === VRodos_Video_Manager::existing_plan( 7 )['status'], 'Pending video included again.' );
 $stale = $event;
 VRodos_Video_Manager::queue( 7, 0, 'revision' );
 $next = $event;

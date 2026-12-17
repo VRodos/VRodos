@@ -5,13 +5,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Local paths only. The caller owns a fresh private workspace and its cleanup. */
 final class VRodos_Video_Optimizer {
+	private const TIMESTAMP_ERROR = 1;
 	private const INPUT = [ '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm,ogg', '-threads', '3', '-i' ];
 
 	public static function prepare( string $source, string $dir ): array {
 		$input = self::probe( $source );
 		$video = $input['video'];
 		$audio = $input['audio'];
-		$resize = $video['width'] > 1920 || $video['height'] > 1080;
+		$resize = self::needs_resize( $video );
 		$compatible = 'h264' === $video['codec_name'] && 'yuv420p' === $video['pix_fmt'] && ! $resize;
 		$encode = ! $compatible || (int) ( $video['bit_rate'] ?? 0 ) > 2000000;
 		$path = $dir . 'play.mp4';
@@ -23,11 +24,19 @@ final class VRodos_Video_Optimizer {
 		}
 		array_push( $mux, '-movflags', '+faststart', $path );
 		if ( $encode ) {
-			$scale = $resize ? [ '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2' ] : [ '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2' ];
-			self::ffmpeg( [ '-xerror', ...$args, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-threads', '8', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-enc_time_base:v', '-1', ...$scale, ...$mux ], $dir );
+			$scale = $resize ? [ '-vf', 'scale=if(gt(iw\,ih)\,1920\,1080):if(gt(iw\,ih)\,1080\,1920):force_original_aspect_ratio=decrease:force_divisible_by=2' ] : [ '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2' ];
+			try {
+				self::ffmpeg( [ '-xerror', ...$args, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-threads', '8', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-enc_time_base:v', '-1', ...$scale, ...$mux ], $dir );
+			} catch ( RuntimeException $error ) {
+				// Some H.264 edits have out-of-order presentation times. Keep the original packets.
+				if ( ! $compatible || self::TIMESTAMP_ERROR !== $error->getCode() ) {
+					throw $error;
+				}
+				$encode = false;
+			}
 			if ( $compatible ) {
 				// Compare corresponding decoded frames, independent of container time bases.
-				if ( filesize( $path ) <= 0.9 * filesize( $source ) ) {
+				if ( $encode && filesize( $path ) <= 0.9 * filesize( $source ) ) {
 					$graph = '[0:v]settb=1/25,setpts=N[a];[1:v]settb=1/25,setpts=N[b];[a][b]ssim=shortest=1';
 					$log = self::ffmpeg( [ ...self::INPUT, $source, ...self::INPUT, $path, '-filter_complex_threads', '2', '-lavfi', $graph, '-an', '-f', 'null', '-' ], $dir, 'info' );
 					if ( preg_match( '/All:([0-9.]+)/', $log, $match ) ) {
@@ -46,7 +55,7 @@ final class VRodos_Video_Optimizer {
 		}
 		$output = self::probe( $path );
 		if ( 'h264' !== $output['video']['codec_name'] || 'yuv420p' !== $output['video']['pix_fmt']
-			|| $output['video']['width'] > 1920 || $output['video']['height'] > 1080
+			|| self::needs_resize( $output['video'] )
 			|| (bool) $audio !== (bool) $output['audio']
 			|| ( $audio && 'aac' !== $output['audio']['codec_name'] )
 			|| abs( $input['duration'] - $output['duration'] ) > 1.0
@@ -58,6 +67,10 @@ final class VRodos_Video_Optimizer {
 			'candidate_ssim' => $ssim, 'source_bytes' => filesize( $source ), 'bytes' => filesize( $path ),
 			'width' => $output['video']['width'], 'height' => $output['video']['height'], 'duration' => $output['duration'],
 		];
+	}
+
+	private static function needs_resize( array $video ): bool {
+		return max( $video['width'], $video['height'] ) > 1920 || min( $video['width'], $video['height'] ) > 1080;
 	}
 
 	public static function thumbnail( string $dir ): void {
@@ -107,11 +120,13 @@ final class VRodos_Video_Optimizer {
 				}
 				usleep( 100000 );
 			} while ( true );
-			if ( 0 !== $status['exitcode'] ) {
-				throw new RuntimeException( $command[0] . ' failed. Check the video format and worker installation.' );
-			}
 			rewind( $log );
-			return stream_get_contents( $log, 65536 );
+			$output = stream_get_contents( $log, 65536 );
+			if ( 0 !== $status['exitcode'] ) {
+				$code = str_contains( $output, 'Non-monotonic DTS in output stream' ) ? self::TIMESTAMP_ERROR : 0;
+				throw new RuntimeException( $command[0] . ' failed. Check the video format and worker installation.', $code );
+			}
+			return $output;
 		} finally {
 			proc_close( $proc );
 			fclose( $log );
