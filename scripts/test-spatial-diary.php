@@ -5,6 +5,7 @@ define( 'ABSPATH', __DIR__ );
 function sanitize_text_field( $value ): string { return trim( strip_tags( $value ) ); }
 function sanitize_textarea_field( $value ): string { return trim( strip_tags( $value ) ); }
 function sanitize_key( $value ): string { return preg_replace( '/[^a-z0-9_-]/', '', strtolower( $value ) ); }
+function sanitize_title( $value ): string { return sanitize_key( $value ); }
 function wp_strip_all_tags( $value ): string { return strip_tags( $value ); }
 function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
 function trailingslashit( $path ): string { return rtrim( $path, '/\\' ) . '/'; }
@@ -295,14 +296,19 @@ $placements['poi']->desktop_profile_glb_urls = (object) [ 'high' => '/media/poi-
 $placements['door'] = $make_placement( 'door', 309, 'door' );
 $placements['door']->glb_path = '/media/door.glb';
 $placements['door']->sceneID_target = 201;
-$renderer->render_scene_objects( $dom, $scene_element, $assets, [], 100, 200, [ 'buildTarget' => 'automatic', 'scene_settings' => [ 'vrRuntimeProfile' => 'headset' ] ] );
+$autoplay = clone $placements['audio'];
+$autoplay->uuid = 'music';
+$autoplay->audio_playback_mode = 'autoplay';
+$renderer->render_scene_objects( $dom, $scene_element, $assets, [ $autoplay ], 100, 200, [ 'buildTarget' => 'automatic', 'scene_settings' => [ 'vrRuntimeProfile' => 'headset' ] ] );
 $renderer->render_diary_templates( $dom, $scene_element, $assets, (object) $placements, array_keys( $placements ), [] );
 $xpath = new DOMXPath( $dom );
 verify( 7 === $xpath->query( '//template[@data-vrodos-diary-timed]' )->length && 0 === $xpath->query( '//template/a-assets | //template//*[@gltf-model]' )->length, 'Timed markup must remain inert and its image and audio assets must live in the real scene.' );
 foreach ( [
 	'//a-scene/a-assets/img[@id="image_photo" and @src="/media/field.jpg"]',
 	'//template[@data-vrodos-diary-model="photo"]/*[@id="image-display_photo" and @position="1 2 3"]/a-plane[@info-panel="photo"]',
-	'//a-scene/a-assets/audio[@id="audio_src_audio" and @src="/media/audio.mp3"]',
+	'//a-scene/a-assets/audio[@id="audio_src_music" and @preload="metadata" and not(@autoplay)]',
+	'//a-scene/a-entity[@id="audio_entity_music" and contains(@audio-source-controls, "mode: autoplay") and contains(@sound, "src: #audio_src_music")]',
+	'//a-scene/a-assets/audio[@id="audio_src_audio" and @src="/media/audio.mp3" and @preload="metadata" and not(@autoplay)]',
 	'//template/*[@id="audio_entity_audio" and @data-vrodos-diary-src="/media/speaker.glb" and @audio-source-controls]',
 	'//template/*[@id="video-display_video" and @data-vrodos-video-src="/media/video.mp4" and @video-controls]',
 	'//template/*[@id="text-panel_text" and @vrodos-text-panel]//a-text[@value="Field notes"]',

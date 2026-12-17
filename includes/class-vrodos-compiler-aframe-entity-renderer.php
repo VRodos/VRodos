@@ -1584,7 +1584,8 @@ class VRodos_Compiler_AFrame_Entity_Renderer {
 		$audio_asset = $dom->createElement( 'audio' );
 		$audio_asset->setAttribute( 'id', $audio_asset_id );
 		$audio_asset->setAttribute( 'src', $audio_path );
-		$audio_asset->setAttribute( 'preload', 'auto' );
+		// A-Frame waits for fully buffered audio with preload=auto. The controls load it after scene startup.
+		$audio_asset->setAttribute( 'preload', 'metadata' );
 		$audio_asset->setAttribute( 'crossorigin', 'anonymous' );
 		$assets->appendChild( $audio_asset );
 		$this->track_runtime_asset( 'audio', $audio_path, 'audio:' . $uuid );

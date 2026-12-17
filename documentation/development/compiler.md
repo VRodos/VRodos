@@ -161,6 +161,8 @@ Automatic applies to hosted experiences. [Export ZIP](../authoring/publishing.md
 
 The runtime version manifest is also schema 2. It is the strict provenance contract for A-Frame, Three, decoders, PMNDRS, Takram, BVH, and locally generated browser libraries. Its versions are checked against `package-lock.json`, and every declared local artifact must exist. Validation failures are compile errors and administrator diagnostics; there is no CDN/default fallback.
 
+Audio assets in `<a-assets>` use `preload="metadata"` without a native `autoplay` attribute. This lets A-Frame start the scene while long clips are still buffering. The `audio-source-controls` component handles loading and the authored playback mode after scene startup. Recompile projects containing audio to update their published clients.
+
 The canonical light categories are `light-sun`, `light-spot`, `light-lamp`, and `light-ambient`. CamelCase, lowercase, and hyphenated aliases normalize to those values.
 
 Primitive planes are first-class compiler entities rather than generated GLBs. New planes default to 100 x 100 m, resolve to the walkable-surface role unless explicitly authored as decoration, and compile to one collision-aware `<a-plane>` using A-Frame's standard PBR material. The compiler derives texture repeat independently on each axis from plane dimensions divided by `surfaceTileSizeMeters`, so resizing the plane does not stretch its material.
